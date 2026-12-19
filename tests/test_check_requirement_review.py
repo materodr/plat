@@ -655,11 +655,11 @@ class EntryPointTest(unittest.TestCase):
                 self.assertEqual(self.run_body_check(body_str, "main",
                                                      ["PCR-00001"]), 0)
 
-    @covers("PCR-00048", "PCR-00055")
+    @covers("PCR-00048", "PCR-00019")
     def test_matrix_pull_request_into_main_needs_no_section(self) -> None:
-        """The matrix pull request into main, from a test-matrix/ branch,
-        passes with only its Fail* section, now that the "Not applicable"
-        section that a deleted PCR asked for is gone.
+        """A pull request into main passes with only its Fail* section,
+        whatever its branch is named: no matrix pull request has a
+        section of its own any more.
 
         Inputs: none.
         Outputs: none.

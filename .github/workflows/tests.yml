@@ -5,15 +5,15 @@ name: Tests
 # A pull request runs every test (PCR-00051, PCR-00052) when it changes
 # a file of the list of PCR-00070, and a release pull request from
 # develop into main always does. Otherwise the "changes" job decides to
-# skip the shard jobs (PCR-00071, PCR-00075); the "tests" job still
+# skip the shard jobs (PCR-00071); the "tests" job still
 # reports success, so the required check never blocks a merge. Only an
 # explicit decision "false" skips: a crash of the decision runs
 # everything. The tests run only on pull requests: the run of a pull
 # request already tested the merged code, because its branch is up to
 # date (PCR-00054). Pushes to develop and main run only the requirement
-# checks. CI posts the matrix of each pull request on it; after a
-# release, an agent puts the release run's matrix in tests/test_matrix.md
-# through the matrix pull requests of PCR-00055 and PCR-00077.
+# checks. CI posts the matrix of each pull request on it, split across
+# several comments when it is too long for one; the matrix posted on the
+# release pull request is the record of the release (PCR-00019).
 #
 # PCR-00117, PCR-00118: the tests run in parallel shard jobs, each test
 # in exactly one shard, balanced by tests/ci_test_durations.json
@@ -41,7 +41,7 @@ permissions:
   pull-requests: write   # post the test matrix on pull requests
 
 jobs:
-  # PCR-00070, PCR-00071, PCR-00075: decides once, for every shard,
+  # PCR-00070, PCR-00071: decides once, for every shard,
   # whether every test runs.
   changes:
     if: github.event_name == 'pull_request'
@@ -80,18 +80,17 @@ jobs:
         env:
           BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
           HEAD_COMMIT: ${{ github.event.pull_request.head.sha }}
-          HEAD_BRANCH: ${{ github.head_ref }}
         run: |
           set -o pipefail
           python tests/ci_changed_files.py --base "$BASE_BRANCH" \
-            --head "$HEAD_COMMIT" --head-branch "$HEAD_BRANCH" \
+            --head "$HEAD_COMMIT" \
             --github-output "$GITHUB_OUTPUT" | tee changed_files.txt
           if grep -q "^full_suite=false" "$GITHUB_OUTPUT"; then
-            echo "::notice title=Tests skipped (PCR-00071, PCR-00075)::no file of the list of PCR-00070 changed, or only the test matrix; the requirement checks still run"
+            echo "::notice title=Tests skipped (PCR-00071)::no file of the list of PCR-00070 changed; the requirement checks still run"
             {
-              echo "## Tests skipped (PCR-00071, PCR-00075)"
+              echo "## Tests skipped (PCR-00071)"
               echo
-              echo "No file of the list of PCR-00070 changed, or only the test matrix changed, so no test runs. The requirement checks still run (PCR-00072)."
+              echo "No file of the list of PCR-00070 changed, so no test runs. The requirement checks still run (PCR-00072)."
               echo
               echo '```'
               cat changed_files.txt
@@ -277,16 +276,14 @@ jobs:
             --durations-output test_durations.json \
             --base "$BASE_BRANCH" --head "$HEAD_COMMIT"
 
-      # PCR-00054 to PCR-00056, PCR-00063, PCR-00073, PCR-00077: the
-      # branch is up to date and leaves tests/test_matrix.md as develop
-      # has it (a test matrix branch changes only that file); the matrix
-      # of this run shows no failed test; into main it shows no Fail* of
+      # PCR-00054 to PCR-00056, PCR-00063: the branch is up to date;
+      # the matrix of this run shows no failed test; into main it shows no Fail* of
       # any kind. Of the description, only the environment Fail* of this
       # run is checked here (PCR-00064), so that an edit of the
       # description almost never needs this job again; the
       # fail-star-section job checks the rest on every edit. An
       # environment Fail* counts as passed into develop only (PCR-00058).
-      # When the tests are skipped (PCR-00071, PCR-00075), only the
+      # When the tests are skipped (PCR-00071), only the
       # branch is checked. The description goes through an environment
       # variable, so its text is never read as shell code.
       - name: Check the branch and the matrix of this run
@@ -295,7 +292,6 @@ jobs:
           github.event.pull_request.base.ref == 'main'
         env:
           HEAD_COMMIT: ${{ github.event.pull_request.head.sha }}
-          HEAD_BRANCH: ${{ github.head_ref }}
           # PCR-00121, PCR-00122: the version is compared with the base
           # that the pull request was opened against.
           BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
@@ -303,7 +299,7 @@ jobs:
         run: |
           printf '%s' "$PULL_REQUEST_BODY" > pull_request_body.md
           python tests/check_pr_ready.py --base "$BASE_BRANCH" \
-            --head "$HEAD_COMMIT" --head-branch "$HEAD_BRANCH" \
+            --head "$HEAD_COMMIT" \
             --base-commit "$BASE_COMMIT" \
             --ci-matrix test_matrix_ci.md --body-file pull_request_body.md
 
@@ -323,40 +319,36 @@ jobs:
           PULL_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           if [ ! -f test_matrix_ci.md ]; then exit 0; fi
-          {
-            echo "<!-- test-matrix -->"
-            echo "CI run for commit ${{ github.event.pull_request.head.sha }}"
-            echo
-            cat test_matrix_ci.md
-          } > matrix_comment.md
-          # GitHub refuses comments longer than 262144 characters (HTTP
-          # 422): cut a longer matrix and point to the full one, which
-          # is in the step summary and the "test-matrix" artifact.
-          limit_i=255000
-          if [ "$(wc -m < matrix_comment.md)" -gt "$limit_i" ]; then
-            python3 - "$limit_i" <<'PYTHON'
-          import sys
-          limit_i = int(sys.argv[1])
-          with open("matrix_comment.md", encoding="utf-8") as comment_file:
-              text_str = comment_file.read()
-          cut_str = text_str[:limit_i].rsplit("\n", 1)[0]
-          cut_str += ("\n\n_The test matrix is too long for a comment and "
-                      "was cut here. The full matrix is in the run's step "
-                      "summary and in its \"test-matrix\" artifact._\n")
-          with open("matrix_comment.md", "w", encoding="utf-8") as comment_file:
-              comment_file.write(cut_str)
-          PYTHON
-          fi
-          # Update the existing matrix comment, or create it the first time.
-          comment_id=$(gh api "repos/$REPOSITORY/issues/$PULL_NUMBER/comments" \
-            --paginate --jq '.[] | select(.body | startswith("<!-- test-matrix -->")) | .id' | tail -1)
-          if [ -n "$comment_id" ]; then
-            gh api -X PATCH "repos/$REPOSITORY/issues/comments/$comment_id" \
-              -F body=@matrix_comment.md > /dev/null
-          else
-            gh api "repos/$REPOSITORY/issues/$PULL_NUMBER/comments" \
-              -F body=@matrix_comment.md > /dev/null
-          fi
+          # PCR-00019: the matrix stays complete in the comments of the
+          # pull request. GitHub refuses comments longer than 262144
+          # characters (HTTP 422), so a longer matrix is split across
+          # several comments, each starting with the marker.
+          part_count_i=$(python tests/split_matrix_comment.py \
+            --matrix test_matrix_ci.md \
+            --commit "${{ github.event.pull_request.head.sha }}" \
+            --output-prefix matrix_comment_)
+          # Update the matrix comments of the earlier run, in order, add
+          # the missing ones and delete the ones left over.
+          mapfile -t comment_id_list < <(gh api \
+            "repos/$REPOSITORY/issues/$PULL_NUMBER/comments?per_page=100" \
+            --paginate \
+            --jq '.[] | select(.body | startswith("<!-- test-matrix -->")) | .id')
+          for part_i in $(seq 1 "$part_count_i"); do
+            index_i=$((part_i - 1))
+            if [ "$index_i" -lt "${#comment_id_list[@]}" ]; then
+              gh api -X PATCH \
+                "repos/$REPOSITORY/issues/comments/${comment_id_list[$index_i]}" \
+                -F body=@"matrix_comment_$part_i.md" > /dev/null
+            else
+              gh api "repos/$REPOSITORY/issues/$PULL_NUMBER/comments" \
+                -F body=@"matrix_comment_$part_i.md" > /dev/null
+            fi
+          done
+          for index_i in $(seq "$part_count_i" $(( ${#comment_id_list[@]} - 1 ))); do
+            gh api -X DELETE \
+              "repos/$REPOSITORY/issues/comments/${comment_id_list[$index_i]}" \
+              > /dev/null
+          done
 
       - name: Upload the test matrix
         if: always()
@@ -382,9 +374,7 @@ jobs:
       # see the interface of a release, only on pull requests into main:
       # posted as base64 comments (read them back with
       # tests/user_tests/fetch_screenshots.py) and uploaded as an
-      # artifact. Earlier screenshot comments of the PR are replaced. The
-      # matrix pull request into main skips the tests (PCR-00075) and so
-      # makes none.
+      # artifact. Earlier screenshot comments of the PR are replaced.
       # The screenshot script comes with the first release feature;
       # until it exists, these steps are skipped.
       - name: Install the packages for the screenshots
@@ -428,7 +418,7 @@ jobs:
 
       # PCR-00118: fails "tests" when the "changes" job or a shard job
       # didn't succeed. The shards may be skipped only when the "changes"
-      # job decided exactly "false" (PCR-00071, PCR-00075).
+      # job decided exactly "false" (PCR-00071).
       - name: Check that every shard succeeded
         if: always()
         env:

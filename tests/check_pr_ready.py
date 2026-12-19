@@ -11,11 +11,8 @@ The flow is: make the change, run locally the tests deemed necessary
 before each push (PCR-00074), bring the branch up to date with
 develop (PCR-00054), and open the pull request. CI is the only builder
 of the test matrix: it builds it on every pull request that runs the
-tests and posts it on the pull request. After a release, an agent opens
-one pull request into main and one into develop, from test matrix
-branches, that put the matrix of the release run in
-tests/test_matrix.md (PCR-00055, PCR-00077). Any other branch into
-develop leaves tests/test_matrix.md as develop has it (PCR-00073).
+tests and posts it on the pull request, where the matrix of the release
+pull request is the record of the release (PCR-00019).
 
 --hook is the Claude Code PreToolUse hook of .claude/settings.json: it
 exits with code 2, which blocks the command, when the command creates a
@@ -28,7 +25,7 @@ PCR-00063). With --body-file too, it checks only that the description
 lists the environment Fail* of that run, which is rare and happens only
 into develop (PCR-00066), so that editing a description almost never
 needs the tests to run again. A pull request that skips the tests
-(PCR-00071, PCR-00075) has no matrix of its own, so that part is
+(PCR-00071) has no matrix of its own, so that part is
 skipped.
 --green-light with --body-file is for the green-light CI job: into
 develop, the description must end its record of the review with a line
@@ -70,13 +67,11 @@ if REPOSITORY_ROOT_STR not in sys.path:
 from tests.check_requirement_review import (  # noqa
     API_PULLS_PATTERN_STR, PR_CREATE_PATTERN_STR, option_value,
     read_text_file)
-from tests.ci_changed_files import (  # noqa
-    branch_needs_full_suite, is_test_matrix_branch)
+from tests.ci_changed_files import branch_needs_full_suite  # noqa
 from tests.check_version_file import (  # noqa
     VERSION_PATH_STR, version_content_problem, version_value)
 from tests.find_affected_requirements import run_git  # noqa
 
-MATRIX_PATH_STR = "tests/test_matrix.md"
 NOT_IMPLEMENTED_LIST_PATH_STR = "tests/not_implemented.txt"
 MAIN_BRANCH_STR = "main"
 DEVELOP_BRANCH_STR = "develop"
@@ -249,8 +244,7 @@ def description_problems(body_str: str, expected_entry_list: list,
 
 
 def green_light_problems(body_str: str, head_sha_str: str,
-                         base_str: str = DEVELOP_BRANCH_STR,
-                         head_branch_str: str = "") -> list:
+                         base_str: str = DEVELOP_BRANCH_STR) -> list:
     """Check that a pull request's head is the commit of its green light.
 
     Inputs:
@@ -258,14 +252,12 @@ def green_light_problems(body_str: str, head_sha_str: str,
         head_sha_str: the full SHA of the head commit of the pull
             request.
         base_str: the branch the pull request goes into.
-        head_branch_str: the name of the branch of the pull request.
     Outputs: a list of problem texts, empty into a branch other than
-        develop, for a test matrix branch (PCR-00079), or when the last
+        develop, or when the last
         line `Green light: <SHA>` of the description names the head
         commit (PCR-00097, PCR-00102, PCR-00103).
     """
-    if base_str != DEVELOP_BRANCH_STR or is_test_matrix_branch(
-            head_branch_str):
+    if base_str != DEVELOP_BRANCH_STR:
         return []
     sha_list = re.findall(GREEN_LIGHT_PATTERN_STR, body_str, re.MULTILINE)
     if not sha_list:
@@ -282,7 +274,7 @@ def green_light_problems(body_str: str, head_sha_str: str,
 
 
 def source_hash(head_str: str, folder_str: str) -> str:
-    """Compute the hash of a commit's files, without the matrix itself.
+    """Compute the hash of a commit's files.
 
     Inputs:
         head_str: the branch or commit.
@@ -292,9 +284,8 @@ def source_hash(head_str: str, folder_str: str) -> str:
         OSError or subprocess.CalledProcessError when git fails.
     """
     listing_str = run_git(folder_str, "ls-tree", "-r", head_str)
-    kept_line_list = [line_str for line_str in listing_str.splitlines()
-                      if not line_str.endswith("\t" + MATRIX_PATH_STR)]
-    return hashlib.sha256("\n".join(kept_line_list).encode()).hexdigest()
+    return hashlib.sha256(
+        "\n".join(listing_str.splitlines()).encode()).hexdigest()
 
 
 def run_matrix_problems(matrix_str: str,
@@ -302,7 +293,7 @@ def run_matrix_problems(matrix_str: str,
     """Check the matrix that the CI run built from the branch's code.
 
     Inputs:
-        matrix_str: the text of the matrix of the run (PCR-00055).
+        matrix_str: the text of the matrix of the run (PCR-00019).
         base_str: the branch the pull request goes into.
     Outputs: a list of problem texts, empty when no test failed
         (PCR-00056) and, into main, the matrix shows no Fail* of any
@@ -353,7 +344,6 @@ def read_version(folder_str: str, commit_str: str, side_str: str,
 
 
 def version_problems(base_str: str, head_str: str, folder_str: str,
-                     head_branch_str: str = "",
                      base_commit_str: str = "") -> list:
     """Check the version number of a branch against its base.
 
@@ -361,23 +351,18 @@ def version_problems(base_str: str, head_str: str, folder_str: str,
         base_str: the branch the pull request goes into.
         head_str: the branch or commit of the pull request.
         folder_str: a folder of the git checkout.
-        head_branch_str: the name of the branch, to tell a test matrix
-            branch (PCR-00002).
         base_commit_str: the commit of the base that the pull request
             was opened against, as GitHub gives it; origin/<base_str>
             when empty.
     Outputs: a list of problem texts. Into main, the head holds a greater
         number (PCR-00121); into develop, the number of develop plus
-        0.001 (PCR-00122); a test matrix branch keeps the number
-        (PCR-00123).
+        0.001 (PCR-00122).
     """
     # PCR-00121, PCR-00122: against the base the pull request was opened
     # against, so a check that runs after the merge, when the base
     # already holds the head's number, still compares with the old one.
     base_ref_str = base_commit_str or f"origin/{base_str}"
-    if is_test_matrix_branch(head_branch_str):
-        rule_str = "PCR-00123"
-    elif base_str == MAIN_BRANCH_STR:
+    if base_str == MAIN_BRANCH_STR:
         rule_str = "PCR-00121"
     else:
         rule_str = "PCR-00122"
@@ -389,12 +374,6 @@ def version_problems(base_str: str, head_str: str, folder_str: str,
                                            base_str, rule_str)
     if problem_str:
         return [problem_str]
-    if rule_str == "PCR-00123":
-        if head_value == base_value:
-            return []
-        return [f"A test matrix branch leaves {VERSION_PATH_STR} "
-                f"unchanged (PCR-00123), but it holds {head_value} and "
-                f"{base_str} holds {base_value}."]
     if rule_str == "PCR-00121":
         if head_value > base_value:
             return []
@@ -411,7 +390,6 @@ def version_problems(base_str: str, head_str: str, folder_str: str,
 
 
 def branch_problems(base_str: str, head_str: str, folder_str: str,
-                    head_branch_str: str = "",
                     base_commit_str: str = "") -> list:
     """Check a branch that is about to go into a base branch.
 
@@ -419,8 +397,6 @@ def branch_problems(base_str: str, head_str: str, folder_str: str,
         base_str: the branch the pull request goes into.
         head_str: the branch or commit of the pull request.
         folder_str: a folder of the git checkout.
-        head_branch_str: the name of the branch of the pull request, if
-            known, to tell a test matrix branch (PCR-00002).
         base_commit_str: the commit of the base that the pull request
             was opened against, or empty for origin/<base_str>.
     Outputs: a list of problem texts. Raises OSError or
@@ -435,43 +411,11 @@ def branch_problems(base_str: str, head_str: str, folder_str: str,
             problem_list.append(
                 f"The branch doesn't contain the latest {base_str} "
                 "(PCR-00054). Update it and run the tests again.")
-        changed_path_list = run_git(
-            folder_str, "diff", "--name-only", "--no-renames",
-            f"origin/{base_str}...{head_str}").split()
-        if is_test_matrix_branch(head_branch_str):
-            # PCR-00077: the matrix pull request into develop changes
-            # only the matrix.
-            if any(path_str != MATRIX_PATH_STR
-                   for path_str in changed_path_list):
-                problem_list.append(
-                    f"A test matrix branch changes only {MATRIX_PATH_STR} "
-                    "(PCR-00077), but this one changes other files too.")
-        elif MATRIX_PATH_STR in changed_path_list:
-            # PCR-00073: only the matrix pull requests change the matrix.
-            problem_list.append(
-                f"The branch changes {MATRIX_PATH_STR}, which only the "
-                "matrix pull requests of a release change (PCR-00055, "
-                "PCR-00073, PCR-00077). Put it back as develop has it: "
-                f"`git checkout origin/develop -- {MATRIX_PATH_STR}`, then "
-                "commit.")
-    if base_str == MAIN_BRANCH_STR and is_test_matrix_branch(
-            head_branch_str):
-        # PCR-00055: the matrix pull request into main changes only the
-        # matrix.
-        main_path_list = run_git(
-            folder_str, "diff", "--name-only", "--no-renames",
-            f"origin/{base_str}...{head_str}").split()
-        if any(path_str != MATRIX_PATH_STR for path_str in main_path_list):
-            problem_list.append(
-                f"A test matrix branch changes only {MATRIX_PATH_STR} "
-                "(PCR-00055), but this one changes other files too.")
     if base_str in (MAIN_BRANCH_STR, DEVELOP_BRANCH_STR):
         # PCR-00121: a release raises the version number; PCR-00122:
-        # each pull request into develop raises it by 0.001; PCR-00123:
-        # a test matrix branch keeps it.
+        # each pull request into develop raises it by 0.001.
         problem_list.extend(version_problems(
-            base_str, head_str, folder_str, head_branch_str,
-            base_commit_str))
+            base_str, head_str, folder_str, base_commit_str))
     if base_str == MAIN_BRANCH_STR:
         # PCR-00063: the list itself, so that no HLFR that isn't
         # implemented yet goes into main.
@@ -580,10 +524,7 @@ def run_hook() -> int:
     folder_str = hook_dict.get("cwd") or os.getcwd()
     base_str, head_str = target_tuple
     try:
-        head_branch_str = (head_str if head_str != "HEAD" else run_git(
-            folder_str, "rev-parse", "--abbrev-ref", "HEAD").strip())
-        problem_list = branch_problems(base_str, head_str, folder_str,
-                                       head_branch_str)
+        problem_list = branch_problems(base_str, head_str, folder_str)
         body_str = command_body(command_str, folder_str)
         if body_str:
             # PCR-00064: the environment Fail* comes later, from CI.
@@ -614,8 +555,7 @@ def print_result(problem_list: list, pass_text_str: str) -> int:
 
 
 def check_in_ci(base_str: str, head_str: str, matrix_path_str: str,
-                body_path_str: str = "", head_branch_str: str = "",
-                base_commit_str: str = "") -> int:
+                body_path_str: str = "", base_commit_str: str = "") -> int:
     """Check a pull request's branch and the matrix of its CI run.
 
     Inputs:
@@ -624,11 +564,10 @@ def check_in_ci(base_str: str, head_str: str, matrix_path_str: str,
         matrix_path_str: the matrix that the CI run built.
         body_path_str: the saved description, or empty to skip that
             part.
-        head_branch_str: the name of the branch of the pull request.
         base_commit_str: the commit of the base that the pull request
             was opened against (PCR-00121, PCR-00122).
     Outputs: the process exit code, 0 when there is no problem. When
-        the pull request skips the tests (PCR-00071, PCR-00075), there is
+        the pull request skips the tests (PCR-00071), there is
         no matrix of the run to check, and the branch is still checked.
         Of the description, only the environment Fail* of this run is
         checked here (PCR-00064); the fail-star-section job checks the
@@ -636,15 +575,13 @@ def check_in_ci(base_str: str, head_str: str, matrix_path_str: str,
     """
     try:
         problem_list = branch_problems(base_str, head_str,
-                                       REPOSITORY_ROOT_STR, head_branch_str,
-                                       base_commit_str)
+                                       REPOSITORY_ROOT_STR, base_commit_str)
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"Result: fail, git can't read the branch: {error}")
         return 1
-    if not branch_needs_full_suite(base_str, head_str, REPOSITORY_ROOT_STR,
-                                   head_branch_str):
-        print("The tests of this pull request are skipped (PCR-00071, "
-              "PCR-00075), so there is no matrix of this run to check.")
+    if not branch_needs_full_suite(base_str, head_str, REPOSITORY_ROOT_STR):
+        print("The tests of this pull request are skipped (PCR-00071), so "
+              "there is no matrix of this run to check.")
         return print_result(problem_list, "the branch is ready.")
     if not os.path.exists(matrix_path_str):
         problem_list.append(f"This run built no test matrix at "
@@ -715,7 +652,6 @@ def main() -> int:
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--ci-matrix", default="")
     parser.add_argument("--body-file", default="")
-    parser.add_argument("--head-branch", default="")
     parser.add_argument("--run-matrix", default="")
     parser.add_argument("--green-light", action="store_true")
     parser.add_argument("--base-commit", default="")
@@ -726,14 +662,12 @@ def main() -> int:
         with open(argument_namespace.body_file, encoding="utf-8") as body_file:
             body_str = body_file.read()
         return print_result(green_light_problems(
-            body_str, argument_namespace.head, argument_namespace.base,
-            argument_namespace.head_branch),
+            body_str, argument_namespace.head, argument_namespace.base),
             "the head is the commit of the green light.")
     if argument_namespace.ci_matrix:
         return check_in_ci(argument_namespace.base, argument_namespace.head,
                            argument_namespace.ci_matrix,
                            argument_namespace.body_file,
-                           argument_namespace.head_branch,
                            argument_namespace.base_commit)
     if argument_namespace.body_file:
         return check_description(argument_namespace.base,
@@ -744,7 +678,6 @@ def main() -> int:
         problem_list = branch_problems(argument_namespace.base,
                                        argument_namespace.head,
                                        REPOSITORY_ROOT_STR,
-                                       argument_namespace.head_branch,
                                        argument_namespace.base_commit)
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"Result: fail, git can't read the branch: {error}")

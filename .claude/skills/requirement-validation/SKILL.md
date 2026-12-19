@@ -179,9 +179,9 @@ Corrections follow the flow of `docs/process/feature_fix_flow.md` (PCR-00111): t
 - Findings go back to the writer's loop (step 4), and the reviewer then checks only the changes (PCR-00085, PCR-00086). Bring the owner every choice that is his: notes, HLFR, PCR and COR wording, and parents that change matrix results.
 - **Green light** only with no findings left and a branch that contains the latest `develop` (PCR-00100). If `develop` moves during the review, the work goes back to the writer (PCR-00101). After the green light, nobody changes the branch (PCR-00097).
 - **The reviewer opens the PR** into `develop` (PCR-00087). Its description has the Fail* section first, the requirement validation section of step 6 with the owner's approvals, the line `Closes #<n>` (PCR-00109) and the line `Green light: <full head SHA>` (PCR-00102).
-- **Matrix, on the CI run, before the merge:** compare the matrix that CI posts on the PR with the one CI posted on the latest PR into `develop` that ran every test. `tests/test_matrix.md` is updated only once per release (PCR-00019), so it is older between releases.
+- **Matrix, on the CI run, before the merge:** compare the matrix that CI posts on the PR with the one CI posted on the latest PR into `develop` that ran every test. The matrix lives only in those comments (PCR-00019).
   - No HLFR that passed may become "fail" or "no tests", unless it only passed through a parent link that no longer fits. Report that case explicitly.
-  - The CI matrix comment is cut off at GitHub's size limit, so read the HLFR rows from the run's `test-matrix` artifact or the `tests` job log.
+  - A matrix longer than one comment is split across several comments marked "part n of m"; read them all.
   - A PR that changes only PCR or COR text skips the tests (PCR-00071); then there is no new matrix to compare.
 - **Merge:** when CI passes, with only declared `Fail*`, the reviewer merges into `develop` and tells the owner, with the link (PCR-00088, PCR-00110). If CI fails, or a commit lands after the green light, or `develop` moves, the work goes back to the writer (PCR-00089, PCR-00098, PCR-00101).
 

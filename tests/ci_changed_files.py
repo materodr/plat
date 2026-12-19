@@ -2,7 +2,7 @@
 
 Usage:
     python tests/ci_changed_files.py --base BRANCH --head COMMIT
-        [--head-branch NAME] [--github-output PATH]
+        [--github-output PATH]
 
 A pull request into develop runs every test when its branch changes a
 file of the list of PCR-00070: a file under src/, tests/ (the sample
@@ -10,13 +10,10 @@ files of tests/user_tests included), bin/ or .github/workflows/, a
 build script (build_executable.py, rebuild_and_launch.py,
 package_release.py), a requirements*.txt file, or the HLFR or LLFR file.
 Otherwise the tests are skipped (PCR-00071), and the requirement checks
-still run (PCR-00072). A pull request into develop that changes only
-tests/test_matrix.md, and the matrix pull request into main from a test
-matrix branch (PCR-00002, PCR-00055, PCR-00077), skip the tests too
-(PCR-00075). src/version_counter is outside the list of PCR-00070,
+still run (PCR-00072). src/version_counter is outside the list of PCR-00070,
 so a branch that changes only it skips the tests too (PCR-00071).
-Every other pull request into main, the release pull request from
-develop included, runs every test (PCR-00052).
+Every pull request into main, the release pull request from develop,
+runs every test (PCR-00052).
 
 The script compares the head of the pull request with its base branch
 and prints its decision and the changed files. With --github-output it
@@ -44,12 +41,8 @@ from tests.find_affected_requirements import (  # noqa
     HIGH_LEVEL_PATH_STR, LOW_LEVEL_PATH_STR, run_git)
 
 MAIN_BRANCH_STR = "main"
-MATRIX_PATH_STR = "tests/test_matrix.md"
 # PCR-00070: the version file, which is left out of the list.
 VERSION_PATH_STR = "src/version_counter"
-# PCR-00002: the branches of the matrix pull requests of PCR-00055 and
-# PCR-00077.
-TEST_MATRIX_BRANCH_PREFIX_STR = "test-matrix/"
 # PCR-00070: the folders, files and file patterns whose change runs every
 # test. The sample files are under tests/user_tests.
 FULL_SUITE_FOLDER_TUPLE = ("src/", "tests/", "bin/", ".github/workflows/")
@@ -78,40 +71,19 @@ def path_needs_full_suite(path_str: str) -> bool:
                    for pattern_str in FULL_SUITE_PATTERN_TUPLE))
 
 
-def is_test_matrix_branch(branch_str: str) -> bool:
-    """Tell whether a branch is a test matrix branch (PCR-00002).
-
-    Inputs:
-        branch_str: the name of the head branch of a pull request.
-    Outputs: True when its name starts with `test-matrix/`.
-    """
-    return branch_str.startswith(TEST_MATRIX_BRANCH_PREFIX_STR)
-
-
-def needs_full_suite(changed_path_list: list, base_str: str,
-                     head_branch_str: str = "") -> bool:
+def needs_full_suite(changed_path_list: list, base_str: str) -> bool:
     """Tell whether a pull request runs every test.
 
     Inputs:
         changed_path_list: the files that the branch changes, added and
             deleted files included.
         base_str: the branch the pull request goes into.
-        head_branch_str: the name of the branch of the pull request, if
-            known.
-    Outputs: True when no file changed. Into main, False only for a test
-        matrix branch that changes only tests/test_matrix.md (PCR-00075),
-        and True otherwise (PCR-00052). Into any other branch, False when
-        only tests/test_matrix.md changed (PCR-00075) or when every file
-        is outside the list of PCR-00070 (PCR-00071), and True otherwise.
+    Outputs: True when no file changed, and always into main
+        (PCR-00052). Into any other branch, False when every file is
+        outside the list of PCR-00070 (PCR-00071), and True otherwise.
     """
-    if not changed_path_list:
+    if not changed_path_list or base_str == MAIN_BRANCH_STR:
         return True
-    matrix_only_b = all(path_str == MATRIX_PATH_STR
-                        for path_str in changed_path_list)
-    if base_str == MAIN_BRANCH_STR:
-        return not (matrix_only_b and is_test_matrix_branch(head_branch_str))
-    if matrix_only_b:
-        return False
     return any(path_needs_full_suite(path_str)
                for path_str in changed_path_list)
 
@@ -133,16 +105,14 @@ def changed_paths(base_str: str, head_str: str, folder_str: str) -> list:
     return [line_str for line_str in diff_str.splitlines() if line_str]
 
 
-def branch_needs_full_suite(base_str: str, head_str: str, folder_str: str,
-                            head_branch_str: str = "") -> bool:
+def branch_needs_full_suite(base_str: str, head_str: str,
+                            folder_str: str) -> bool:
     """Tell whether the pull request of a branch runs every test.
 
     Inputs:
         base_str: the branch the pull request goes into.
         head_str: the branch or commit of the pull request.
         folder_str: a folder of the git checkout.
-        head_branch_str: the name of the branch of the pull request, if
-            known.
     Outputs: the decision of needs_full_suite, or True when git can't
         list the changed files.
     """
@@ -150,7 +120,7 @@ def branch_needs_full_suite(base_str: str, head_str: str, folder_str: str,
         changed_path_list = changed_paths(base_str, head_str, folder_str)
     except (OSError, subprocess.CalledProcessError):
         return True
-    return needs_full_suite(changed_path_list, base_str, head_branch_str)
+    return needs_full_suite(changed_path_list, base_str)
 
 
 def main() -> int:
@@ -162,7 +132,6 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", default="HEAD")
-    parser.add_argument("--head-branch", default="")
     parser.add_argument("--github-output", default="")
     argument_namespace = parser.parse_args()
     base_str = argument_namespace.base
@@ -172,8 +141,7 @@ def main() -> int:
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"git can't list the changed files: {error}")
         changed_path_list = []
-    full_suite_b = needs_full_suite(changed_path_list, base_str,
-                                    argument_namespace.head_branch)
+    full_suite_b = needs_full_suite(changed_path_list, base_str)
     for path_str in changed_path_list:
         mark_str = "runs tests" if path_needs_full_suite(path_str) else "-"
         print(f"{mark_str:>10}  {path_str}")
@@ -181,9 +149,8 @@ def main() -> int:
         print("Result: every test runs (PCR-00051, PCR-00052, PCR-00070).")
     else:
         print("Result: the tests are skipped, because every changed file is "
-              "outside the list of PCR-00070 (PCR-00071) or only the test "
-              "matrix changed (PCR-00075). The requirement checks still run "
-              "(PCR-00072).")
+              "outside the list of PCR-00070 (PCR-00071). The requirement "
+              "checks still run (PCR-00072).")
     if argument_namespace.github_output:
         with open(argument_namespace.github_output, "a",
                   encoding="utf-8") as output_file:

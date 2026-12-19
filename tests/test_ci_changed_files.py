@@ -1,5 +1,5 @@
 """Self-tests for tests/ci_changed_files.py (PCR-00051, PCR-00052,
-PCR-00070 to PCR-00072, PCR-00075)."""
+PCR-00070 to PCR-00072)."""
 
 import io
 import os
@@ -12,7 +12,6 @@ from unittest import mock
 
 from tests import ci_changed_files
 from tests.ci_changed_files import (branch_needs_full_suite, changed_paths,
-                                    is_test_matrix_branch,
                                     needs_full_suite, path_needs_full_suite)
 from tests.support import covers
 
@@ -135,48 +134,20 @@ class DecisionTest(unittest.TestCase):
         """
         self.assertTrue(needs_full_suite(["CLAUDE.md"], "main"))
 
-    @covers("PCR-00075")
-    def test_matrix_only_change_into_develop_skips(self) -> None:
-        """A pull request into develop that changes only the matrix skips.
+    @covers("PCR-00070", "PCR-00052", "PCR-00019")
+    def test_a_matrix_file_is_no_exception(self) -> None:
+        """No matrix file is kept, so none skips the tests any more.
 
         Inputs: none.
         Outputs: none.
         """
-        for head_branch_str in ("test-matrix/254-develop", "feature/1-x", ""):
-            with self.subTest(head_branch_str=head_branch_str):
-                self.assertFalse(needs_full_suite(
-                    ["tests/test_matrix.md"], "develop", head_branch_str))
-        self.assertTrue(needs_full_suite(
-            ["tests/test_matrix.md", "src/main.py"], "develop"))
-
-    @covers("PCR-00075", "PCR-00052")
-    def test_matrix_only_into_main_skips_only_from_a_matrix_branch(
-            self) -> None:
-        """Into main, only the matrix pull request of PCR-00055 skips.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.assertFalse(needs_full_suite(
-            ["tests/test_matrix.md"], "main", "test-matrix/254-main"))
-        for head_branch_str in ("develop", "feature/1-x", ""):
-            with self.subTest(head_branch_str=head_branch_str):
-                self.assertTrue(needs_full_suite(
-                    ["tests/test_matrix.md"], "main", head_branch_str))
-        self.assertTrue(needs_full_suite(
-            ["tests/test_matrix.md", "CLAUDE.md"], "main",
-            "test-matrix/254-main"))
-
-    @covers("PCR-00002")
-    def test_test_matrix_branch_names(self) -> None:
-        """Only names under test-matrix/ are test matrix branches.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.assertTrue(is_test_matrix_branch("test-matrix/254-main"))
-        self.assertFalse(is_test_matrix_branch("feature/262-test-matrix"))
-        self.assertFalse(is_test_matrix_branch(""))
+        # PCR-00019: the matrix lives only in the comments of CI, so a
+        # file of that name is a file under tests/ like any other.
+        self.assertTrue(needs_full_suite(["tests/test_matrix.md"],
+                                         "develop"))
+        self.assertTrue(needs_full_suite(["tests/test_matrix.md"], "main"))
+        self.assertFalse(hasattr(ci_changed_files, "MATRIX_PATH_STR"))
+        self.assertFalse(hasattr(ci_changed_files, "is_test_matrix_branch"))
 
     @covers("PCR-00051")
     def test_no_changed_file_runs_every_test(self) -> None:

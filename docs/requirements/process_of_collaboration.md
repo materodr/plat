@@ -12,10 +12,7 @@ The repository must use the following branch types:
 1. a permanent `main` branch;
 2. a permanent `develop` branch;
 3. feature branches, created as needed;
-4. fix branches, created as needed;
-5. test matrix branches, which an agent creates after each release (PCR-00055, PCR-00077).
-
-Note: A test matrix branch is named `test-matrix/<release pull request number>-main` or `test-matrix/<release pull request number>-develop`. It isn't a feature or a fix, so it has no issue (PCR-00004, PCR-00005, PCR-00014).
+4. fix branches, created as needed.
 
 ### PCR-00003 Branch names
 The name of each branch must clearly refer to one of the allowed branch types.
@@ -89,38 +86,36 @@ When questions about the app's behaviour come up while a pull request is open, t
 When the owner needs to approve or act on something, the agent must give him its direct link.
 
 ### PCR-00014 Pull request preconditions
-A pull request must only be merged if its issue has all the information required by PCR-00006 (fixes) or PCR-00008 (features), except as in PCR-00076 and PCR-00079.
+A pull request must only be merged if its issue has all the information required by PCR-00006 (fixes) or PCR-00008 (features).
 
 ### PCR-00015 Human approval for main
 Pull requests into `main` must be approved by humans.
 
 ### PCR-00016 Agent merges
-An AI agent must only merge a pull request into a branch other than `main` after an agent different from the one that did the implementation has reviewed and tested it independently, except as in PCR-00079.
+An AI agent must only merge a pull request into a branch other than `main` after an agent different from the one that did the implementation has reviewed and tested it independently.
 
 Note: The review happens before the pull request is opened and before CI runs (PCR-00080 to PCR-00103).
 
 ### PCR-00017 Issue list for develop to main
 A pull request from `develop` to `main` must list all the issues that track the code changes since the last merge into `main`.
 
-Note: "The last merge into `main`" means the merge of the last release pull request, not the merge of a matrix pull request (PCR-00055).
-
 ### PCR-00018 Evidence for develop to main
 A pull request from `develop` to `main` must show evidence that the code fulfils all the functional requirements.
 
-Note: The evidence is the test matrix that CI builds on the release pull request, which is complete in the `test-matrix` artifact of its last `tests` run (the comment that CI posts on the pull request may be cut), with no `Fail*` (PCR-00052, PCR-00055, PCR-00063).
+Note: The evidence is the test matrix that CI builds on the release pull request and posts on it (PCR-00019), with no `Fail*` (PCR-00052, PCR-00063).
 
 ### PCR-00121 Version raised before a release
 A pull request from `develop` to `main` must be merged only when the number in `src/version_counter` of its head is greater than the number in `src/version_counter` of `main`.
 
-Note: The numbers are compared as decimal numbers, so `1.10` is greater than `1.09` and equal to `1.1`. A number that is equal or lower, or a file that can't be read or fails the rule of PCR-00120, on either side, fails the `tests` check of the release pull request, which `tests/check_pr_ready.py` makes. The matrix pull request of PCR-00055 doesn't come from `develop`, so this rule doesn't apply to it. The owner decided this on 2026-11-07 in #289.
+Note: The numbers are compared as decimal numbers, so `1.10` is greater than `1.09` and equal to `1.1`. A number that is equal or lower, or a file that can't be read or fails the rule of PCR-00120, on either side, fails the `tests` check of the release pull request, which `tests/check_pr_ready.py` makes. The owner decided this on 2026-11-07 in #289.
 
 ### PCR-00122 Version raised by each merge into develop
-The branch of each pull request into `develop` must hold in `src/version_counter` the number of the latest commit of `develop` plus 0.001, except as in PCR-00123.
+The branch of each pull request into `develop` must hold in `src/version_counter` the number of the latest commit of `develop` plus 0.001.
 
 Note: The numbers are compared as decimal numbers, as in PCR-00121. The implementer sets the number right before the handover to the reviewer (PCR-00094), and again after each merge of `develop` into the branch, because the merge then conflicts on the file. A release carries the number that `develop` holds. `tests/check_pr_ready.py` checks it against the commit of `develop` that the pull request was opened against. The owner decided this on 2026-11-08 in #301.
 
-### PCR-00123 Matrix pull requests keep the version
-The pull requests of PCR-00055 and PCR-00077 must leave `src/version_counter` unchanged.
+### PCR-00123 DELETED
+DELETED
 
 ### PCR-00047 Requirements review before a pull request into develop
 Before a pull request into `develop` is opened, the requirements review of the `requirement-validation` skill must be run on every requirement that its branch adds or modifies
@@ -132,10 +127,10 @@ A pull request into `develop` whose branch adds or changes a requirement must sh
 
 Note: `tests/check_requirement_review.py` and its hook check that the section is there, under the heading "Requirement validation (PCR-00047)".
 
-### PCR-00019 Test matrix
-A table named test matrix must be permanently kept in the `tests` folder.
+### PCR-00019 Test matrix of a release
+The test matrix of each release must be kept complete in the comments that CI posts on its release pull request.
 
-Note: The file is `tests/test_matrix.md`. It is updated once per release, in `main` and in `develop`, by the matrix pull requests of PCR-00055 and PCR-00077. Between releases, the matrix that CI posts on each pull request is the record of that change.
+Note: The `tests` job posts the matrix of each run on the pull request and updates it on every new run, so after the merge it holds the matrix of the last run, on which the release was merged. GitHub keeps comments with no time limit. A matrix longer than one comment is split across several comments, so none of it is cut. Between releases, the matrix posted on each pull request is the record of that change. The owner decided this on 2026-12-19.
 
 ### PCR-00020 Test matrix column 1
 The first column of the test matrix must contain the current set of high-level functional requirements (HLFR).
@@ -169,7 +164,7 @@ The fourth column of the test matrix must show `Fail*`, followed by the missing 
 Agents must write tests that robustly cover every aspect of the high-level functional requirements.
 
 ### PCR-00051 Tests of a pull request into develop
-A pull request into `develop` must run every test, except as in PCR-00066, PCR-00071 and PCR-00075.
+A pull request into `develop` must run every test, except as in PCR-00066 and PCR-00071.
 
 ### PCR-00052 Tests of a pull request into main
 A pull request from `develop` to `main` must run every test.
@@ -192,7 +187,7 @@ The `tests` check of a pull request must fail when a shard job fails or is cance
 Note: `tests` is the check that the rulesets require. GitHub names matrix jobs `<name> (<value>)`, so the shard jobs have other names, and `tests` runs also when a shard fails, because a skipped job counts as a success.
 
 ### PCR-00070 Every test for code and functional requirement changes
-A pull request into `develop` must run every test when its branch changes a file under `src/` (other than `src/version_counter`), under `tests/`, `bin/` or `.github/workflows/`, a build script (`build_executable.py`, `rebuild_and_launch.py`, `package_release.py`), a `requirements*.txt` file, or the HLFR or LLFR file, except as in PCR-00075.
+A pull request into `develop` must run every test when its branch changes a file under `src/` (other than `src/version_counter`), under `tests/`, `bin/` or `.github/workflows/`, a build script (`build_executable.py`, `rebuild_and_launch.py`, `package_release.py`), a `requirements*.txt` file, or the HLFR or LLFR file.
 
 Note: The branch is compared with its base branch. A renamed file counts with its old and its new path, and a deleted file counts too. A pull request from `develop` to `main` always runs every test (PCR-00052). A push runs no test (PCR-00112). In the `changes` job of the Tests workflow, `tests/ci_changed_files.py` makes the decision for every shard, and only an explicit decision to skip skips. This follows the owner's decisions of 2026-11-05; the owner added `package_release.py` on 2026-11-08 in #317.
 
@@ -217,12 +212,10 @@ The version file test must check that `src/version_counter` can be read as UTF-8
 Note: This is the version number of the app (COR-00022). For example, `1.0`, `1.01` and `2` pass, and `nan`, `inf`, `-1.0`, `1e3`, `1_0` and `2.3.1` fail. The test is `tests.test_version_file.VersionFileHealthTest`, which runs with the standard library only.
 
 ### PCR-00072 Requirement checks on every pull request
-Every pull request into `develop` or `main` must run the requirements quality test (PCR-00036) and the `requirement-validation-section` and `fail-star-section` checks, also when it skips the tests (PCR-00071, PCR-00075).
+Every pull request into `develop` or `main` must run the requirements quality test (PCR-00036) and the `requirement-validation-section` and `fail-star-section` checks, also when it skips the tests (PCR-00071).
 
-### PCR-00073 Test matrix left as develop has it
-The branch of a pull request into `develop`, other than a test matrix branch (PCR-00077), must leave `tests/test_matrix.md` as `develop` has it.
-
-Note: Only the matrix pull requests of a release change the file (PCR-00055, PCR-00077), and they put the same matrix in `main` and in `develop`, so the next release pull request merges it without conflicts. Run locally, `tests/build_test_matrix.py` writes `test_matrix_local.md`, which git ignores. `tests/check_pr_ready.py` fails a branch that changes the matrix and names the file to put back, and fails a test matrix branch that changes any other file.
+### PCR-00073 DELETED
+DELETED
 
 ### PCR-00074 Local tests before the handover
 Before each handover of its branch to the reviewer (PCR-00094), the implementer must run locally the tests that it deems necessary for the change.
@@ -237,36 +230,26 @@ Note: A branch affects an HLFR when it changes the text of the HLFR or of a chil
 ### PCR-00054 Branch up to date before a pull request into develop
 A branch must contain the latest commit of `develop` when its pull request into `develop` is opened.
 
-### PCR-00055 Matrix pull request into main after a release
-After each release pull request is merged into `main`, an agent must open a pull request into `main`, from a test matrix branch (PCR-00002), that changes only `tests/test_matrix.md`, to the test matrix that CI built on the release pull request, except as in PCR-00078.
+### PCR-00055 DELETED
+DELETED
 
-Note: The matrix is the `test-matrix` artifact of the last `tests` run of the release pull request, which is complete; its comment on the pull request may be cut. On every pull request, the `tests` job builds the matrix from the code of the pull request, with PyQt6 and h5py installed, and posts it on the pull request; CI itself commits no matrix. An agent opens the matrix pull requests with its own account, because GitHub runs no workflow on a pull request opened with the workflow token. This follows the owner's decisions of 2026-11-05.
+### PCR-00077 DELETED
+DELETED
 
-### PCR-00077 Matrix pull request into develop after a release
-After each release pull request is merged into `main`, an agent must open a pull request into `develop`, from a test matrix branch (PCR-00002), that changes only `tests/test_matrix.md`, to the same matrix as the pull request of PCR-00055, except as in PCR-00078.
+### PCR-00078 DELETED
+DELETED
 
-### PCR-00078 Failed release run
-When the last CI run of a merged release pull request has failed, the agent must open an issue that names the failed tests, in place of the pull requests of PCR-00055 and PCR-00077.
+### PCR-00075 DELETED
+DELETED
 
-Note: A failed run shouldn't be offered as the matrix of `main` (PCR-00025).
+### PCR-00076 DELETED
+DELETED
 
-### PCR-00075 Matrix-only changes skip the tests
-A pull request into `develop` that changes only `tests/test_matrix.md`, and the pull request of PCR-00055, must skip the run of the tests.
-
-Note: A pull request into `main` from `develop` runs every test even when it changes only the matrix (PCR-00052). Like PCR-00071, the shard jobs are then skipped and the `tests` job still reports success.
-
-### PCR-00076 Merge of the matrix pull request into main
-The owner must approve, as code owner, and merge the pull request of PCR-00055.
-
-Note: The ruleset of `main` asks for a code-owner review. The matrix pull request has no issue, as a test matrix branch (PCR-00002), and it is the one pull request into `main` that doesn't come from `develop`.
-
-### PCR-00079 Merge of the matrix pull request into develop
-An agent must merge the pull request of PCR-00077 once its CI checks pass, with no independent review.
-
-Note: The pull request changes only the matrix file, which `tests/check_pr_ready.py` checks (PCR-00073), and it has no issue (PCR-00002).
+### PCR-00079 DELETED
+DELETED
 
 ### PCR-00056 Tests passed before a merge
-A pull request into `develop` or `main` must be merged only when every test of its CI run (PCR-00051, PCR-00052) has passed, except a test of `tests/known_macos_failures.txt` that fails on macOS, and except as in PCR-00058, PCR-00071 and PCR-00075.
+A pull request into `develop` or `main` must be merged only when every test of its CI run (PCR-00051, PCR-00052) has passed, except a test of `tests/known_macos_failures.txt` that fails on macOS, and except as in PCR-00058 and PCR-00071.
 
 Note: Such a test shows as "known macOS failure" in the matrix and doesn't make column 4 show "fail".
 
@@ -338,7 +321,7 @@ The implementer must record each batch of its questions, with their neighbouring
 Note: The Feature and Fix issue templates have this section. The reviewer reads it there (PCR-00096). The owner chose this place on 2026-11-05.
 
 ### PCR-00080 Independent review before the pull request
-Before a pull request into `develop` is opened, an agent other than its implementer must review the branch's code, requirements and tests, except as in PCR-00079.
+Before a pull request into `develop` is opened, an agent other than its implementer must review the branch's code, requirements and tests.
 
 Note: This is the review of PCR-00016, done before CI. The owner agreed this flow on 2026-11-05 and refined it the same day (PCR-00090 to PCR-00103). The owner merges a release (PCR-00015).
 
@@ -375,12 +358,12 @@ The reviewer of PCR-00080 must send its findings to the implementer, whose loop 
 After the implementer has fixed the findings, the reviewer of PCR-00080 must check only the changes made since its last review.
 
 ### PCR-00087 Pull request after the green light
-The reviewer of PCR-00080 must open the pull request into `develop` only after its green light, except the pull request of PCR-00077.
+The reviewer of PCR-00080 must open the pull request into `develop` only after its green light.
 
 Note: CI then runs the whole suite once on the pull request.
 
 ### PCR-00109 Issue closed by the pull request
-The description of a pull request into `develop` must name its issue in a line `Closes #<issue number>`, except the pull request of PCR-00077.
+The description of a pull request into `develop` must name its issue in a line `Closes #<issue number>`.
 
 ### PCR-00088 Merge by the reviewer
 When the CI checks of the pull request pass, with no `Fail*` other than those declared in its Fail* section (PCR-00064), the reviewer of PCR-00080 must merge it into `develop` with no further review.
@@ -428,7 +411,7 @@ Note: When a new green light is given after a rejection, the reviewer adds a new
 The `green-light` check of PCR-00103 must use the last line `Green light: <commit SHA>` of the description.
 
 ### PCR-00103 Green light check
-The `green-light` CI check must fail a pull request into `develop` whose head commit isn't the commit of the last green-light line of its description (PCR-00102), except the pull request of PCR-00077.
+The `green-light` CI check must fail a pull request into `develop` whose head commit isn't the commit of the last green-light line of its description (PCR-00102).
 
 Note: `tests/check_pr_ready.py --green-light` makes the check. It runs again on every push and every edit of the description.
 

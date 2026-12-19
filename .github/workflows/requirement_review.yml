@@ -121,8 +121,7 @@ jobs:
   # commit as `Green light: <SHA>`; a pull request into develop whose head
   # is another commit fails here, also after a merge of develop or a
   # conflict fix, and the work goes back to the implementer (PCR-00098,
-  # PCR-00101). The matrix pull request of PCR-00077 has no review
-  # (PCR-00079). The owner merges releases into main (PCR-00015).
+  # PCR-00101). The owner merges releases into main (PCR-00015).
   green-light:
     if: github.event.pull_request.base.ref == 'develop'
     runs-on: ubuntu-latest
@@ -138,9 +137,8 @@ jobs:
           PULL_REQUEST_BODY: ${{ github.event.pull_request.body }}
           BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
           HEAD_COMMIT: ${{ github.event.pull_request.head.sha }}
-          HEAD_BRANCH: ${{ github.head_ref }}
         run: |
           printf '%s' "$PULL_REQUEST_BODY" > pull_request_body.md
           python tests/check_pr_ready.py --green-light \
             --body-file pull_request_body.md --base "$BASE_BRANCH" \
-            --head "$HEAD_COMMIT" --head-branch "$HEAD_BRANCH"
+            --head "$HEAD_COMMIT"

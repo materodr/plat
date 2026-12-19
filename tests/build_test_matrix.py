@@ -64,13 +64,11 @@ measured seconds of each module, ready to replace
 tests/ci_test_durations.json. Every run prints the 30 slowest tests.
 
 CI runs the shards and then this script with --from-results and
---output test_matrix_ci.md, and posts that file on each pull request.
-After a release, an agent opens two pull requests, one into main and
-one into develop, that put the release run's file in
-tests/test_matrix.md (PCR-00055, PCR-00077). Run locally, the script
-writes test_matrix_local.md at the repository root by default, which git
-ignores, so that a branch leaves tests/test_matrix.md unchanged
-(PCR-00073).
+--output test_matrix_ci.md, and posts that file on each pull request;
+the matrix posted on the release pull request is the record of the
+release (PCR-00019). Run locally, the script writes
+test_matrix_local.md at the repository root by default, which git
+ignores.
 """
 
 import argparse
@@ -103,7 +101,7 @@ REQUIREMENTS_PATH_TUPLE = (
     os.path.join(REQUIREMENTS_FOLDER_STR,
                  "low_level_functional_requirements.md"),
 )
-# PCR-00073: only CI writes tests/test_matrix.md.
+# PCR-00019: the matrix lives in the comments of CI, never in a commit.
 DEFAULT_OUTPUT_PATH_STR = os.path.join(REPOSITORY_ROOT_STR,
                                        "test_matrix_local.md")
 HEADING_PATTERN_STR = r"^### ((?:HLFR|LLFR)-\d{5}) (.+)$"
@@ -554,7 +552,7 @@ def build_matrix(test_status_list: list, hash_str: str = "",
     Inputs:
         test_status_list: the tuples returned by run_all_tests, after
             mark_known_failures and mark_environment_limits.
-        hash_str: the hash of the files tested (PCR-00055), if known.
+        hash_str: the hash of the files tested (PCR-00019), if known.
         explanation_dict: the HLFRs of read_not_implemented (PCR-00060),
             none by default.
         extra_text_str: the text of --environment-limit, maybe empty.

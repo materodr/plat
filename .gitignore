@@ -231,5 +231,5 @@ tests/user_tests/big/
 # Test matrix built by CI
 test_matrix_ci.md
 
-# Test matrix built locally (PCR-00073: only CI writes tests/test_matrix.md)
+# Test matrix built locally (PCR-00019: the matrix lives only in CI comments)
 test_matrix_local.md
