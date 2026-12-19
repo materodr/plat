@@ -1,5 +1,5 @@
 """Self-tests for tests/ci_changed_files.py (PCR-00057, PCR-00058,
-PCR-00078 to PCR-00080, PCR-00083, PCR-00140)."""
+PCR-00078 to PCR-00080, PCR-00083)."""
 
 import io
 import os
@@ -13,9 +13,7 @@ from unittest import mock
 from tests import ci_changed_files
 from tests.ci_changed_files import (branch_needs_full_suite, changed_paths,
                                     is_test_matrix_branch,
-                                    is_tutorial_only, is_version_only,
-                                    needs_full_suite, needs_version_test,
-                                    path_needs_full_suite)
+                                    needs_full_suite, path_needs_full_suite)
 from tests.support import covers
 
 REPOSITORY_ROOT_STR = os.path.dirname(os.path.dirname(
@@ -190,198 +188,63 @@ class DecisionTest(unittest.TestCase):
         self.assertTrue(needs_full_suite([], "develop"))
 
 
-class VersionOnlyTest(unittest.TestCase):
-    """A change of src/version_counter alone (PCR-00131)."""
-
-    @covers("PCR-00131")
-    def test_version_only_into_develop_runs_only_the_version_test(
-            self) -> None:
-        """Only src/version_counter changed: no suite, version test only.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.assertTrue(is_version_only(["src/version_counter"], "develop"))
-        self.assertFalse(needs_full_suite(["src/version_counter"],
-                                          "develop"))
-
-    @covers("PCR-00131", "PCR-00078")
-    def test_version_with_another_file_runs_every_test(self) -> None:
-        """The version file with a file of the list of PCR-00078 runs
-        every test (with a document, see VersionFileNotCodeTest).
-
-        Inputs: none.
-        Outputs: none.
-        """
-        for other_str in ("src/main.py", "tests/test_x.py"):
-            with self.subTest(other_str=other_str):
-                path_list = ["src/version_counter", other_str]
-                self.assertFalse(is_version_only(path_list, "develop"))
-                self.assertTrue(needs_full_suite(path_list, "develop"))
-
-    @covers("PCR-00131", "PCR-00058")
-    def test_version_only_into_main_runs_every_test(self) -> None:
-        """A release pull request into main still runs every test.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.assertFalse(is_version_only(["src/version_counter"], "main"))
-        self.assertTrue(needs_full_suite(["src/version_counter"], "main"))
-
-    @covers("PCR-00131")
-    def test_no_change_is_not_version_only(self) -> None:
-        """No changed file is not a version-only change.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.assertFalse(is_version_only([], "develop"))
-        self.assertFalse(is_version_only(["src/version_counter.bak"],
-                                         "develop"))
-
-
-class TutorialOnlyTest(unittest.TestCase):
-    """Changes of the tutorial files only (PCR-00140)."""
-
-    SCRIPT_STR = "tutorials/tutorial_script.md"
-    SKILL_STR = ".claude/skills/tutorial-videos/SKILL.md"
-
-    @covers("PCR-00140", "PCR-00079", "PCR-00137")
-    def test_tutorial_files_skip_the_checks(self) -> None:
-        """The script, the recorder, the skill and the version file skip
-        the tests and the checks; the version file test runs when the
-        version file changed.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        for path_list, version_test_b in (
-                ([self.SCRIPT_STR], False),
-                (["tutorials/record_tutorials.py"], False),
-                ([self.SKILL_STR], False),
-                ([self.SCRIPT_STR, self.SKILL_STR], False),
-                ([self.SCRIPT_STR, "src/version_counter"], True),
-                ([self.SKILL_STR, "src/version_counter"], True)):
-            with self.subTest(path_list=path_list):
-                self.assertTrue(is_tutorial_only(path_list, "develop"))
-                self.assertFalse(needs_full_suite(path_list, "develop"))
-                self.assertFalse(is_version_only(path_list, "develop"))
-                self.assertEqual(needs_version_test(path_list, "develop"),
-                                 version_test_b)
-
-    @covers("PCR-00140", "PCR-00078", "PCR-00080")
-    def test_tutorials_with_code_or_functional_requirements(self) -> None:
-        """The tutorial files with a file of PCR-00078 run every test and
-        every check.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        for other_str in (
-                "src/main.py", "tests/test_x.py",
-                "docs/requirements/high_level_functional_requirements.md",
-                "docs/requirements/low_level_functional_requirements.md"):
-            with self.subTest(other_str=other_str):
-                path_list = [self.SCRIPT_STR, "src/version_counter",
-                             other_str]
-                self.assertFalse(is_tutorial_only(path_list, "develop"))
-                self.assertTrue(needs_full_suite(path_list, "develop"))
-
-    @covers("PCR-00140", "PCR-00080")
-    def test_tutorials_with_other_files_run_the_checks(self) -> None:
-        """The tutorial files with a document, a PCR or another skill
-        skip the tests but run the requirement checks.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        for other_str in (
-                "CLAUDE.md",
-                "docs/requirements/process_of_collaboration.md",
-                ".claude/skills/release/SKILL.md",
-                ".claude/skills/tutorial-videos-old/SKILL.md",
-                "tutorials.md"):
-            with self.subTest(other_str=other_str):
-                path_list = [self.SCRIPT_STR, other_str]
-                self.assertFalse(is_tutorial_only(path_list, "develop"))
-                self.assertFalse(needs_full_suite(path_list, "develop"))
-
-    @covers("PCR-00140", "PCR-00134")
-    def test_version_alone_or_nothing_is_not_tutorial_only(self) -> None:
-        """The version file alone is version-only, not tutorial-only;
-        no change is neither.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.assertFalse(is_tutorial_only(["src/version_counter"],
-                                          "develop"))
-        self.assertTrue(is_version_only(["src/version_counter"], "develop"))
-        self.assertFalse(is_tutorial_only([], "develop"))
-
-    @covers("PCR-00140", "PCR-00058")
-    def test_tutorials_into_main_run_everything(self) -> None:
-        """A pull request into main is never tutorial-only.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        path_list = [self.SCRIPT_STR, "src/version_counter"]
-        self.assertFalse(is_tutorial_only(path_list, "main"))
-        self.assertTrue(needs_full_suite(path_list, "main"))
-
-
 class VersionFileNotCodeTest(unittest.TestCase):
-    """The version file doesn't count as code (PCR-00078, PCR-00137)."""
+    """The version file doesn't count as code (PCR-00078, PCR-00079)."""
 
-    @covers("PCR-00078", "PCR-00137", "PCR-00079")
-    def test_docs_and_version_skip_the_suite(self) -> None:
-        """Docs plus the version file skip the suite and run the version
-        file test, with the requirement checks (not version-only).
+    @covers("PCR-00078", "PCR-00079")
+    def test_version_alone_or_with_docs_skips_the_suite(self) -> None:
+        """The version file alone, or with documents, skips the tests.
 
         Inputs: none.
         Outputs: none.
         """
-        path_list = ["CLAUDE.md", "src/version_counter"]
         self.assertFalse(path_needs_full_suite("src/version_counter"))
-        self.assertFalse(needs_full_suite(path_list, "develop"))
-        self.assertTrue(needs_version_test(path_list, "develop"))
-        self.assertFalse(is_version_only(path_list, "develop"))
+        for path_list in (["src/version_counter"],
+                          ["CLAUDE.md", "src/version_counter"]):
+            with self.subTest(path_list=path_list):
+                self.assertFalse(needs_full_suite(path_list, "develop"))
 
-    @covers("PCR-00078", "PCR-00137")
+    @covers("PCR-00078")
     def test_code_and_version_run_every_test(self) -> None:
-        """Code plus the version file runs every test, with no separate
-        version file test; docs alone run no version file test.
+        """Code plus the version file runs every test.
 
         Inputs: none.
         Outputs: none.
         """
-        path_list = ["src/main.py", "src/version_counter"]
-        self.assertTrue(needs_full_suite(path_list, "develop"))
-        self.assertFalse(needs_version_test(path_list, "develop"))
-        self.assertFalse(needs_version_test(["CLAUDE.md"], "develop"))
+        self.assertTrue(needs_full_suite(
+            ["src/main.py", "src/version_counter"], "develop"))
+        self.assertTrue(path_needs_full_suite("src/version_counter.bak"))
 
-    @covers("PCR-00131", "PCR-00137")
-    def test_version_only_runs_the_version_test(self) -> None:
-        """The version file alone runs the version file test.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.assertTrue(needs_version_test(["src/version_counter"],
-                                           "develop"))
-
-    @covers("PCR-00058", "PCR-00137")
+    @covers("PCR-00058")
     def test_release_runs_every_test(self) -> None:
-        """Into main, docs plus the version file run every test.
+        """Into main, the version file alone or with docs runs every test.
 
         Inputs: none.
         Outputs: none.
         """
-        path_list = ["CLAUDE.md", "src/version_counter"]
-        self.assertTrue(needs_full_suite(path_list, "main"))
-        self.assertFalse(needs_version_test(path_list, "main"))
+        for path_list in (["src/version_counter"],
+                          ["CLAUDE.md", "src/version_counter"]):
+            with self.subTest(path_list=path_list):
+                self.assertTrue(needs_full_suite(path_list, "main"))
+
+
+class TutorialFilesTest(unittest.TestCase):
+    """Tutorial files are files outside the list of PCR-00078."""
+
+    @covers("PCR-00079", "PCR-00078")
+    def test_tutorial_files_skip_the_tests(self) -> None:
+        """Files under tutorials/ or a tutorial skill skip the tests,
+        like any other file outside the list, and with a file of the
+        list they run every test.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        tutorial_list = ["tutorials/tutorial_script.md",
+                         ".claude/skills/tutorial-videos/SKILL.md"]
+        self.assertFalse(needs_full_suite(tutorial_list, "develop"))
+        self.assertTrue(needs_full_suite(tutorial_list + ["src/main.py"],
+                                         "develop"))
 
 
 class MacosFilterTest(unittest.TestCase):
@@ -492,10 +355,11 @@ class ChangedPathsTest(unittest.TestCase):
         self.assertTrue(branch_needs_full_suite("develop", "HEAD",
                                                 self.folder_str))
 
-    @covers("PCR-00131")
+    @covers("PCR-00079", "PCR-00058")
     def test_version_only_branch_writes_its_decision(self) -> None:
-        """A branch that changes only src/version_counter is version-only,
-        and main() writes full_suite=false and version_only=true.
+        """A branch that changes only src/version_counter skips the tests
+        into develop and runs every test into main; main() writes only
+        full_suite.
 
         Inputs: none.
         Outputs: none.
@@ -511,10 +375,8 @@ class ChangedPathsTest(unittest.TestCase):
         self.assertFalse(branch_needs_full_suite("develop", "HEAD",
                                                  self.folder_str))
         for base_str, expected_list in (
-                ("develop", ["full_suite=false", "version_only=true",
-                             "version_test=true", "tutorial_only=false"]),
-                ("main", ["full_suite=true", "version_only=false",
-                          "version_test=false", "tutorial_only=false"])):
+                ("develop", ["full_suite=false"]),
+                ("main", ["full_suite=true"])):
             with self.subTest(base_str=base_str):
                 self.git("update-ref", f"refs/remotes/origin/{base_str}",
                          "HEAD~1")
@@ -533,10 +395,10 @@ class ChangedPathsTest(unittest.TestCase):
                                      expected_list)
                 os.remove(output_path_str)
 
-    @covers("PCR-00140")
+    @covers("PCR-00079", "PCR-00058")
     def test_tutorial_branch_writes_its_decision(self) -> None:
-        """A branch that changes the script and the version file writes
-        tutorial_only=true, and every test still runs into main.
+        """A branch that changes a tutorial script and the version file
+        skips the tests into develop, and every test runs into main.
 
         Inputs: none.
         Outputs: none.
@@ -552,10 +414,8 @@ class ChangedPathsTest(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "tutorials")
         for base_str, expected_list in (
-                ("develop", ["full_suite=false", "version_only=false",
-                             "version_test=true", "tutorial_only=true"]),
-                ("main", ["full_suite=true", "version_only=false",
-                          "version_test=false", "tutorial_only=false"])):
+                ("develop", ["full_suite=false"]),
+                ("main", ["full_suite=true"])):
             with self.subTest(base_str=base_str):
                 output_path_str = os.path.join(self.folder_str, "out.txt")
                 argument_list = ["ci_changed_files.py", "--base", base_str,
@@ -572,7 +432,7 @@ class ChangedPathsTest(unittest.TestCase):
                                      expected_list)
                 os.remove(output_path_str)
 
-    @covers("PCR-00131", "PCR-00078")
+    @covers("PCR-00078")
     def test_renamed_version_file_runs_every_test(self) -> None:
         """Moving src/version_counter changes two paths, so every test runs.
 
@@ -597,59 +457,6 @@ class ChangedPathsTest(unittest.TestCase):
         """
         self.assertTrue(branch_needs_full_suite("no-such-branch", "HEAD",
                                                 self.folder_str))
-
-
-class TutorialOnlyBoundaryReviewTest(unittest.TestCase):
-    """Reviewer's tests of #325: the edges of the tutorial-only path."""
-
-    @covers("PCR-00140")
-    def test_near_miss_folders_are_not_tutorial_files(self) -> None:
-        """Folders whose names only start like the tutorial folders run
-        the checks.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        for path_list in (["tutorials_old/script.md"],
-                          ["tutorials"],
-                          [".claude/skills/tutorial-videos-old/SKILL.md"],
-                          [".claude/skills/tutorial-videos.md"],
-                          ["docs/tutorials/script.md"]):
-            with self.subTest(path_list=path_list):
-                self.assertFalse(is_tutorial_only(path_list, "develop"))
-
-    @covers("PCR-00140")
-    def test_file_moved_into_tutorials_runs_the_checks(self) -> None:
-        """A file moved from src/ or another skill into tutorials/ gives
-        both paths (changed_paths), so the branch isn't tutorial-only.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        for path_list in (["src/view/icons.py", "tutorials/icons.py"],
-                          [".claude/skills/release/SKILL.md",
-                           ".claude/skills/tutorial-videos/release.md"]):
-            with self.subTest(path_list=path_list):
-                self.assertFalse(is_tutorial_only(path_list, "develop"))
-
-    @covers("PCR-00140", "PCR-00137")
-    def test_tutorial_files_with_version_run_the_version_test(
-            self) -> None:
-        """A tutorial-only branch that raises the version skips the suite
-        and runs the version file test; one into main runs everything.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        path_list = ["tutorials/tutorial_script.md",
-                     ".claude/skills/tutorial-videos/SKILL.md",
-                     "src/version_counter"]
-        self.assertTrue(is_tutorial_only(path_list, "develop"))
-        self.assertFalse(is_version_only(path_list, "develop"))
-        self.assertFalse(needs_full_suite(path_list, "develop"))
-        self.assertTrue(needs_version_test(path_list, "develop"))
-        self.assertFalse(is_tutorial_only(path_list, "main"))
-        self.assertTrue(needs_full_suite(path_list, "main"))
 
 
 if __name__ == "__main__":

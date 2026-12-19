@@ -1,5 +1,5 @@
-"""Self-tests for tests/check_requirement_review.py (PCR-00050 to
-PCR-00053, PCR-00125, PCR-00140)."""
+"""Self-tests for tests/check_requirement_review.py (PCR-00052,
+PCR-00053, PCR-00126)."""
 
 import io
 import json
@@ -11,9 +11,6 @@ from unittest import mock
 
 from tests.check_requirement_review import (DEVELOP_HEADING_STR,
                                             DEVELOP_SCOPE_DICT,
-                                            MAIN_HEADING_STR, MAIN_SCOPE_DICT,
-                                            MATRIX_SCOPE_DICT,
-                                            NOT_APPLICABLE_TEXT_STR,
                                             added_requirement_ids,
                                             DEVELOP_APPROVAL_SCOPE_DICT,
                                             check_body_file,
@@ -25,28 +22,31 @@ from tests.check_requirement_review import (DEVELOP_HEADING_STR,
 from tests.support import covers
 
 MODULE_STR = "tests.check_requirement_review"
+# The heading of the release review section that the deleted PCR-00050
+# asked for: a release description may still carry it, and it never counts
+# for a pull request into develop.
+MAIN_HEADING_STR = "Requirement validation (PCR-00050)"
 MAIN_BODY_STR = (f"Release.\n\n## {MAIN_HEADING_STR}\n"
                  "Scope: PCR-00001. Result: pass.\n")
 DEVELOP_BODY_STR = (f"Feature.\n\n## {DEVELOP_HEADING_STR}\n"
                     "Scope: PCR-00052. Result: pass.\n")
 BAD_BODY_STR = "No review.\n"
-MATRIX_BODY_STR = (f"Matrix of release #300.\n\n## {MAIN_HEADING_STR}\n\n"
-                   f"{NOT_APPLICABLE_TEXT_STR}\n")
 
 
 class ReviewSectionTest(unittest.TestCase):
     """Check how a pull request description is read."""
 
-    @covers("PCR-00051")
+    @covers("PCR-00053")
     def test_section_with_content_passes(self) -> None:
         """A heading with text below it counts.
 
         Inputs: none.
         Outputs: none.
         """
-        self.assertTrue(has_review_section(MAIN_BODY_STR, MAIN_HEADING_STR))
+        self.assertTrue(has_review_section(DEVELOP_BODY_STR,
+                                           DEVELOP_HEADING_STR))
 
-    @covers("PCR-00051", "PCR-00053")
+    @covers("PCR-00053")
     def test_each_scope_has_its_own_heading(self) -> None:
         """The section of one scope doesn't count for the other.
 
@@ -60,7 +60,7 @@ class ReviewSectionTest(unittest.TestCase):
         self.assertTrue(has_review_section(DEVELOP_BODY_STR,
                                            DEVELOP_HEADING_STR))
 
-    @covers("PCR-00051")
+    @covers("PCR-00053")
     def test_windows_line_ends_pass(self) -> None:
         """A description written on the GitHub website has CRLF line ends.
 
@@ -68,28 +68,28 @@ class ReviewSectionTest(unittest.TestCase):
         Outputs: none.
         """
         self.assertTrue(has_review_section(
-            MAIN_BODY_STR.replace("\n", "\r\n"), MAIN_HEADING_STR))
+            DEVELOP_BODY_STR.replace("\n", "\r\n"), DEVELOP_HEADING_STR))
 
-    @covers("PCR-00051")
+    @covers("PCR-00053")
     def test_missing_section_fails(self) -> None:
         """A description without the heading doesn't count.
 
         Inputs: none.
         Outputs: none.
         """
-        self.assertFalse(has_review_section(BAD_BODY_STR, MAIN_HEADING_STR))
+        self.assertFalse(has_review_section(BAD_BODY_STR, DEVELOP_HEADING_STR))
 
-    @covers("PCR-00051")
+    @covers("PCR-00053")
     def test_empty_section_fails(self) -> None:
         """A heading with nothing below it doesn't count.
 
         Inputs: none.
         Outputs: none.
         """
-        self.assertFalse(has_review_section(f"## {MAIN_HEADING_STR}\n\n",
-                                            MAIN_HEADING_STR))
+        self.assertFalse(has_review_section(f"## {DEVELOP_HEADING_STR}\n\n",
+                                            DEVELOP_HEADING_STR))
 
-    @covers("PCR-00051")
+    @covers("PCR-00053")
     def test_section_followed_by_heading_fails(self) -> None:
         """Text under the next heading isn't the section's content.
 
@@ -97,9 +97,10 @@ class ReviewSectionTest(unittest.TestCase):
         Outputs: none.
         """
         self.assertFalse(has_review_section(
-            f"## {MAIN_HEADING_STR}\n\n## Other\nText\n", MAIN_HEADING_STR))
+            f"## {DEVELOP_HEADING_STR}\n\n## Other\nText\n",
+            DEVELOP_HEADING_STR))
 
-    @covers("PCR-00051")
+    @covers("PCR-00053")
     def test_mention_in_a_sentence_fails(self) -> None:
         """Naming the section in a sentence doesn't count.
 
@@ -107,8 +108,8 @@ class ReviewSectionTest(unittest.TestCase):
         Outputs: none.
         """
         self.assertFalse(has_review_section(
-            f"This has no {MAIN_HEADING_STR} section.\nMore text.\n",
-            MAIN_HEADING_STR))
+            f"This has no {DEVELOP_HEADING_STR} section.\nMore text.\n",
+            DEVELOP_HEADING_STR))
 
 
 class AddedRequirementsTest(unittest.TestCase):
@@ -274,8 +275,7 @@ class CommandTest(unittest.TestCase):
         self.folder_str = folder.name
         for name_str, text_str in (("main.md", MAIN_BODY_STR),
                                    ("develop.md", DEVELOP_BODY_STR),
-                                   ("bad.md", BAD_BODY_STR),
-                                   ("matrix.md", MATRIX_BODY_STR)):
+                                   ("bad.md", BAD_BODY_STR)):
             path_str = os.path.join(self.folder_str, name_str)
             with open(path_str, "w", encoding="utf-8") as text_file:
                 text_file.write(text_str)
@@ -292,7 +292,7 @@ class CommandTest(unittest.TestCase):
                         return_value=added_id_list or []):
             return missing_scope(command_str, self.folder_str)
 
-    @covers("PCR-00051", "PCR-00053")
+    @covers("PCR-00053")
     def test_other_commands_run(self) -> None:
         """Commands that create no pull request are never blocked.
 
@@ -308,46 +308,31 @@ class CommandTest(unittest.TestCase):
             with self.subTest(command_str=command_str):
                 self.assertEqual(self.missing(command_str, ["PCR-00001"]), {})
 
-    @covers("PCR-00051")
-    def test_pull_request_into_main_needs_the_section(self) -> None:
-        """Every way of targeting main without the section is blocked.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        for command_str in ("gh pr create --base main --body-file bad.md",
-                            'gh pr create --base "main" --fill',
-                            "gh pr create -B main --body 'Release'",
-                            "cd x && gh pr create --base main --fill",
-                            "GH_TOKEN=abc gh pr create --base main --fill",
-                            "gh pr create --body-file bad.md",
-                            "gh pr create --base main --body-file none.md",
-                            'gh pr create --base main --body-file "$BODY"',
-                            "gh pr create --base main --body-file develop.md",
-                            "gh api repos/a/b/pulls -f base=main -f body=x",
-                            "gh api repos/a/b/pulls -f base=main "
-                            "-F body=@bad.md"):
-            with self.subTest(command_str=command_str):
-                self.assertEqual(self.missing(command_str), MAIN_SCOPE_DICT)
-
-    @covers("PCR-00051")
-    def test_pull_request_into_main_with_the_section_runs(self) -> None:
-        """A description in a file or in the command itself is read.
+    @covers("PCR-00053")
+    def test_pull_request_into_main_needs_no_section(self) -> None:
+        """Every way of targeting main runs, with or without a section,
+        also when requirements changed: they were reviewed on their way
+        into develop.
 
         Inputs: none.
         Outputs: none.
         """
         heredoc_str = ("gh pr create --base main --body-file - <<'EOF'\n"
                        f"{MAIN_BODY_STR}EOF\n")
-        for command_str in ("gh pr create --base main --body-file main.md",
-                            "gh pr create --body-file main.md",
+        for command_str in ("gh pr create --base main --body-file bad.md",
+                            'gh pr create --base "main" --fill',
+                            "gh pr create -B main --body 'Release'",
+                            "cd x && gh pr create --base main --fill",
+                            "GH_TOKEN=abc gh pr create --base main --fill",
+                            "gh pr create --body-file bad.md",
+                            "gh pr create --base main --body-file main.md",
                             heredoc_str,
-                            "gh pr create --base main --body "
-                            f"'## {MAIN_HEADING_STR}\nResult: pass'",
+                            "gh api repos/a/b/pulls -f base=main -f body=x",
                             "gh api repos/a/b/pulls -f base=main "
-                            "-F body=@main.md"):
+                            "-F body=@bad.md"):
             with self.subTest(command_str=command_str):
-                self.assertEqual(self.missing(command_str), {})
+                self.assertEqual(self.missing(command_str, ["PCR-00001"]),
+                                 {})
 
     @covers("PCR-00053")
     def test_develop_branch_with_no_new_requirement_runs(self) -> None:
@@ -410,7 +395,7 @@ class CommandTest(unittest.TestCase):
         added_mock.assert_called_once_with("develop", "feature/1-x",
                                            self.folder_str)
 
-    @covers("PCR-00051", "PCR-00053")
+    @covers("PCR-00053")
     def test_other_base_branch_runs(self) -> None:
         """A pull request into another branch needs no section.
 
@@ -420,7 +405,7 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(self.missing("gh pr create --base feature/1-x --fill",
                                       ["LLFR-00001"]), {})
 
-    @covers("PCR-00051", "PCR-00053")
+    @covers("PCR-00053")
     def test_api_input_file_is_read(self) -> None:
         """The base and description of a gh api --input file are used.
 
@@ -429,8 +414,7 @@ class CommandTest(unittest.TestCase):
         """
         for name_str, input_dict, expected_dict in (
                 ("a.json", {"base": "main", "body": MAIN_BODY_STR}, {}),
-                ("b.json", {"base": "main", "body": BAD_BODY_STR},
-                 MAIN_SCOPE_DICT),
+                ("b.json", {"base": "main", "body": BAD_BODY_STR}, {}),
                 ("c.json", {"base": "develop", "body": DEVELOP_BODY_STR}, {}),
                 ("d.json", {"base": "develop", "body": BAD_BODY_STR},
                  DEVELOP_SCOPE_DICT)):
@@ -476,74 +460,9 @@ class ApprovalTest(unittest.TestCase):
                                         DEVELOP_SCOPE_DICT))
 
 
-class MatrixPullRequestTest(unittest.TestCase):
-    """Check the section of the matrix pull request into main."""
-
-    def setUp(self) -> None:
-        """Create a folder with description files.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.folder_str = folder.name
-        for name_str, text_str in (("main.md", MAIN_BODY_STR),
-                                   ("matrix.md", MATRIX_BODY_STR)):
-            path_str = os.path.join(self.folder_str, name_str)
-            with open(path_str, "w", encoding="utf-8") as text_file:
-                text_file.write(text_str)
-
-    @covers("PCR-00125", "PCR-00051")
-    def test_not_applicable_only_for_the_matrix_scope(self) -> None:
-        """The "Not applicable" text passes only for a matrix branch.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.assertTrue(scope_satisfied(MATRIX_BODY_STR, MATRIX_SCOPE_DICT))
-        self.assertFalse(scope_satisfied(MATRIX_BODY_STR, MAIN_SCOPE_DICT))
-        self.assertFalse(scope_satisfied(MAIN_BODY_STR, MATRIX_SCOPE_DICT))
-        self.assertTrue(scope_satisfied(MAIN_BODY_STR, MAIN_SCOPE_DICT))
-
-    @covers("PCR-00125")
-    def test_hook_for_the_matrix_branch(self) -> None:
-        """The hook lets the matrix pull request with its section run.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        matrix_command_str = ("gh pr create --base main --head "
-                              "test-matrix/300-main --body-file matrix.md")
-        self.assertEqual(missing_scope(matrix_command_str, self.folder_str),
-                         {})
-        self.assertEqual(missing_scope(
-            "gh api repos/a/b/pulls -f base=main -f head=test-matrix/300-main"
-            " -F body=@matrix.md", self.folder_str), {})
-        self.assertEqual(missing_scope(
-            matrix_command_str.replace("matrix.md", "main.md"),
-            self.folder_str), MATRIX_SCOPE_DICT)
-        self.assertEqual(missing_scope(
-            "gh pr create --base main --head develop --body-file matrix.md",
-            self.folder_str), MAIN_SCOPE_DICT)
-
-    @covers("PCR-00125")
-    def test_ci_check_for_the_matrix_branch(self) -> None:
-        """The CI check uses the head branch to accept the section.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        matrix_path_str = os.path.join(self.folder_str, "matrix.md")
-        with mock.patch("sys.stdout", new_callable=io.StringIO):
-            self.assertEqual(check_body_file(
-                matrix_path_str, "main", "a" * 40, "test-matrix/300-main"), 0)
-            self.assertEqual(check_body_file(
-                matrix_path_str, "main", "a" * 40, "develop"), 1)
-
-
-class TutorialOnlyTest(unittest.TestCase):
-    """A tutorial-only branch needs no review section (PCR-00140)."""
+class TutorialFilesTest(unittest.TestCase):
+    """Tutorial files are like any file that holds no requirement
+    (PCR-00053)."""
 
     def setUp(self) -> None:
         """Create a repository whose develop holds a requirement file.
@@ -615,9 +534,10 @@ class TutorialOnlyTest(unittest.TestCase):
                 mock.patch("sys.stdout", io.StringIO()):
             return check_body_file(self.body_path_str, "develop", "HEAD")
 
-    @covers("PCR-00140", "PCR-00053")
+    @covers("PCR-00053")
     def test_tutorial_only_branch_needs_no_section(self) -> None:
-        """The script, the skill and the version file need no section.
+        """The script, the skill and the version file change no
+        requirement, so they need no section.
 
         Inputs: none.
         Outputs: none.
@@ -629,7 +549,7 @@ class TutorialOnlyTest(unittest.TestCase):
         self.assertEqual(needed_scope("develop", "HEAD", self.folder_str),
                          {})
 
-    @covers("PCR-00140", "PCR-00053")
+    @covers("PCR-00053")
     def test_tutorials_and_a_requirement_need_the_section(self) -> None:
         """A tutorial change with a PCR change still needs the section.
 
@@ -684,20 +604,16 @@ class EntryPointTest(unittest.TestCase):
                            return_value=added_id_list):
             return main()
 
-    @covers("PCR-00050", "PCR-00051")
-    def test_hook_blocks_main_with_code_2(self) -> None:
-        """The message for main names the skill and its scope.
+    @covers("PCR-00053")
+    def test_hook_lets_main_pass(self) -> None:
+        """A pull request into main is never blocked.
 
         Inputs: none.
         Outputs: none.
         """
-        exit_code_i, error_str = self.run_hook_with(json.dumps(
-            {"tool_input": {"command": "gh pr create --base main --fill"}}))
-        self.assertEqual(exit_code_i, 2)
-        self.assertIn("requirement-validation", error_str)
-        self.assertIn("created or changed since the last merge into main",
-                      error_str)
-        self.assertIn(MAIN_HEADING_STR, error_str)
+        self.assertEqual(self.run_hook_with(json.dumps(
+            {"tool_input": {"command": "gh pr create --base main --fill"}})),
+            (0, ""))
 
     @covers("PCR-00052", "PCR-00053")
     def test_hook_blocks_develop_with_code_2(self) -> None:
@@ -715,7 +631,7 @@ class EntryPointTest(unittest.TestCase):
         self.assertIn("every requirement that this branch adds", error_str)
         self.assertIn(DEVELOP_HEADING_STR, error_str)
 
-    @covers("PCR-00051", "PCR-00053")
+    @covers("PCR-00053")
     def test_hook_lets_other_input_pass(self) -> None:
         """Other commands and input it can't read get code 0 in silence.
 
@@ -727,16 +643,42 @@ class EntryPointTest(unittest.TestCase):
             with self.subTest(stdin_str=stdin_str):
                 self.assertEqual(self.run_hook_with(stdin_str), (0, ""))
 
-    @covers("PCR-00051")
+    @covers("PCR-00053")
     def test_ci_check_for_main(self) -> None:
-        """Into main, the section is always needed.
+        """Into main, no section is needed.
 
         Inputs: none.
         Outputs: none.
         """
-        self.assertEqual(self.run_body_check(MAIN_BODY_STR, "main"), 0)
-        self.assertEqual(self.run_body_check(BAD_BODY_STR, "main"), 1)
-        self.assertEqual(self.run_body_check(DEVELOP_BODY_STR, "main"), 1)
+        for body_str in (MAIN_BODY_STR, BAD_BODY_STR, DEVELOP_BODY_STR):
+            with self.subTest(body_str=body_str):
+                self.assertEqual(self.run_body_check(body_str, "main",
+                                                     ["PCR-00001"]), 0)
+
+    @covers("PCR-00053", "PCR-00061")
+    def test_matrix_pull_request_into_main_needs_no_section(self) -> None:
+        """The matrix pull request into main, from a test-matrix/ branch,
+        passes with only its Fail* section, now that the "Not applicable"
+        section of the deleted PCR-00125 is gone.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path_str = os.path.join(folder.name, "body.md")
+        with open(path_str, "w", encoding="utf-8") as body_file:
+            body_file.write("## Fail* (PCR-00070)\n- none\n")
+        argument_list = ["check", "--body-file", path_str, "--base", "main",
+                         "--head", "abc", "--head-branch",
+                         "test-matrix/12-main"]
+        with mock.patch("sys.argv", argument_list), \
+                mock.patch("sys.stdout", io.StringIO()), \
+                mock.patch(f"{MODULE_STR}.touched_requirement_ids",
+                           return_value=None):
+            self.assertEqual(main(), 0)
+        self.assertEqual(needed_scope("main", "abc", folder.name,
+                                      "test-matrix/12-main"), {})
 
     @covers("PCR-00053")
     def test_ci_check_for_develop(self) -> None:

@@ -345,8 +345,9 @@ class FinalCheckStepTest(unittest.TestCase):
 
 
 @unittest.skipUnless(YAML_AVAILABLE_B, "PyYAML is not installed")
-class VersionOnlySkippedChecksTest(unittest.TestCase):
-    """The checks that a version-only pull request skips (PCR-00134)."""
+class RequirementChecksAlwaysRunTest(unittest.TestCase):
+    """The requirement and PEP 8 checks run on every pull request
+    (PCR-00080, COR-00002)."""
 
     CHECK_LIST = [
         ("tests.yml", "requirements-quality",
@@ -354,7 +355,8 @@ class VersionOnlySkippedChecksTest(unittest.TestCase):
         ("requirement_review.yml", "requirement-validation-section",
          "Check the requirements review section"),
         ("requirement_review.yml", "fail-star-section",
-         "Check the Fail* section")]
+         "Check the Fail* section"),
+        ("tests.yml", "tests", "Check PEP 8")]
 
     def job_steps(self, file_name_str: str, job_str: str) -> list:
         """Return the steps of one job of a workflow.
@@ -370,54 +372,21 @@ class VersionOnlySkippedChecksTest(unittest.TestCase):
         with open(path_str, encoding="utf-8") as workflow_file:
             return yaml.safe_load(workflow_file)["jobs"][job_str]["steps"]
 
-    @covers("PCR-00134", "PCR-00140", "PCR-00080")
-    def test_check_skipped_only_on_an_explicit_decision(self) -> None:
-        """Each check runs unless a decision step of the pull request
-        wrote version_only=true or tutorial_only=true; a crash of that
-        step runs the check.
+    @covers("PCR-00080", "PCR-00037")
+    def test_checks_have_no_skip_condition(self) -> None:
+        """Each check step has no condition and its job has no step that
+        decides to skip it.
 
         Inputs: none.
         Outputs: none.
         """
         for file_name_str, job_str, check_name_str in self.CHECK_LIST:
-            with self.subTest(job_str=job_str):
+            with self.subTest(job_str=job_str, check=check_name_str):
                 step_list = self.job_steps(file_name_str, job_str)
                 name_list = [step_dict.get("name") for step_dict in step_list]
-                decide_dict = step_list[name_list.index(
-                    "Decide whether this check runs")]
+                self.assertNotIn("Decide whether this check runs", name_list)
                 check_dict = step_list[name_list.index(check_name_str)]
-                self.assertLess(step_list.index(decide_dict),
-                                step_list.index(check_dict))
-                self.assertEqual(decide_dict["id"], "decide")
-                self.assertEqual(decide_dict["if"],
-                                 "github.event_name == 'pull_request'")
-                self.assertIs(decide_dict["continue-on-error"], True)
-                self.assertIn("tests/ci_changed_files.py",
-                              decide_dict["run"])
-                self.assertIn("--github-output", decide_dict["run"])
-                self.assertEqual(check_dict["if"],
-                                 "steps.decide.outputs.version_only "
-                                 "!= 'true' && "
-                                 "steps.decide.outputs.tutorial_only "
-                                 "!= 'true'")
-
-    @covers("PCR-00134", "PCR-00140", "PCR-00112")
-    def test_pep8_skipped_and_green_light_kept(self) -> None:
-        """PEP 8 skips only on version_only=true or tutorial_only=true;
-        green-light always runs.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        pep8_dict = next(step_dict for step_dict
-                         in self.job_steps("tests.yml", "tests")
-                         if step_dict.get("name") == "Check PEP 8")
-        self.assertEqual(pep8_dict["if"], "env.VERSION_ONLY != 'true' && "
-                         "env.TUTORIAL_ONLY != 'true'")
-        for step_dict in self.job_steps("requirement_review.yml",
-                                        "green-light"):
-            self.assertNotIn("version_only", str(step_dict.get("if", "")))
-            self.assertNotIn("tutorial_only", str(step_dict.get("if", "")))
+                self.assertNotIn("if", check_dict)
 
 
 if __name__ == "__main__":

@@ -13,24 +13,14 @@ Otherwise the tests are skipped (PCR-00079), and the requirement checks
 still run (PCR-00080). A pull request into develop that changes only
 tests/test_matrix.md, and the matrix pull request into main from a test
 matrix branch (PCR-00002, PCR-00061, PCR-00085), skip the tests too
-(PCR-00083). A pull request into develop that changes only
-src/version_counter runs only the version file test (PCR-00131,
-PCR-00132) and skips the requirement and PEP 8 checks (PCR-00134); one
-that changes only files outside the list of PCR-00078 besides it, which
-leaves the version file out, runs only the version file test too
-(PCR-00137). A pull request into develop that changes only files under
-tutorials/ or .claude/skills/tutorial-videos/, besides
-src/version_counter, skips the requirement and PEP 8 checks too
-(PCR-00140).
+(PCR-00083). src/version_counter is outside the list of PCR-00078,
+so a branch that changes only it skips the tests too (PCR-00079).
 Every other pull request into main, the release pull request from
 develop included, runs every test (PCR-00058).
 
 The script compares the head of the pull request with its base branch
 and prints its decision and the changed files. With --github-output it
-also appends `full_suite=true` or `full_suite=false`, and
-`version_only=true` or `version_only=false`, `version_test=true` or
-`version_test=false`, and `tutorial_only=true` or `tutorial_only=false`,
-to that file, the
+also appends `full_suite=true` or `full_suite=false` to that file, the
 $GITHUB_OUTPUT of a GitHub Actions step. When git can't tell the
 changed files, or nothing changed, it decides to run every test, so
 that a doubt never skips a test. The workflow treats a missing decision
@@ -55,7 +45,7 @@ from tests.find_affected_requirements import (  # noqa
 
 MAIN_BRANCH_STR = "main"
 MATRIX_PATH_STR = "tests/test_matrix.md"
-# PCR-00131: the file whose change alone runs only the version file test.
+# PCR-00078: the version file, which is left out of the list.
 VERSION_PATH_STR = "src/version_counter"
 # PCR-00002: the branches of the matrix pull requests of PCR-00061 and
 # PCR-00085.
@@ -67,9 +57,6 @@ FULL_SUITE_FILE_TUPLE = ("build_executable.py", "rebuild_and_launch.py",
                          "package_release.py",
                          HIGH_LEVEL_PATH_STR, LOW_LEVEL_PATH_STR)
 FULL_SUITE_PATTERN_TUPLE = ("requirements*.txt",)
-# PCR-00140: the folders whose change alone, besides src/version_counter,
-# skips the requirement and PEP 8 checks.
-TUTORIAL_FOLDER_TUPLE = ("tutorials/", ".claude/skills/tutorial-videos/")
 
 
 def path_needs_full_suite(path_str: str) -> bool:
@@ -81,8 +68,8 @@ def path_needs_full_suite(path_str: str) -> bool:
     Outputs: True when the file is in the list of PCR-00078, which
         leaves out src/version_counter.
     """
-    # PCR-00078, PCR-00137: every pull request into develop raises the
-    # version (PCR-00135), so the version file isn't code.
+    # PCR-00078: every pull request into develop raises the version
+    # (PCR-00135), so the version file isn't code.
     if path_str == VERSION_PATH_STR:
         return False
     return (path_str.startswith(FULL_SUITE_FOLDER_TUPLE)
@@ -101,57 +88,6 @@ def is_test_matrix_branch(branch_str: str) -> bool:
     return branch_str.startswith(TEST_MATRIX_BRANCH_PREFIX_STR)
 
 
-def is_version_only(changed_path_list: list, base_str: str) -> bool:
-    """Tell whether a pull request runs only the version file test.
-
-    Inputs:
-        changed_path_list: the files that the branch changes.
-        base_str: the branch the pull request goes into.
-    Outputs: True for a pull request into a branch other than main whose
-        branch changes only src/version_counter (PCR-00131). A release
-        pull request into main runs every test (PCR-00058).
-    """
-    return (base_str != MAIN_BRANCH_STR and bool(changed_path_list)
-            and all(path_str == VERSION_PATH_STR
-                    for path_str in changed_path_list))
-
-
-def is_tutorial_only(changed_path_list: list, base_str: str) -> bool:
-    """Tell whether a pull request skips the checks of PCR-00140.
-
-    Inputs:
-        changed_path_list: the files that the branch changes.
-        base_str: the branch the pull request goes into.
-    Outputs: True for a pull request into a branch other than main whose
-        branch changes only files under tutorials/ or
-        .claude/skills/tutorial-videos/, besides src/version_counter, and
-        at least one of them (PCR-00140). A release pull request into
-        main runs every check (PCR-00058, PCR-00080).
-    """
-    tutorial_path_list = [path_str for path_str in changed_path_list
-                          if path_str.startswith(TUTORIAL_FOLDER_TUPLE)]
-    return (base_str != MAIN_BRANCH_STR and bool(tutorial_path_list)
-            and all(path_str == VERSION_PATH_STR
-                    or path_str.startswith(TUTORIAL_FOLDER_TUPLE)
-                    for path_str in changed_path_list))
-
-
-def needs_version_test(changed_path_list: list, base_str: str,
-                       head_branch_str: str = "") -> bool:
-    """Tell whether a pull request runs the version file test alone.
-
-    Inputs:
-        changed_path_list: the files that the branch changes.
-        base_str: the branch the pull request goes into.
-        head_branch_str: the name of the branch of the pull request.
-    Outputs: True when the branch changes src/version_counter and the
-        pull request skips the tests (PCR-00131, PCR-00137).
-    """
-    return (VERSION_PATH_STR in changed_path_list
-            and not needs_full_suite(changed_path_list, base_str,
-                                     head_branch_str))
-
-
 def needs_full_suite(changed_path_list: list, base_str: str,
                      head_branch_str: str = "") -> bool:
     """Tell whether a pull request runs every test.
@@ -166,8 +102,7 @@ def needs_full_suite(changed_path_list: list, base_str: str,
         matrix branch that changes only tests/test_matrix.md (PCR-00083),
         and True otherwise (PCR-00058). Into any other branch, False when
         only tests/test_matrix.md changed (PCR-00083) or when every file
-        is outside the list of PCR-00078 (PCR-00079) or when only
-        src/version_counter changed (PCR-00131), and True otherwise.
+        is outside the list of PCR-00078 (PCR-00079), and True otherwise.
     """
     if not changed_path_list:
         return True
@@ -175,7 +110,7 @@ def needs_full_suite(changed_path_list: list, base_str: str,
                         for path_str in changed_path_list)
     if base_str == MAIN_BRANCH_STR:
         return not (matrix_only_b and is_test_matrix_branch(head_branch_str))
-    if matrix_only_b or is_version_only(changed_path_list, base_str):
+    if matrix_only_b:
         return False
     return any(path_needs_full_suite(path_str)
                for path_str in changed_path_list)
@@ -239,29 +174,11 @@ def main() -> int:
         changed_path_list = []
     full_suite_b = needs_full_suite(changed_path_list, base_str,
                                     argument_namespace.head_branch)
-    version_only_b = is_version_only(changed_path_list, base_str)
-    version_test_b = needs_version_test(changed_path_list, base_str,
-                                        argument_namespace.head_branch)
-    tutorial_only_b = is_tutorial_only(changed_path_list, base_str)
     for path_str in changed_path_list:
         mark_str = "runs tests" if path_needs_full_suite(path_str) else "-"
         print(f"{mark_str:>10}  {path_str}")
     if full_suite_b:
         print("Result: every test runs (PCR-00057, PCR-00058, PCR-00078).")
-    elif version_only_b:
-        print("Result: only src/version_counter changed, so only the version "
-              "file test runs (PCR-00131, PCR-00132), and the requirement "
-              "and PEP 8 checks are skipped (PCR-00134).")
-    elif tutorial_only_b:
-        print("Result: only the tutorial files changed, besides "
-              "src/version_counter, so the tests are skipped (PCR-00079), "
-              "the version file test runs if src/version_counter changed "
-              "(PCR-00137), and the requirement and PEP 8 checks are "
-              "skipped (PCR-00140).")
-    elif version_test_b:
-        print("Result: the tests are skipped (PCR-00079), and the version "
-              "file test runs because src/version_counter changed "
-              "(PCR-00137). The requirement checks still run (PCR-00080).")
     else:
         print("Result: the tests are skipped, because every changed file is "
               "outside the list of PCR-00078 (PCR-00079) or only the test "
@@ -271,10 +188,7 @@ def main() -> int:
         with open(argument_namespace.github_output, "a",
                   encoding="utf-8") as output_file:
             output_file.write(
-                f"full_suite={'true' if full_suite_b else 'false'}\n"
-                f"version_only={'true' if version_only_b else 'false'}\n"
-                f"version_test={'true' if version_test_b else 'false'}\n"
-                f"tutorial_only={'true' if tutorial_only_b else 'false'}\n")
+                f"full_suite={'true' if full_suite_b else 'false'}\n")
     return 0
 
 

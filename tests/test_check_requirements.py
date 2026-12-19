@@ -160,6 +160,30 @@ class CheckRequirementsTest(unittest.TestCase):
         self.assertEqual(problem_list[0][:2],
                          (REFERENCE_RULE_STR, "COR-00001"))
 
+    @covers("PCR-00037")
+    def test_reference_to_a_deleted_requirement_is_a_problem(self) -> None:
+        """An active requirement that names a deleted one is reported, in
+        its statement or its note; a deleted one that names it is not.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for cor_text_str in (
+                "### COR-00001 Language\nCode must follow COR-00002.\n\n"
+                "### COR-00002 DELETED\nDELETED\n",
+                "### COR-00001 Language\nCode must be Python.\n\n"
+                "Note: It replaces COR-00002.\n\n"
+                "### COR-00002 DELETED\nDELETED\n"):
+            with self.subTest(cor_text_str=cor_text_str):
+                problem_list = self.problems_with(COR=cor_text_str)
+                self.assertIn((REFERENCE_RULE_STR, "COR-00001",
+                               "names deleted COR-00002"), problem_list)
+        problem_list = self.problems_with(
+            COR="### COR-00001 Language\nCode must be Python.\n\n"
+                "### COR-00002 DELETED\nDELETED\n")
+        self.assertNotIn(REFERENCE_RULE_STR,
+                         [problem_tuple[0] for problem_tuple in problem_list])
+
     @covers("PCR-00031", "PCR-00037", "PCR-00055")
     def test_parent_links_are_checked(self) -> None:
         """A missing parent and an HLFR without a child are reported.

@@ -7,7 +7,9 @@ The script reads the four requirement files in docs/requirements and
 checks that:
 - each ID is valid, used once, and the IDs of a prefix have no gaps
   (PCR-00045);
-- each ID named anywhere in the files exists;
+- each ID named anywhere in the files exists, and an active requirement
+  names no deleted one (PCR-00037), so that a deletion can't leave a
+  stale reference behind;
 - each active LLFR has one Parent line that names existing HLFRs
   (PCR-00031), and each active HLFR has at least one child LLFR
   (PCR-00055);
@@ -22,11 +24,11 @@ checks that:
 
 A script can't tell whether a requirement talks about only one thing, so
 the second half of PCR-00036 still has to be checked by reading it
-(PCR-00048). The script doesn't check the older requirements against
-PCR-00049 either, even when they change: the reviewer of PCR-00048 does.
+(PCR-00089). The script doesn't check the older requirements against
+PCR-00049 either, even when they change: the reviewer of PCR-00088 does.
 It can't tell whether a requirement is clear and unambiguous (PCR-00054)
 either: the requirements review of the requirement-validation skill and
-the reviewer of PCR-00056 do.
+the reviewer of PCR-00088 (PCR-00089) do.
 
 The script prints a Markdown report, or writes it to --output for the
 pull request (PCR-00038), and exits with code 1 when it finds a problem.
@@ -170,13 +172,16 @@ def check_identifiers(prefix_str: str, entry_list: list) -> list:
 
 
 def check_references(entry_list: list, known_id_set: set) -> list:
-    """Check that the IDs named in the requirements exist.
+    """Check that the IDs named in the requirements exist and that an
+    active requirement names no deleted one (PCR-00037).
 
     Inputs:
         entry_list: the requirements of every file.
         known_id_set: the IDs of every file.
     Outputs: a list of (rule, ID, description) tuples, one per problem.
     """
+    deleted_id_set = {entry_dict["id"] for entry_dict in entry_list
+                      if is_deleted(entry_dict)}
     problem_list = []
     for entry_dict in entry_list:
         text_str = "\n".join([entry_dict["title"]] + entry_dict["body"])
@@ -185,6 +190,10 @@ def check_references(entry_list: list, known_id_set: set) -> list:
             if reference_str not in known_id_set:
                 problem_list.append((REFERENCE_RULE_STR, entry_dict["id"],
                                      f"names unknown {reference_str}"))
+            elif (reference_str in deleted_id_set
+                  and not is_deleted(entry_dict)):
+                problem_list.append((REFERENCE_RULE_STR, entry_dict["id"],
+                                     f"names deleted {reference_str}"))
     return problem_list
 
 

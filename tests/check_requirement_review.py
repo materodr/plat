@@ -6,21 +6,14 @@ Usage:
     python tests/check_requirement_review.py --hook
 
 The requirement-validation skill reviews the requirements, and the pull
-request has to show the result in a section with its own heading:
-- into main: every requirement created or changed since the last merge
-  into main, under MAIN_HEADING_STR (PCR-00050, PCR-00051);
-- into develop: the requirements that the branch adds or changes, under
-  DEVELOP_HEADING_STR (PCR-00052, PCR-00053). A branch that adds or
-  changes no requirement needs no section. When it adds or changes an
-  HLFR, PCR or COR requirement, the section must also state the owner's
-  approval (PCR-00126): this script checks that it mentions an
-  approval;
-- the matrix pull request into main, from a test-matrix/ branch: the
-  section MAIN_HEADING_STR with exactly NOT_APPLICABLE_TEXT_STR
-  (PCR-00125). That text is accepted only there;
-- a pull request into develop whose branch changes only the files of
-  tutorials/ and .claude/skills/tutorial-videos/, besides
-  src/version_counter, needs no section (PCR-00140).
+request into develop has to show the result for the requirements that
+its branch adds or changes, under DEVELOP_HEADING_STR (PCR-00052,
+PCR-00053). A branch that adds or changes no requirement needs no
+section. When it adds or changes an HLFR, PCR or COR requirement, the
+section must also state the owner's approval (PCR-00126): this script
+checks that it mentions an approval. A pull request into main needs no
+section: every requirement it carries was reviewed on its way into
+develop.
 
 A script can't tell whether the review was good, so this only checks that
 the section is there.
@@ -54,16 +47,10 @@ if REPOSITORY_ROOT_STR not in sys.path:
 
 from tests.find_affected_requirements import (  # noqa
     FILE_PATTERN_STR, HUNK_PATTERN_STR)
-from tests.ci_changed_files import changed_paths, is_tutorial_only  # noqa
 
 MAIN_BRANCH_STR = "main"
 DEVELOP_BRANCH_STR = "develop"
-MAIN_HEADING_STR = "Requirement validation (PCR-00050)"
 DEVELOP_HEADING_STR = "Requirement validation (PCR-00052)"
-# PCR-00125: the section of the matrix pull request into main.
-NOT_APPLICABLE_TEXT_STR = ("Not applicable: this PR changes only "
-                           "tests/test_matrix.md.")
-TEST_MATRIX_BRANCH_PREFIX_STR = "test-matrix/"
 HEADING_PATTERN_STR = r"#{1,6}[ \t]+"
 # The four files of docs/requirements/README.md. README.md itself is left
 # out because its examples look like requirements.
@@ -95,10 +82,6 @@ BLOCKED_MESSAGE_STR = (
     "in the command itself or in a file named with a literal path, not "
     "through a shell variable."
 )
-MAIN_SCOPE_DICT = {"scope": "PCR-00050, PCR-00051",
-                   "reviewed": ("every requirement created or changed since "
-                                "the last merge into main"),
-                   "heading": MAIN_HEADING_STR}
 DEVELOP_SCOPE_DICT = {"scope": "PCR-00052, PCR-00053",
                       "reviewed": ("every requirement that this branch adds "
                                    "or changes"),
@@ -110,12 +93,6 @@ DEVELOP_APPROVAL_SCOPE_DICT = {
                  "PCR or COR text"),
     "heading": DEVELOP_HEADING_STR,
     "approval_b": True}
-MATRIX_SCOPE_DICT = {"scope": "PCR-00125",
-                     "reviewed": ("nothing, as this pull request changes only "
-                                  "the matrix; write exactly \""
-                                  + NOT_APPLICABLE_TEXT_STR + "\" under it"),
-                     "heading": MAIN_HEADING_STR,
-                     "required_text": NOT_APPLICABLE_TEXT_STR}
 
 
 def has_review_section(body_str: str, heading_str: str) -> bool:
@@ -168,42 +145,15 @@ def scope_satisfied(body_str: str, scope_dict: dict) -> bool:
 
     Inputs:
         body_str: the text of the pull request description.
-        scope_dict: MAIN_SCOPE_DICT, DEVELOP_SCOPE_DICT or
-            MATRIX_SCOPE_DICT.
-    Outputs: for the matrix pull request, True when the section holds
-        exactly NOT_APPLICABLE_TEXT_STR (PCR-00125); into main otherwise,
-        True when the section has content other than that text
-        (PCR-00051); into develop, True when the section has content
-        (PCR-00053).
+        scope_dict: DEVELOP_SCOPE_DICT or DEVELOP_APPROVAL_SCOPE_DICT.
+    Outputs: True when the section has content (PCR-00053) and, for an
+        HLFR, PCR or COR change, mentions an approval (PCR-00126).
     """
     text_str = section_text(body_str, scope_dict["heading"])
-    if "required_text" in scope_dict:
-        return text_str == scope_dict["required_text"]
     if (scope_dict.get("approval_b")
             and APPROVAL_WORD_STR not in text_str.lower()):
         return False
-    if scope_dict is MAIN_SCOPE_DICT and text_str == NOT_APPLICABLE_TEXT_STR:
-        return False
     return has_review_section(body_str, scope_dict["heading"])
-
-
-def branch_name(head_str: str, folder_str: str) -> str:
-    """Find the branch name of the head of a pull request.
-
-    Inputs:
-        head_str: the branch, commit or "HEAD" named by the command.
-        folder_str: a folder of the git checkout.
-    Outputs: the current branch's name for "HEAD", else head_str itself.
-        An empty text when git can't tell.
-    """
-    if head_str != "HEAD":
-        return head_str
-    try:
-        return subprocess.run(
-            ["git", "-C", folder_str, "rev-parse", "--abbrev-ref", "HEAD"],
-            check=True, capture_output=True, text=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return ""
 
 
 def added_requirement_ids(base_str: str, head_str: str,
@@ -336,25 +286,6 @@ def needs_approval(id_list: list) -> bool:
     return any(id_str.startswith(APPROVAL_PREFIX_TUPLE) for id_str in id_list)
 
 
-def branch_is_tutorial_only(base_str: str, head_str: str,
-                            folder_str: str) -> bool:
-    """Tell whether a branch changes only the tutorial files.
-
-    Inputs:
-        base_str: the branch the pull request goes into.
-        head_str: the branch or commit of the pull request.
-        folder_str: a folder of the git checkout.
-    Outputs: True when the pull request skips the requirement checks as
-        in PCR-00140, False otherwise or when git can't list the changed
-        files.
-    """
-    try:
-        changed_path_list = changed_paths(base_str, head_str, folder_str)
-    except (OSError, subprocess.CalledProcessError):
-        return False
-    return is_tutorial_only(changed_path_list, base_str)
-
-
 def needed_scope(base_str: str, head_str: str, folder_str: str,
                  head_branch_str: str = "") -> dict:
     """Choose the review section that a pull request needs.
@@ -363,26 +294,16 @@ def needed_scope(base_str: str, head_str: str, folder_str: str,
         base_str: the branch the pull request goes into.
         head_str: the branch or commit of the pull request.
         folder_str: a folder of the git checkout.
-        head_branch_str: the name of the head branch, or empty to take it
-            from head_str (branch_name).
-    Outputs: MATRIX_SCOPE_DICT for a test-matrix/ branch into main
-        (PCR-00125), MAIN_SCOPE_DICT for any other pull request into main,
-        DEVELOP_APPROVAL_SCOPE_DICT or DEVELOP_SCOPE_DICT into develop when
-        the branch adds or changes requirements, with or without an HLFR,
-        PCR or COR one, or an empty dict when it needs no section, as
-        for a branch that changes only the tutorial files (PCR-00140).
+        head_branch_str: the name of the head branch; unused since no
+            pull request into main needs a section, kept for callers.
+    Outputs: DEVELOP_APPROVAL_SCOPE_DICT or DEVELOP_SCOPE_DICT into
+        develop when the branch adds or changes requirements, with or
+        without an HLFR, PCR or COR one, or an empty dict when it needs
+        no section, as for any pull request into main.
         When git can't tell what the branch adds, it needs none here,
         because the CI job still checks the pull request.
     """
-    if base_str == MAIN_BRANCH_STR:
-        if (head_branch_str or branch_name(head_str, folder_str)).startswith(
-                TEST_MATRIX_BRANCH_PREFIX_STR):
-            return MATRIX_SCOPE_DICT
-        return MAIN_SCOPE_DICT
     if base_str == DEVELOP_BRANCH_STR:
-        # PCR-00140: a tutorial-only branch holds no requirement.
-        if branch_is_tutorial_only(base_str, head_str, folder_str):
-            return {}
         touched_id_list = touched_requirement_ids(base_str, head_str,
                                                   folder_str)
         if touched_id_list:
@@ -450,7 +371,6 @@ def check_pr_create(command_str: str, folder_str: str) -> dict:
         found_b = (re.search(HEADING_PATTERN_STR
                              + re.escape(scope_dict["heading"]),
                              command_str) is not None
-                   and scope_dict.get("required_text", "") in command_str
                    and (not scope_dict.get("approval_b")
                         or APPROVAL_WORD_STR in command_str.lower()))
     return {} if found_b else scope_dict
@@ -473,7 +393,7 @@ def check_api_pulls(command_str: str, folder_str: str) -> dict:
             input_dict = json.loads(read_text_file(input_path_str,
                                                    folder_str))
         except ValueError:
-            return MAIN_SCOPE_DICT
+            return DEVELOP_SCOPE_DICT
         scope_dict = needed_scope(str(input_dict.get("base")),
                                   str(input_dict.get("head") or "HEAD"),
                                   folder_str)
@@ -499,14 +419,13 @@ def check_api_pulls(command_str: str, folder_str: str) -> dict:
         found_b = (re.search(HEADING_PATTERN_STR
                              + re.escape(scope_dict["heading"]),
                              command_str) is not None
-                   and scope_dict.get("required_text", "") in command_str
                    and (not scope_dict.get("approval_b")
                         or APPROVAL_WORD_STR in command_str.lower()))
     return {} if found_b else scope_dict
 
 
 def missing_scope(command_str: str, folder_str: str) -> dict:
-    """Check a shell command against PCR-00051 and PCR-00053.
+    """Check a shell command against PCR-00053.
 
     Inputs:
         command_str: the whole shell command.
@@ -563,27 +482,23 @@ def check_body_file(body_path_str: str, base_str: str, head_str: str,
     with open(body_path_str, encoding="utf-8") as body_file:
         body_str = body_file.read()
     if base_str == MAIN_BRANCH_STR:
-        scope_dict = needed_scope(base_str, head_str, os.getcwd(),
-                                  head_branch_str or head_str)
-    else:
-        # PCR-00140: a tutorial-only branch needs no section.
-        if branch_is_tutorial_only(base_str, head_str, os.getcwd()):
-            print("Result: pass, this branch changes only the tutorial "
-                  "files, so it needs no section (PCR-00140).")
-            return 0
-        touched_id_list = touched_requirement_ids(base_str, head_str,
-                                                  os.getcwd())
-        if touched_id_list is None:
-            print("Result: fail, git can't tell which requirements this "
-                  "branch adds or changes.")
-            return 1
-        if not touched_id_list:
-            print("Result: pass, this branch adds or changes no requirement.")
-            return 0
-        print("This branch adds or changes: " + ", ".join(touched_id_list))
-        scope_dict = (DEVELOP_APPROVAL_SCOPE_DICT
-                      if needs_approval(touched_id_list)
-                      else DEVELOP_SCOPE_DICT)
+        print("Result: pass, a pull request into main needs no section: "
+              "its requirements were reviewed on their way into develop "
+              "(PCR-00052).")
+        return 0
+    touched_id_list = touched_requirement_ids(base_str, head_str,
+                                              os.getcwd())
+    if touched_id_list is None:
+        print("Result: fail, git can't tell which requirements this "
+              "branch adds or changes.")
+        return 1
+    if not touched_id_list:
+        print("Result: pass, this branch adds or changes no requirement.")
+        return 0
+    print("This branch adds or changes: " + ", ".join(touched_id_list))
+    scope_dict = (DEVELOP_APPROVAL_SCOPE_DICT
+                  if needs_approval(touched_id_list)
+                  else DEVELOP_SCOPE_DICT)
     if scope_satisfied(body_str, scope_dict):
         print(f"Result: pass, the section \"{scope_dict['heading']}\" is "
               "there.")

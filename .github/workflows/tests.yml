@@ -41,16 +41,13 @@ permissions:
   pull-requests: write   # post the test matrix on pull requests
 
 jobs:
-  # PCR-00078, PCR-00079, PCR-00083, PCR-00131: decides once, for every
-  # shard, whether every test runs, or only the version file test.
+  # PCR-00078, PCR-00079, PCR-00083: decides once, for every shard,
+  # whether every test runs.
   changes:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       full_suite: ${{ steps.changes.outputs.full_suite }}
-      version_only: ${{ steps.changes.outputs.version_only }}
-      version_test: ${{ steps.changes.outputs.version_test }}
-      tutorial_only: ${{ steps.changes.outputs.tutorial_only }}
     steps:
       - uses: actions/checkout@v4
 
@@ -89,25 +86,7 @@ jobs:
           python tests/ci_changed_files.py --base "$BASE_BRANCH" \
             --head "$HEAD_COMMIT" --head-branch "$HEAD_BRANCH" \
             --github-output "$GITHUB_OUTPUT" | tee changed_files.txt
-          if grep -q "^version_only=true" "$GITHUB_OUTPUT"; then
-            echo "::notice title=Only the version file test runs (PCR-00131)::only src/version_counter changed; the requirement and PEP 8 checks are skipped (PCR-00134)"
-            {
-              echo "## Only the version file test runs (PCR-00131)"
-              echo
-              echo "Only src/version_counter changed, so the shards are skipped and the tests job runs only the version file test (PCR-00132). The requirement and PEP 8 checks are skipped (PCR-00134); the green-light check and the branch checks still run."
-            } >> "$GITHUB_STEP_SUMMARY"
-          elif grep -q "^tutorial_only=true" "$GITHUB_OUTPUT"; then
-            echo "::notice title=Tutorial-only change (PCR-00140)::only the tutorial files changed, besides src/version_counter; the tests, the requirement checks and PEP 8 are skipped"
-            {
-              echo "## Tutorial-only change (PCR-00140)"
-              echo
-              echo "Only the files of tutorials/ and .claude/skills/tutorial-videos/ changed, besides src/version_counter, so the shards are skipped (PCR-00079), the version file test runs when src/version_counter changed (PCR-00137), and the requirement and PEP 8 checks are skipped (PCR-00140); the green-light check and the branch checks still run."
-              echo
-              echo '```'
-              cat changed_files.txt
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          elif grep -q "^full_suite=false" "$GITHUB_OUTPUT"; then
+          if grep -q "^full_suite=false" "$GITHUB_OUTPUT"; then
             echo "::notice title=Tests skipped (PCR-00079, PCR-00083)::no file of the list of PCR-00078 changed, or only the test matrix; the requirement checks still run"
             {
               echo "## Tests skipped (PCR-00079, PCR-00083)"
@@ -234,9 +213,6 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
       FULL_SUITE: ${{ needs.changes.outputs.full_suite }}
-      VERSION_ONLY: ${{ needs.changes.outputs.version_only }}
-      VERSION_TEST: ${{ needs.changes.outputs.version_test }}
-      TUTORIAL_ONLY: ${{ needs.changes.outputs.tutorial_only }}
       BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
     steps:
       - uses: actions/checkout@v4
@@ -271,53 +247,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install pycodestyle
 
-      # PCR-00134: a branch that changes only src/version_counter holds
-      # no Python file to check. PCR-00140: nor does one that changes only
-      # the tutorial files, besides it.
+      # COR-00002, PCR-00079: every pull request checks PEP 8.
       - name: Check PEP 8
-        if: env.VERSION_ONLY != 'true' && env.TUTORIAL_ONLY != 'true'
         run: python -m pycodestyle src tests
-
-      # PCR-00131, PCR-00132, PCR-00137: a branch that changes
-      # src/version_counter and skips the tests runs the version file
-      # test, which needs only the standard library. Its result is
-      # posted in place of the test matrix, in the same comment.
-      - name: Run the version file test
-        id: version_test
-        if: env.VERSION_TEST == 'true'
-        run: |
-          set -o pipefail
-          python -m unittest -v tests.test_version_file.VersionFileHealthTest \
-            2>&1 | tee version_test.txt
-
-      - name: Post the result of the version file test
-        if: always() && env.VERSION_TEST == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          PULL_NUMBER: ${{ github.event.pull_request.number }}
-          TEST_OUTCOME: ${{ steps.version_test.outcome }}
-        run: |
-          {
-            echo "<!-- test-matrix -->"
-            echo "CI run for commit ${{ github.event.pull_request.head.sha }}"
-            echo
-            echo "The tests are skipped and src/version_counter changed, so only the version file test ran (PCR-00131, PCR-00132, PCR-00137): **$TEST_OUTCOME**."
-            echo
-            echo '```'
-            cat version_test.txt 2>/dev/null || echo "The test didn't run."
-            echo '```'
-          } > version_comment.md
-          cat version_comment.md >> "$GITHUB_STEP_SUMMARY"
-          comment_id=$(gh api "repos/$REPOSITORY/issues/$PULL_NUMBER/comments" \
-            --paginate --jq '.[] | select(.body | startswith("<!-- test-matrix -->")) | .id' | tail -1)
-          if [ -n "$comment_id" ]; then
-            gh api -X PATCH "repos/$REPOSITORY/issues/comments/$comment_id" \
-              -F body=@version_comment.md > /dev/null
-          else
-            gh api "repos/$REPOSITORY/issues/$PULL_NUMBER/comments" \
-              -F body=@version_comment.md > /dev/null
-          fi
 
       - name: Download the results of every shard
         if: env.FULL_SUITE != 'false'
@@ -496,7 +428,7 @@ jobs:
 
       # PCR-00128: fails "tests" when the "changes" job or a shard job
       # didn't succeed. The shards may be skipped only when the "changes"
-      # job decided exactly "false" (PCR-00079, PCR-00083, PCR-00131).
+      # job decided exactly "false" (PCR-00079, PCR-00083).
       - name: Check that every shard succeeded
         if: always()
         env:
@@ -518,53 +450,18 @@ jobs:
 
   # PCR-00037 and PCR-00038: test the quality of the requirements and
   # post the result on the pull request. A separate job, so a problem in
-  # the requirements doesn't hide the results of the tests above. A pull
-  # request into develop that changes only src/version_counter skips it
-  # (PCR-00134), and so does one that changes only the tutorial files,
-  # besides it (PCR-00140).
+  # the requirements doesn't hide the results of the tests above. Every
+  # pull request runs it (PCR-00080).
   requirements-quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      # Issue #308 of pitangas_plot: not fetch-depth 0, which fetches
-      # every branch. On a pull request, the decision of
-      # PCR-00134 below compares the head with the base branch, so the
-      # whole history and origin/<base> are fetched; a push to develop or
-      # main needs only the checked-out commit.
-      - name: Fetch the history and the base branch
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
-        run: |
-          git fetch --no-tags --unshallow origin \
-            "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      # PCR-00134, PCR-00140: a pull request into develop that changes
-      # only src/version_counter, or only the files of tutorials/ and
-      # .claude/skills/tutorial-videos/ besides it, skips this check. A
-      # crash of the decision leaves the outputs empty, so the check runs.
-      - name: Decide whether this check runs
-        id: decide
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        env:
-          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
-          HEAD_COMMIT: ${{ github.event.pull_request.head.sha }}
-          HEAD_BRANCH: ${{ github.head_ref }}
-        run: |
-          python tests/ci_changed_files.py --base "$BASE_BRANCH" \
-            --head "$HEAD_COMMIT" --head-branch "$HEAD_BRANCH" \
-            --github-output "$GITHUB_OUTPUT"
-
       - name: Test the quality of the requirements
-        if: >-
-          steps.decide.outputs.version_only != 'true' &&
-          steps.decide.outputs.tutorial_only != 'true'
         run: python tests/check_requirements.py --output requirements_quality.md
 
       - name: Show the result

@@ -71,10 +71,7 @@ STEP_LIST = [
                           "Closes #n · Green light: <SHA>"]),
     ("14", "ci", "dec", ["14. CI: full suite once, in parallel shards",
                          "collected by 'tests' + requirement checks",
-                         "(docs-only PR: suite skipped)",
-                         "(version-only PR: version test only)",
-                         "(tutorial-only PR: no requirement or PEP 8 "
-                         "checks)"]),
+                         "(docs-only PR: suite skipped)"]),
     ("18", "rev", "box", ["18. Issue sections filled",
                           "Feature: How · Tests used · Evidence  |  Fix: "
                           "Solution · How tested · Evidence"]),

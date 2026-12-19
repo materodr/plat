@@ -1,16 +1,15 @@
 name: Requirements review
 
-# PCR-00051 and PCR-00053: a pull request must show the result of the
-# requirements review it needs. Into main that is PCR-00050, and into
-# develop PCR-00052, when the branch adds a requirement. PCR-00070: the
+# PCR-00053: a pull request into develop must show the result of the
+# requirements review of PCR-00052 when its branch adds or changes a
+# requirement; a pull request into main needs none. PCR-00070: the
 # description must start with the Fail* section, which lists every HLFR
 # of tests/not_implemented.txt and every environment Fail* of the matrix
 # that the tests job posted for the head commit, or holds the single
 # entry "none"; into main it holds no Fail* (PCR-00069). A separate
 # workflow, so that editing the description runs only these short checks
-# and not the whole test suite. A pull request into develop that changes
-# only src/version_counter skips the first two checks (PCR-00134), and so
-# does one that changes only the tutorial files, besides it (PCR-00140).
+# and not the whole test suite. Every pull request runs both checks
+# (PCR-00080).
 # The description goes through an environment variable, so its text is
 # never read as shell code.
 on:
@@ -47,29 +46,8 @@ jobs:
         with:
           python-version: "3.12"
 
-      # PCR-00134, PCR-00140: a pull request into develop that changes
-      # only src/version_counter, or only the files of tutorials/ and
-      # .claude/skills/tutorial-videos/ besides it, skips this check. A
-      # crash of the decision leaves the outputs empty, so the check runs.
-      - name: Decide whether this check runs
-        id: decide
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        env:
-          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
-          HEAD_COMMIT: ${{ github.event.pull_request.head.sha }}
-          HEAD_BRANCH: ${{ github.head_ref }}
-        run: |
-          python tests/ci_changed_files.py --base "$BASE_BRANCH" \
-            --head "$HEAD_COMMIT" --head-branch "$HEAD_BRANCH" \
-            --github-output "$GITHUB_OUTPUT"
-
-      # PCR-00125: the matrix pull request into main, from a test-matrix/
-      # branch, has the section with "Not applicable" instead.
+      # PCR-00053: into main, the script passes with no section.
       - name: Check the requirements review section
-        if: >-
-          steps.decide.outputs.version_only != 'true' &&
-          steps.decide.outputs.tutorial_only != 'true'
         env:
           HEAD_BRANCH: ${{ github.head_ref }}
           PULL_REQUEST_BODY: ${{ github.event.pull_request.body }}
@@ -107,30 +85,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      # PCR-00134, PCR-00140: a pull request into develop that changes
-      # only src/version_counter, or only the files of tutorials/ and
-      # .claude/skills/tutorial-videos/ besides it, skips this check. A
-      # crash of the decision leaves the outputs empty, so the check runs.
-      - name: Decide whether this check runs
-        id: decide
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        env:
-          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
-          HEAD_COMMIT: ${{ github.event.pull_request.head.sha }}
-          HEAD_BRANCH: ${{ github.head_ref }}
-        run: |
-          python tests/ci_changed_files.py --base "$BASE_BRANCH" \
-            --head "$HEAD_COMMIT" --head-branch "$HEAD_BRANCH" \
-            --github-output "$GITHUB_OUTPUT"
-
       # The matrix comment of the tests job for this head commit, if it
       # is already posted; on a new push it comes later, and the tests
       # job itself checks the environment Fail* of its run.
       - name: Check the Fail* section
-        if: >-
-          steps.decide.outputs.version_only != 'true' &&
-          steps.decide.outputs.tutorial_only != 'true'
         env:
           PULL_REQUEST_BODY: ${{ github.event.pull_request.body }}
           BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
@@ -163,8 +121,8 @@ jobs:
   # commit as `Green light: <SHA>`; a pull request into develop whose head
   # is another commit fails here, also after a merge of develop or a
   # conflict fix, and the work goes back to the implementer (PCR-00106,
-  # PCR-00110). The matrix pull request of PCR-00085 has no review
-  # (PCR-00087). Releases into main follow PCR-00050.
+  # PCR-00109). The matrix pull request of PCR-00085 has no review
+  # (PCR-00087). The owner merges releases into main (PCR-00015).
   green-light:
     if: github.event.pull_request.base.ref == 'develop'
     runs-on: ubuntu-latest
