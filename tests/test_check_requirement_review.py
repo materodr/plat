@@ -655,6 +655,31 @@ class EntryPointTest(unittest.TestCase):
                 self.assertEqual(self.run_body_check(body_str, "main",
                                                      ["PCR-00001"]), 0)
 
+    @covers("PCR-00053", "PCR-00061")
+    def test_matrix_pull_request_into_main_needs_no_section(self) -> None:
+        """The matrix pull request into main, from a test-matrix/ branch,
+        passes with only its Fail* section, now that the "Not applicable"
+        section of the deleted PCR-00125 is gone.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path_str = os.path.join(folder.name, "body.md")
+        with open(path_str, "w", encoding="utf-8") as body_file:
+            body_file.write("## Fail* (PCR-00070)\n- none\n")
+        argument_list = ["check", "--body-file", path_str, "--base", "main",
+                         "--head", "abc", "--head-branch",
+                         "test-matrix/12-main"]
+        with mock.patch("sys.argv", argument_list), \
+                mock.patch("sys.stdout", io.StringIO()), \
+                mock.patch(f"{MODULE_STR}.touched_requirement_ids",
+                           return_value=None):
+            self.assertEqual(main(), 0)
+        self.assertEqual(needed_scope("main", "abc", folder.name,
+                                      "test-matrix/12-main"), {})
+
     @covers("PCR-00053")
     def test_ci_check_for_develop(self) -> None:
         """Into develop, the section is needed when the branch adds any.
