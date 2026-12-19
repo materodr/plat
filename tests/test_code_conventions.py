@@ -1,11 +1,11 @@
 """Checks that the code follows the code and organization requirements.
 
 The checks read the source files with ``ast`` and cover:
-- COR-00017: every class and function in src and tests has a docstring;
-- COR-00009 and COR-00019: src/model and src/controller don't import Qt;
-- COR-00010: every function in src names at least one LLFR;
-- COR-00013: every variable name is shorter than 40 characters;
-- COR-00014 and COR-00015: a variable whose type is known from its type
+- COR-00019: every class and function in src and tests has a docstring;
+- COR-00010 and COR-00021: src/model and src/controller don't import Qt;
+- COR-00011: every function in src names at least one LLFR;
+- COR-00015: every variable name is shorter than 40 characters;
+- COR-00016 and COR-00017: a variable whose type is known from its type
   annotation or from the value assigned to it ends with the matching
   suffix (floats may use an SI unit symbol instead of ``_f``).
 
@@ -26,7 +26,7 @@ CHECKED_FOLDER_LIST = ["src", "tests"]
 MAXIMUM_NAME_LENGTH_I = 40
 LLFR_PATTERN_STR = r"LLFR-\d{5}"
 
-# COR-00014: suffix for each type.
+# COR-00016: suffix for each type.
 TYPE_SUFFIX_DICT = {
     "int": ("_i",),
     "float": ("_f",),
@@ -40,7 +40,7 @@ TYPE_SUFFIX_DICT = {
     "DataFrame": ("_df",),
 }
 
-# COR-00015: SI unit symbols allowed instead of _f for physical floats.
+# COR-00017: SI unit symbols allowed instead of _f for physical floats.
 SI_UNIT_SUFFIX_TUPLE = (
     "_s", "_m", "_kg", "_g", "_a", "_k", "_mol", "_cd", "_hz", "_n",
     "_pa", "_j", "_w", "_c", "_v", "_ohm", "_rad", "_sr", "_t", "_wb",
@@ -242,9 +242,9 @@ def relative_path(path_str: str) -> str:
 
 
 class CodeConventionsTest(unittest.TestCase):
-    """Check COR-00010, COR-00013, COR-00014, COR-00015 and COR-00017."""
+    """Check COR-00011, COR-00015, COR-00016, COR-00017 and COR-00019."""
 
-    @covers("COR-00017")
+    @covers("COR-00019")
     def test_every_class_and_function_has_a_docstring(self) -> None:
         """Every class and function in src and tests has a docstring.
 
@@ -263,7 +263,7 @@ class CodeConventionsTest(unittest.TestCase):
                             f"{node.name}")
         self.assertEqual(missing_list, [], "Missing docstrings")
 
-    @covers("COR-00010")
+    @covers("COR-00011")
     def test_every_source_function_names_an_llfr(self) -> None:
         """Every function in src names at least one LLFR in its text.
 
@@ -288,7 +288,7 @@ class CodeConventionsTest(unittest.TestCase):
                             f"{node.name}")
         self.assertEqual(missing_list, [], "Functions without an LLFR ID")
 
-    @covers("COR-00009", "COR-00019")
+    @covers("COR-00010", "COR-00021")
     def test_model_and_controller_do_not_import_qt(self) -> None:
         """Only the view uses PyQt; model and controller never import it.
 
@@ -316,7 +316,7 @@ class CodeConventionsTest(unittest.TestCase):
                                 f"{module_str}")
         self.assertEqual(importing_list, [], "Qt imported outside the view")
 
-    @covers("COR-00013")
+    @covers("COR-00015")
     def test_variable_names_are_shorter_than_40_characters(self) -> None:
         """Every variable name has fewer than 40 characters.
 
@@ -332,7 +332,7 @@ class CodeConventionsTest(unittest.TestCase):
                         f"{relative_path(path_str)}:{line_i} {name_str}")
         self.assertEqual(long_list, [], "Names of 40 characters or more")
 
-    @covers("COR-00014", "COR-00015")
+    @covers("COR-00016", "COR-00017")
     def test_variable_names_end_with_their_type_suffix(self) -> None:
         """Variables of a readable type end with the matching suffix.
 

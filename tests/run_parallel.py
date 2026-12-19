@@ -1,4 +1,4 @@
-"""Run the whole test suite locally in parallel shards (PCR-00072).
+"""Run the whole test suite locally in parallel shards (PCR-00052).
 
 Usage:
 
@@ -6,7 +6,7 @@ Usage:
                                  [--skip MODULE ...] [--log-folder FOLDER]
 
 The suite is split with the same balanced assignment as the CI shards
-(tests/ci_shards.py, PCR-00110), and each shard runs in a process of its
+(tests/ci_shards.py, PCR-00044), and each shard runs in a process of its
 own, at the same time. Each process writes one line per finished test,
 so the results of a shard that crashes or stops are kept. A watchdog
 stops a process when one test runs longer than the timeout and prints
@@ -21,7 +21,7 @@ known macOS failure, or when a process stopped, and with 0 otherwise.
 
 The script is a local tool: CI runs the shards as jobs of its own
 (tests/build_test_matrix.py --shard K/N). Only the standard library is
-used (COR-00011).
+used (COR-00012).
 """
 
 import argparse
