@@ -1,22 +1,22 @@
-"""Decide whether a pull request must run every test (PCR-00078).
+"""Decide whether a pull request must run every test (PCR-00070).
 
 Usage:
     python tests/ci_changed_files.py --base BRANCH --head COMMIT
         [--head-branch NAME] [--github-output PATH]
 
 A pull request into develop runs every test when its branch changes a
-file of the list of PCR-00078: a file under src/, tests/ (the sample
+file of the list of PCR-00070: a file under src/, tests/ (the sample
 files of tests/user_tests included), bin/ or .github/workflows/, a
 build script (build_executable.py, rebuild_and_launch.py,
 package_release.py), a requirements*.txt file, or the HLFR or LLFR file.
-Otherwise the tests are skipped (PCR-00079), and the requirement checks
-still run (PCR-00080). A pull request into develop that changes only
+Otherwise the tests are skipped (PCR-00071), and the requirement checks
+still run (PCR-00072). A pull request into develop that changes only
 tests/test_matrix.md, and the matrix pull request into main from a test
-matrix branch (PCR-00002, PCR-00061, PCR-00085), skip the tests too
-(PCR-00083). src/version_counter is outside the list of PCR-00078,
-so a branch that changes only it skips the tests too (PCR-00079).
+matrix branch (PCR-00002, PCR-00055, PCR-00077), skip the tests too
+(PCR-00075). src/version_counter is outside the list of PCR-00070,
+so a branch that changes only it skips the tests too (PCR-00071).
 Every other pull request into main, the release pull request from
-develop included, runs every test (PCR-00058).
+develop included, runs every test (PCR-00052).
 
 The script compares the head of the pull request with its base branch
 and prints its decision and the changed files. With --github-output it
@@ -45,12 +45,12 @@ from tests.find_affected_requirements import (  # noqa
 
 MAIN_BRANCH_STR = "main"
 MATRIX_PATH_STR = "tests/test_matrix.md"
-# PCR-00078: the version file, which is left out of the list.
+# PCR-00070: the version file, which is left out of the list.
 VERSION_PATH_STR = "src/version_counter"
-# PCR-00002: the branches of the matrix pull requests of PCR-00061 and
-# PCR-00085.
+# PCR-00002: the branches of the matrix pull requests of PCR-00055 and
+# PCR-00077.
 TEST_MATRIX_BRANCH_PREFIX_STR = "test-matrix/"
-# PCR-00078: the folders, files and file patterns whose change runs every
+# PCR-00070: the folders, files and file patterns whose change runs every
 # test. The sample files are under tests/user_tests.
 FULL_SUITE_FOLDER_TUPLE = ("src/", "tests/", "bin/", ".github/workflows/")
 FULL_SUITE_FILE_TUPLE = ("build_executable.py", "rebuild_and_launch.py",
@@ -60,16 +60,16 @@ FULL_SUITE_PATTERN_TUPLE = ("requirements*.txt",)
 
 
 def path_needs_full_suite(path_str: str) -> bool:
-    """Tell whether a change to one file runs every test (PCR-00078).
+    """Tell whether a change to one file runs every test (PCR-00070).
 
     Inputs:
         path_str: the path of the file, relative to the repository root,
             with "/" between folders, as git prints it.
-    Outputs: True when the file is in the list of PCR-00078, which
+    Outputs: True when the file is in the list of PCR-00070, which
         leaves out src/version_counter.
     """
-    # PCR-00078: every pull request into develop raises the version
-    # (PCR-00135), so the version file isn't code.
+    # PCR-00070: every pull request into develop raises the version
+    # (PCR-00122), so the version file isn't code.
     if path_str == VERSION_PATH_STR:
         return False
     return (path_str.startswith(FULL_SUITE_FOLDER_TUPLE)
@@ -99,10 +99,10 @@ def needs_full_suite(changed_path_list: list, base_str: str,
         head_branch_str: the name of the branch of the pull request, if
             known.
     Outputs: True when no file changed. Into main, False only for a test
-        matrix branch that changes only tests/test_matrix.md (PCR-00083),
-        and True otherwise (PCR-00058). Into any other branch, False when
-        only tests/test_matrix.md changed (PCR-00083) or when every file
-        is outside the list of PCR-00078 (PCR-00079), and True otherwise.
+        matrix branch that changes only tests/test_matrix.md (PCR-00075),
+        and True otherwise (PCR-00052). Into any other branch, False when
+        only tests/test_matrix.md changed (PCR-00075) or when every file
+        is outside the list of PCR-00070 (PCR-00071), and True otherwise.
     """
     if not changed_path_list:
         return True
@@ -178,12 +178,12 @@ def main() -> int:
         mark_str = "runs tests" if path_needs_full_suite(path_str) else "-"
         print(f"{mark_str:>10}  {path_str}")
     if full_suite_b:
-        print("Result: every test runs (PCR-00057, PCR-00058, PCR-00078).")
+        print("Result: every test runs (PCR-00051, PCR-00052, PCR-00070).")
     else:
         print("Result: the tests are skipped, because every changed file is "
-              "outside the list of PCR-00078 (PCR-00079) or only the test "
-              "matrix changed (PCR-00083). The requirement checks still run "
-              "(PCR-00080).")
+              "outside the list of PCR-00070 (PCR-00071) or only the test "
+              "matrix changed (PCR-00075). The requirement checks still run "
+              "(PCR-00072).")
     if argument_namespace.github_output:
         with open(argument_namespace.github_output, "a",
                   encoding="utf-8") as output_file:

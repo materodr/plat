@@ -7,10 +7,10 @@ Usage:
 
 The requirement-validation skill reviews the requirements, and the pull
 request into develop has to show the result for the requirements that
-its branch adds or changes, under DEVELOP_HEADING_STR (PCR-00052,
-PCR-00053). A branch that adds or changes no requirement needs no
+its branch adds or changes, under DEVELOP_HEADING_STR (PCR-00047,
+PCR-00048). A branch that adds or changes no requirement needs no
 section. When it adds or changes an HLFR, PCR or COR requirement, the
-section must also state the owner's approval (PCR-00126): this script
+section must also state the owner's approval (PCR-00116): this script
 checks that it mentions an approval. A pull request into main needs no
 section: every requirement it carries was reviewed on its way into
 develop.
@@ -50,7 +50,7 @@ from tests.find_affected_requirements import (  # noqa
 
 MAIN_BRANCH_STR = "main"
 DEVELOP_BRANCH_STR = "develop"
-DEVELOP_HEADING_STR = "Requirement validation (PCR-00052)"
+DEVELOP_HEADING_STR = "Requirement validation (PCR-00047)"
 HEADING_PATTERN_STR = r"#{1,6}[ \t]+"
 # The four files of docs/requirements/README.md. README.md itself is left
 # out because its examples look like requirements.
@@ -62,7 +62,7 @@ REQUIREMENT_FILE_LIST = [
 ]
 DIFF_ID_PATTERN_STR = r"^([+-])### ((?:COR|PCR|HLFR|LLFR)-\d{5})\b"
 HEADING_ID_PATTERN_STR = r"^### ((?:COR|PCR|HLFR|LLFR)-\d{5})\b"
-# PCR-00123, PCR-00124, PCR-00029: the requirements whose text needs the
+# PCR-00114, PCR-00115, PCR-00029: the requirements whose text needs the
 # owner's approval, and the word that the section uses to state it.
 APPROVAL_PREFIX_TUPLE = ("HLFR-", "PCR-", "COR-")
 APPROVAL_WORD_STR = "approv"
@@ -82,12 +82,12 @@ BLOCKED_MESSAGE_STR = (
     "in the command itself or in a file named with a literal path, not "
     "through a shell variable."
 )
-DEVELOP_SCOPE_DICT = {"scope": "PCR-00052, PCR-00053",
+DEVELOP_SCOPE_DICT = {"scope": "PCR-00047, PCR-00048",
                       "reviewed": ("every requirement that this branch adds "
                                    "or changes"),
                       "heading": DEVELOP_HEADING_STR}
 DEVELOP_APPROVAL_SCOPE_DICT = {
-    "scope": "PCR-00052, PCR-00053, PCR-00126",
+    "scope": "PCR-00047, PCR-00048, PCR-00116",
     "reviewed": ("every requirement that this branch adds or changes, and "
                  "state in the section the owner's approval of each HLFR, "
                  "PCR or COR text"),
@@ -146,8 +146,8 @@ def scope_satisfied(body_str: str, scope_dict: dict) -> bool:
     Inputs:
         body_str: the text of the pull request description.
         scope_dict: DEVELOP_SCOPE_DICT or DEVELOP_APPROVAL_SCOPE_DICT.
-    Outputs: True when the section has content (PCR-00053) and, for an
-        HLFR, PCR or COR change, mentions an approval (PCR-00126).
+    Outputs: True when the section has content (PCR-00048) and, for an
+        HLFR, PCR or COR change, mentions an approval (PCR-00116).
     """
     text_str = section_text(body_str, scope_dict["heading"])
     if (scope_dict.get("approval_b")
@@ -158,7 +158,7 @@ def scope_satisfied(body_str: str, scope_dict: dict) -> bool:
 
 def added_requirement_ids(base_str: str, head_str: str,
                           folder_str: str) -> Optional[list]:
-    """Find the requirements that a branch adds (PCR-00052).
+    """Find the requirements that a branch adds (PCR-00047).
 
     Inputs:
         base_str: the branch the pull request goes into.
@@ -190,7 +190,7 @@ def added_requirement_ids(base_str: str, head_str: str,
 
 def touched_requirement_ids(base_str: str, head_str: str,
                             folder_str: str) -> Optional[list]:
-    """Find the requirements that a branch adds or changes (PCR-00052).
+    """Find the requirements that a branch adds or changes (PCR-00047).
 
     Inputs:
         base_str: the branch the pull request goes into.
@@ -276,7 +276,7 @@ def changed_hunks(diff_str: str) -> dict:
 
 
 def needs_approval(id_list: list) -> bool:
-    """Tell whether requirements need the owner's approval (PCR-00126).
+    """Tell whether requirements need the owner's approval (PCR-00116).
 
     Inputs:
         id_list: requirement IDs that a branch adds or changes.
@@ -425,7 +425,7 @@ def check_api_pulls(command_str: str, folder_str: str) -> dict:
 
 
 def missing_scope(command_str: str, folder_str: str) -> dict:
-    """Check a shell command against PCR-00053.
+    """Check a shell command against PCR-00048.
 
     Inputs:
         command_str: the whole shell command.
@@ -484,7 +484,7 @@ def check_body_file(body_path_str: str, base_str: str, head_str: str,
     if base_str == MAIN_BRANCH_STR:
         print("Result: pass, a pull request into main needs no section: "
               "its requirements were reviewed on their way into develop "
-              "(PCR-00052).")
+              "(PCR-00047).")
         return 0
     touched_id_list = touched_requirement_ids(base_str, head_str,
                                               os.getcwd())

@@ -1,15 +1,15 @@
 name: Requirements review
 
-# PCR-00053: a pull request into develop must show the result of the
-# requirements review of PCR-00052 when its branch adds or changes a
-# requirement; a pull request into main needs none. PCR-00070: the
+# PCR-00048: a pull request into develop must show the result of the
+# requirements review of PCR-00047 when its branch adds or changes a
+# requirement; a pull request into main needs none. PCR-00064: the
 # description must start with the Fail* section, which lists every HLFR
 # of tests/not_implemented.txt and every environment Fail* of the matrix
 # that the tests job posted for the head commit, or holds the single
-# entry "none"; into main it holds no Fail* (PCR-00069). A separate
+# entry "none"; into main it holds no Fail* (PCR-00063). A separate
 # workflow, so that editing the description runs only these short checks
 # and not the whole test suite. Every pull request runs both checks
-# (PCR-00080).
+# (PCR-00072).
 # The description goes through an environment variable, so its text is
 # never read as shell code.
 on:
@@ -46,7 +46,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      # PCR-00053: into main, the script passes with no section.
+      # PCR-00048: into main, the script passes with no section.
       - name: Check the requirements review section
         env:
           HEAD_BRANCH: ${{ github.head_ref }}
@@ -60,7 +60,7 @@ jobs:
             --base "$BASE_BRANCH" --head "$HEAD_COMMIT" \
             --head-branch "$HEAD_BRANCH"
 
-  # PCR-00070: the reviewer sees every Fail*, with its justification, at
+  # PCR-00064: the reviewer sees every Fail*, with its justification, at
   # the top of the description, or "none".
   fail-star-section:
     runs-on: ubuntu-latest
@@ -116,13 +116,13 @@ jobs:
             --base "$BASE_BRANCH" --head "$HEAD_COMMIT" \
             --run-matrix run_matrix.md
 
-  # PCR-00105, PCR-00111, PCR-00112: after the reviewer's green light,
+  # PCR-00097, PCR-00102, PCR-00103: after the reviewer's green light,
   # nobody changes the branch. The description records the green-light
   # commit as `Green light: <SHA>`; a pull request into develop whose head
   # is another commit fails here, also after a merge of develop or a
-  # conflict fix, and the work goes back to the implementer (PCR-00106,
-  # PCR-00109). The matrix pull request of PCR-00085 has no review
-  # (PCR-00087). The owner merges releases into main (PCR-00015).
+  # conflict fix, and the work goes back to the implementer (PCR-00098,
+  # PCR-00101). The matrix pull request of PCR-00077 has no review
+  # (PCR-00079). The owner merges releases into main (PCR-00015).
   green-light:
     if: github.event.pull_request.base.ref == 'develop'
     runs-on: ubuntu-latest

@@ -45,7 +45,7 @@ body:
     id: questions_and_answers
     attributes:
       label: Questions and answers
-      description: Each batch of the implementer's questions to the owner, with the neighbouring cases each one also settles, the owner's answers and the date (PCR-00103, PCR-00074). The reviewer reads them here (PCR-00104).
+      description: Each batch of the implementer's questions to the owner, with the neighbouring cases each one also settles, the owner's answers and the date (PCR-00095, PCR-00067). The reviewer reads them here (PCR-00096).
     validations:
       required: false
 
