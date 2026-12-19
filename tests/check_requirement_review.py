@@ -10,7 +10,7 @@ request into develop has to show the result for the requirements that
 its branch adds or changes, under DEVELOP_HEADING_STR (PCR-00047,
 PCR-00048). A branch that adds or changes no requirement needs no
 section. When it adds or changes an HLFR, PCR or COR requirement, the
-section must also state the owner's approval (PCR-00116): this script
+section must also state the owner's approval (PCR-00109): this script
 checks that it mentions an approval. A pull request into main needs no
 section: every requirement it carries was reviewed on its way into
 develop.
@@ -62,7 +62,7 @@ REQUIREMENT_FILE_LIST = [
 ]
 DIFF_ID_PATTERN_STR = r"^([+-])### ((?:COR|PCR|HLFR|LLFR)-\d{5})\b"
 HEADING_ID_PATTERN_STR = r"^### ((?:COR|PCR|HLFR|LLFR)-\d{5})\b"
-# PCR-00114, PCR-00115, PCR-00029: the requirements whose text needs the
+# PCR-00107, PCR-00108, PCR-00029: the requirements whose text needs the
 # owner's approval, and the word that the section uses to state it.
 APPROVAL_PREFIX_TUPLE = ("HLFR-", "PCR-", "COR-")
 APPROVAL_WORD_STR = "approv"
@@ -87,7 +87,7 @@ DEVELOP_SCOPE_DICT = {"scope": "PCR-00047, PCR-00048",
                                    "or changes"),
                       "heading": DEVELOP_HEADING_STR}
 DEVELOP_APPROVAL_SCOPE_DICT = {
-    "scope": "PCR-00047, PCR-00048, PCR-00116",
+    "scope": "PCR-00047, PCR-00048, PCR-00109",
     "reviewed": ("every requirement that this branch adds or changes, and "
                  "state in the section the owner's approval of each HLFR, "
                  "PCR or COR text"),
@@ -147,7 +147,7 @@ def scope_satisfied(body_str: str, scope_dict: dict) -> bool:
         body_str: the text of the pull request description.
         scope_dict: DEVELOP_SCOPE_DICT or DEVELOP_APPROVAL_SCOPE_DICT.
     Outputs: True when the section has content (PCR-00048) and, for an
-        HLFR, PCR or COR change, mentions an approval (PCR-00116).
+        HLFR, PCR or COR change, mentions an approval (PCR-00109).
     """
     text_str = section_text(body_str, scope_dict["heading"])
     if (scope_dict.get("approval_b")
@@ -276,7 +276,7 @@ def changed_hunks(diff_str: str) -> dict:
 
 
 def needs_approval(id_list: list) -> bool:
-    """Tell whether requirements need the owner's approval (PCR-00116).
+    """Tell whether requirements need the owner's approval (PCR-00109).
 
     Inputs:
         id_list: requirement IDs that a branch adds or changes.

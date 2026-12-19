@@ -1,5 +1,5 @@
-"""Self-tests for tests/check_pr_ready.py (PCR-00054, PCR-00056,
-PCR-00058, PCR-00059, PCR-00063, PCR-00064, PCR-00073, PCR-00077)."""
+"""Self-tests for tests/check_pr_ready.py (PCR-00054, PCR-00055,
+PCR-00057, PCR-00058, PCR-00062, PCR-00063, PCR-00019)."""
 
 import os
 import subprocess
@@ -8,7 +8,7 @@ import unittest
 
 from tests.build_test_matrix import fail_star_section
 from tests.check_version_file import VERSION_PATH_STR
-from tests.check_pr_ready import (MATRIX_PATH_STR, NO_FAIL_STAR_SECTION_STR,
+from tests.check_pr_ready import (NO_FAIL_STAR_SECTION_STR,
                                   branch_problems, command_body,
                                   description_problems, expected_entries,
                                   green_light_problems,
@@ -19,6 +19,9 @@ from tests.check_pr_ready import (MATRIX_PATH_STR, NO_FAIL_STAR_SECTION_STR,
                                   starts_with_fail_star_section)
 from tests.support import covers
 
+# PCR-00019: the matrix file that the repository no longer keeps.
+OLD_MATRIX_PATH_STR = "tests/test_matrix.md"
+
 ENVIRONMENT_ENTRY_STR = ("Environment, PyQt6: 2 tests shown as \"Fail* (PyQt6 "
                          "missing)\". PyQt6 cannot be installed in the "
                          "environment that built this matrix.")
@@ -26,7 +29,7 @@ NOT_IMPLEMENTED_ENTRY_STR = ("Not implemented, HLFR-00014: Fail* in column 4, "
                              "the implementation has not been done yet. "
                              "Waits for #190.")
 FAIL_STAR_MATRIX_STR = (
-    "# Test matrix\n\nSource hash: `abc1`\n\n## Fail* (PCR-00064)\n\n"
+    "# Test matrix\n\nSource hash: `abc1`\n\n## Fail* (PCR-00063)\n\n"
     f"- {ENVIRONMENT_ENTRY_STR}\n- {NOT_IMPLEMENTED_ENTRY_STR}\n\n"
     "| HLFR | LLFR | Tests (last run status) | Result |\n|---|---|---|---|\n"
     "| HLFR-00001 A | LLFR-00001 | `view.test_a` Fail* (PyQt6 missing)"
@@ -46,7 +49,7 @@ def section_body(entry_list: list, rest_str: str = "## Summary\n") -> str:
         rest_str: the text after the section.
     Outputs: the description text.
     """
-    return ("## Fail* (PCR-00064)\n\n"
+    return ("## Fail* (PCR-00063)\n\n"
             + "".join(f"- {entry_str}\n" for entry_str in entry_list)
             + "\n" + rest_str)
 
@@ -54,7 +57,7 @@ def section_body(entry_list: list, rest_str: str = "## Summary\n") -> str:
 class RunMatrixProblemsTest(unittest.TestCase):
     """Check how the matrix of a CI run is judged."""
 
-    @covers("PCR-00056")
+    @covers("PCR-00055")
     def test_matrix_with_no_failed_test_passes(self) -> None:
         """Passed tests and known macOS failures are no problem.
 
@@ -64,7 +67,7 @@ class RunMatrixProblemsTest(unittest.TestCase):
         self.assertEqual(run_matrix_problems(PLAIN_MATRIX_STR, "develop"), [])
         self.assertEqual(run_matrix_problems(PLAIN_MATRIX_STR, "main"), [])
 
-    @covers("PCR-00056")
+    @covers("PCR-00055")
     def test_failed_test_fails(self) -> None:
         """A matrix with a failed test is a problem into any branch.
 
@@ -76,7 +79,7 @@ class RunMatrixProblemsTest(unittest.TestCase):
         self.assertEqual(len(run_matrix_problems(text_str, "develop")), 1)
         self.assertEqual(len(run_matrix_problems(text_str, "main")), 1)
 
-    @covers("PCR-00058", "PCR-00062")
+    @covers("PCR-00057", "PCR-00061")
     def test_fail_star_is_accepted_into_develop(self) -> None:
         """Both kinds of Fail* can go into develop.
 
@@ -86,7 +89,7 @@ class RunMatrixProblemsTest(unittest.TestCase):
         self.assertEqual(
             run_matrix_problems(FAIL_STAR_MATRIX_STR, "develop"), [])
 
-    @covers("PCR-00063", "PCR-00058")
+    @covers("PCR-00062", "PCR-00057")
     def test_no_fail_star_of_any_kind_into_main(self) -> None:
         """Into main, an environment and a not-implemented Fail* both fail.
 
@@ -102,7 +105,7 @@ class RunMatrixProblemsTest(unittest.TestCase):
 class FailStarEntryTest(unittest.TestCase):
     """Check how the Fail* entries are read and written."""
 
-    @covers("PCR-00064")
+    @covers("PCR-00063")
     def test_entries_are_read(self) -> None:
         """The entries of the section are read, and nothing else.
 
@@ -115,7 +118,7 @@ class FailStarEntryTest(unittest.TestCase):
         self.assertEqual(fail_star_entries(NO_FAIL_STAR_SECTION_STR),
                          ["none"])
 
-    @covers("PCR-00060")
+    @covers("PCR-00059")
     def test_list_is_read_without_comments(self) -> None:
         """The list gives each HLFR with its explanation.
 
@@ -127,7 +130,7 @@ class FailStarEntryTest(unittest.TestCase):
                                 "HLFR-00014 Waits for #190.\n"),
             {"HLFR-00014": "Waits for #190."})
 
-    @covers("PCR-00059", "PCR-00064")
+    @covers("PCR-00058", "PCR-00063")
     def test_entries_match_the_matrix_builder(self) -> None:
         """The check writes the same entries as the matrix builder.
 
@@ -146,7 +149,7 @@ class FailStarEntryTest(unittest.TestCase):
 class FailStarDescriptionTest(unittest.TestCase):
     """Check the Fail* section at the top of the description."""
 
-    @covers("PCR-00064")
+    @covers("PCR-00063")
     def test_none_section_passes(self) -> None:
         """With no Fail*, the section with "- none" passes everywhere.
 
@@ -158,7 +161,7 @@ class FailStarDescriptionTest(unittest.TestCase):
         self.assertEqual(description_problems(body_str, [], "develop"), [])
         self.assertEqual(description_problems(body_str, [], "main"), [])
 
-    @covers("PCR-00064")
+    @covers("PCR-00063")
     def test_section_is_always_required(self) -> None:
         """A description with no section, or not first, fails.
 
@@ -172,7 +175,7 @@ class FailStarDescriptionTest(unittest.TestCase):
                 self.assertEqual(len(problem_list), 1)
                 self.assertIn("- none", problem_list[0])
 
-    @covers("PCR-00064")
+    @covers("PCR-00063")
     def test_empty_section_or_none_with_entries_fails(self) -> None:
         """The section holds "none" alone, or only real entries.
 
@@ -183,7 +186,7 @@ class FailStarDescriptionTest(unittest.TestCase):
         self.assertEqual(len(description_problems(
             section_body(["none", ENVIRONMENT_ENTRY_STR]), [])), 1)
 
-    @covers("PCR-00064", "PCR-00059")
+    @covers("PCR-00063", "PCR-00058")
     def test_missing_expected_entry_fails(self) -> None:
         """Every expected entry must be in the section.
 
@@ -198,7 +201,7 @@ class FailStarDescriptionTest(unittest.TestCase):
             section_body([NOT_IMPLEMENTED_ENTRY_STR]),
             [NOT_IMPLEMENTED_ENTRY_STR]), [])
 
-    @covers("PCR-00059")
+    @covers("PCR-00058")
     def test_unlisted_not_implemented_entry_fails(self) -> None:
         """A not-implemented entry needs its HLFR in the list.
 
@@ -210,7 +213,7 @@ class FailStarDescriptionTest(unittest.TestCase):
         self.assertEqual(len(problem_list), 1)
         self.assertIn("not_implemented.txt", problem_list[0])
 
-    @covers("PCR-00058", "PCR-00064")
+    @covers("PCR-00057", "PCR-00063")
     def test_declared_environment_entry_into_develop_passes(self) -> None:
         """An environment entry the check doesn't know is kept into develop.
 
@@ -220,7 +223,7 @@ class FailStarDescriptionTest(unittest.TestCase):
         self.assertEqual(description_problems(
             section_body([ENVIRONMENT_ENTRY_STR]), [], "develop"), [])
 
-    @covers("PCR-00063")
+    @covers("PCR-00062")
     def test_any_entry_into_main_fails(self) -> None:
         """Into main, the section holds only "none".
 
@@ -232,7 +235,7 @@ class FailStarDescriptionTest(unittest.TestCase):
                 problem_list = description_problems(
                     section_body([entry_str]), [entry_str], "main")
                 self.assertEqual(len(problem_list), 1)
-                self.assertIn("PCR-00063", problem_list[0])
+                self.assertIn("PCR-00062", problem_list[0])
 
 
 HEAD_SHA_STR = "a" * 40
@@ -242,7 +245,7 @@ OTHER_SHA_STR = "b" * 40
 class GreenLightTest(unittest.TestCase):
     """Check the green-light record of a pull request into develop."""
 
-    @covers("PCR-00102", "PCR-00103")
+    @covers("PCR-00095", "PCR-00096")
     def test_green_light_of_the_head_passes(self) -> None:
         """The last green-light line names the head commit.
 
@@ -258,7 +261,7 @@ class GreenLightTest(unittest.TestCase):
             f"Green light: {OTHER_SHA_STR}\nGreen light: {HEAD_SHA_STR}\n",
             HEAD_SHA_STR), [])
 
-    @covers("PCR-00097", "PCR-00098", "PCR-00103")
+    @covers("PCR-00090", "PCR-00091", "PCR-00096")
     def test_commit_after_the_green_light_fails(self) -> None:
         """A head that isn't the green-light commit goes back.
 
@@ -268,9 +271,9 @@ class GreenLightTest(unittest.TestCase):
         problem_list = green_light_problems(
             f"Green light: {OTHER_SHA_STR}\n", HEAD_SHA_STR)
         self.assertEqual(len(problem_list), 1)
-        self.assertIn("PCR-00097", problem_list[0])
+        self.assertIn("PCR-00090", problem_list[0])
 
-    @covers("PCR-00102")
+    @covers("PCR-00095")
     def test_missing_green_light_fails(self) -> None:
         """A pull request into develop needs the green-light line.
 
@@ -282,22 +285,24 @@ class GreenLightTest(unittest.TestCase):
         self.assertEqual(len(green_light_problems(
             "Green light: abc\n", HEAD_SHA_STR)), 1)
 
-    @covers("PCR-00079", "PCR-00103")
-    def test_main_and_matrix_branches_need_no_green_light(self) -> None:
-        """Releases and the matrix pull request into develop are exempt.
+    @covers("PCR-00096", "PCR-00019")
+    def test_only_develop_needs_a_green_light(self) -> None:
+        """Releases are exempt, and so is no other branch into develop.
 
         Inputs: none.
         Outputs: none.
         """
         self.assertEqual(green_light_problems("", HEAD_SHA_STR, "main"), [])
-        self.assertEqual(green_light_problems(
-            "", HEAD_SHA_STR, "develop", "test-matrix/254-develop"), [])
+        # PCR-00019: with no matrix pull request, a branch named
+        # test-matrix/ is like any other.
+        self.assertEqual(len(green_light_problems("", HEAD_SHA_STR,
+                                                  "develop")), 1)
 
 
 class TargetTest(unittest.TestCase):
     """Check which commands count as creating a pull request."""
 
-    @covers("PCR-00054", "PCR-00073")
+    @covers("PCR-00054")
     def test_targets(self) -> None:
         """Base and head are read, and other commands give None.
 
@@ -323,9 +328,8 @@ class BranchProblemsTest(unittest.TestCase):
         """Create a repository whose first commit is origin/develop.
 
         Inputs: none.
-        Outputs: none. The first commit holds src/code.py, the version
-            file at 1.0 and the matrix that CI committed to develop; it is
-            also origin/main.
+        Outputs: none. The first commit holds src/code.py and the
+            version file at 1.0; it is also origin/main.
         """
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -334,7 +338,6 @@ class BranchProblemsTest(unittest.TestCase):
         for folder_str in ("tests", "src", "docs"):
             os.makedirs(os.path.join(self.folder_str, folder_str))
         self.write_file("src/code.py", "one\n")
-        self.write_file(MATRIX_PATH_STR, "# Test matrix built by CI\n")
         self.write_file(VERSION_PATH_STR, "1.0\n")
         self.commit("first")
         self.git("update-ref", "refs/remotes/origin/develop", "HEAD")
@@ -373,9 +376,9 @@ class BranchProblemsTest(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", message_str)
 
-    @covers("PCR-00054", "PCR-00073")
+    @covers("PCR-00054")
     def test_code_branch_has_no_problem(self) -> None:
-        """A branch that changes code and not the matrix is ready.
+        """A branch that changes code is ready.
 
         Inputs: none.
         Outputs: none.
@@ -386,86 +389,20 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(
             branch_problems("develop", "HEAD", self.folder_str), [])
 
-    @covers("PCR-00073", "PCR-00055")
-    def test_branch_that_changes_the_matrix_fails(self) -> None:
-        """Only CI writes the matrix; the message names the file.
+    @covers("PCR-00019")
+    def test_a_matrix_file_is_no_problem(self) -> None:
+        """No rule guards a matrix file any more (PCR-00019).
 
         Inputs: none.
         Outputs: none.
         """
-        self.write_file(MATRIX_PATH_STR, "# Built on the branch\n")
+        self.write_file(OLD_MATRIX_PATH_STR, "# Built on the branch\n")
         self.write_file(VERSION_PATH_STR, "1.001\n")
         self.commit("matrix")
-        problem_list = branch_problems("develop", "HEAD", self.folder_str)
-        self.assertEqual(len(problem_list), 1)
-        self.assertIn(MATRIX_PATH_STR, problem_list[0])
-        self.assertIn(f"git checkout origin/develop -- {MATRIX_PATH_STR}",
-                      problem_list[0])
-
-    @covers("PCR-00073", "PCR-00054")
-    def test_matrix_merged_from_develop_is_no_problem(self) -> None:
-        """A new CI matrix on develop, merged into the branch, is fine.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.git("checkout", "-q", "-b", "feature")
-        self.write_file("src/code.py", "two\n")
-        self.write_file(VERSION_PATH_STR, "1.001\n")
-        self.commit("code")
-        self.git("checkout", "-q", "-b", "develop_tip", "HEAD~1")
-        self.write_file(MATRIX_PATH_STR, "# Newer CI matrix\n")
-        self.commit("Update test matrix from CI run 1")
-        self.git("update-ref", "refs/remotes/origin/develop", "HEAD")
-        self.git("checkout", "-q", "feature")
-        self.git("merge", "-q", "--no-edit", "develop_tip")
         self.assertEqual(
-            branch_problems("develop", "feature", self.folder_str), [])
+            branch_problems("develop", "HEAD", self.folder_str), [])
 
-    @covers("PCR-00077", "PCR-00073")
-    def test_test_matrix_branch_may_change_only_the_matrix(self) -> None:
-        """The matrix pull request into develop changes only the matrix.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.write_file(MATRIX_PATH_STR, "# Matrix of the release run\n")
-        self.commit("Update the test matrix from the release #254")
-        self.assertEqual(branch_problems(
-            "develop", "HEAD", self.folder_str, "test-matrix/254-develop"),
-            [])
-        # Under another name it changes the matrix (PCR-00073) and
-        # doesn't raise the version (PCR-00122).
-        self.assertEqual(len(branch_problems(
-            "develop", "HEAD", self.folder_str, "feature/1-x")), 2)
-        self.write_file("src/code.py", "sneaked in\n")
-        self.commit("code")
-        problem_list = branch_problems("develop", "HEAD", self.folder_str,
-                                       "test-matrix/254-develop")
-        self.assertEqual(len(problem_list), 1)
-        self.assertIn("PCR-00077", problem_list[0])
-
-    @covers("PCR-00055")
-    def test_test_matrix_branch_into_main_changes_only_the_matrix(
-            self) -> None:
-        """The matrix pull request into main changes only the matrix.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
-        self.write_file(MATRIX_PATH_STR, "# Matrix of the release run\n")
-        self.commit("Update the test matrix from the release #254")
-        self.assertEqual(branch_problems(
-            "main", "HEAD", self.folder_str, "test-matrix/254-main"), [])
-        self.write_file("src/code.py", "sneaked in\n")
-        self.commit("code")
-        problem_list = branch_problems("main", "HEAD", self.folder_str,
-                                       "test-matrix/254-main")
-        self.assertEqual(len(problem_list), 1)
-        self.assertIn("PCR-00055", problem_list[0])
-
-    @covers("PCR-00064", "PCR-00059")
+    @covers("PCR-00063", "PCR-00058")
     def test_expected_entries_come_from_the_list_and_the_run(self) -> None:
         """The list of the head and the environment Fail* of the run.
 
@@ -480,7 +417,7 @@ class BranchProblemsTest(unittest.TestCase):
             expected_entries("HEAD", self.folder_str, FAIL_STAR_MATRIX_STR),
             [NOT_IMPLEMENTED_ENTRY_STR, ENVIRONMENT_ENTRY_STR])
 
-    @covers("PCR-00064")
+    @covers("PCR-00063")
     def test_hook_reads_the_description_file(self) -> None:
         """The hook finds the description in -F body=@ and --body-file.
 
@@ -517,7 +454,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(
             branch_problems("main", "feature", self.folder_str), [])
 
-    @covers("PCR-00121")
+    @covers("PCR-00114")
     def test_release_raises_the_version_number(self) -> None:
         """Into main, the head's number must be greater than main's.
 
@@ -534,9 +471,9 @@ class BranchProblemsTest(unittest.TestCase):
                                                self.folder_str)
                 self.assertEqual(bool(problem_list), problem_b)
                 if problem_b:
-                    self.assertIn("PCR-00121", problem_list[0])
+                    self.assertIn("PCR-00114", problem_list[0])
 
-    @covers("PCR-00122")
+    @covers("PCR-00115")
     def test_develop_branch_raises_the_version_by_0_001(self) -> None:
         """Into develop, the head holds exactly the number of develop
         plus 0.001, compared as decimals.
@@ -554,32 +491,10 @@ class BranchProblemsTest(unittest.TestCase):
                                                self.folder_str)
                 self.assertEqual(bool(problem_list), problem_b)
                 if problem_b:
-                    self.assertIn("PCR-00122", problem_list[0])
+                    self.assertIn("PCR-00115", problem_list[0])
                     self.assertIn("1.001", problem_list[0])
 
-    @covers("PCR-00123", "PCR-00055", "PCR-00077")
-    def test_test_matrix_branch_keeps_the_version(self) -> None:
-        """A test matrix branch leaves the version unchanged, into main
-        and into develop.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.write_file(MATRIX_PATH_STR, "# Matrix of the release run\n")
-        self.commit("matrix")
-        for base_str in ("main", "develop"):
-            with self.subTest(base_str=base_str):
-                self.assertEqual(branch_problems(
-                    base_str, "HEAD", self.folder_str,
-                    f"test-matrix/1-{base_str}"), [])
-        self.write_file(VERSION_PATH_STR, "1.001\n")
-        self.commit("version")
-        problem_list = branch_problems("develop", "HEAD", self.folder_str,
-                                       "test-matrix/1-develop")
-        self.assertTrue(any("PCR-00123" in problem_str
-                            for problem_str in problem_list))
-
-    @covers("PCR-00121", "PCR-00122")
+    @covers("PCR-00114", "PCR-00115")
     def test_version_compared_with_the_base_commit(self) -> None:
         """With the base commit given, as CI gives it, the check after the
         merge still compares with the base before the merge.
@@ -598,11 +513,11 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(len(branch_problems("main", "HEAD",
                                              self.folder_str)), 1)
         self.assertEqual(branch_problems("main", "HEAD", self.folder_str,
-                                         "", base_commit_str), [])
+                                         base_commit_str), [])
         self.assertEqual(branch_problems("develop", "HEAD", self.folder_str,
-                                         "", base_commit_str), [])
+                                         base_commit_str), [])
 
-    @covers("PCR-00122", "PCR-00054", "PCR-00101")
+    @covers("PCR-00115", "PCR-00054", "PCR-00094")
     def test_reviewer_develop_moved_after_the_branch(self) -> None:
         """When develop gets another merge after the branch set its
         number, the branch is behind and its number is no longer develop
@@ -626,14 +541,14 @@ class BranchProblemsTest(unittest.TestCase):
         self.git("update-ref", "refs/remotes/origin/develop", "HEAD")
         self.git("checkout", "-q", "feature")
         problem_list = branch_problems("develop", "HEAD", self.folder_str)
-        self.assertTrue(any("PCR-00122" in problem_str
+        self.assertTrue(any("PCR-00115" in problem_str
                             for problem_str in problem_list))
         # Against the older base commit the version passes, and the
         # branch is still behind develop (PCR-00054).
         problem_list = branch_problems("develop", "HEAD", self.folder_str,
-                                       "", first_commit_str)
+                                       first_commit_str)
         self.assertTrue(problem_list)
-        self.assertFalse(any("PCR-00122" in problem_str
+        self.assertFalse(any("PCR-00115" in problem_str
                              for problem_str in problem_list))
         subprocess.run(["git", "-C", self.folder_str, "-c", "user.name=t",
                         "-c", "user.email=t@t", "merge", "-q",
@@ -643,25 +558,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(
             branch_problems("develop", "HEAD", self.folder_str), [])
 
-    @covers("PCR-00123", "PCR-00055")
-    def test_reviewer_matrix_branch_into_main_needs_no_greater_number(
-            self) -> None:
-        """A test matrix branch made from main after a release holds the
-        number of main, and passes into main without a greater number.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.write_file(VERSION_PATH_STR, "1.012\n")
-        self.commit("release 1.012")
-        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
-        self.git("checkout", "-q", "-b", "test-matrix/9-main")
-        self.write_file(MATRIX_PATH_STR, "# Matrix of the release run\n")
-        self.commit("matrix")
-        self.assertEqual(branch_problems("main", "HEAD", self.folder_str,
-                                         "test-matrix/9-main"), [])
-
-    @covers("PCR-00121", "PCR-00120")
+    @covers("PCR-00114", "PCR-00113")
     def test_unreadable_or_unhealthy_version_fails_a_release(self) -> None:
         """A missing or unhealthy file, on either side, fails the release.
 
@@ -672,7 +569,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.commit("unhealthy")
         problem_list = branch_problems("main", "HEAD", self.folder_str)
         self.assertEqual(len(problem_list), 1)
-        self.assertIn("PCR-00120", problem_list[0])
+        self.assertIn("PCR-00113", problem_list[0])
         self.git("rm", "-q", VERSION_PATH_STR)
         self.commit("missing")
         problem_list = branch_problems("main", "HEAD", self.folder_str)
@@ -685,19 +582,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(len(problem_list), 1)
         self.assertIn("of main can't be read", problem_list[0])
 
-    @covers("PCR-00121", "PCR-00055")
-    def test_matrix_branch_into_main_keeps_the_version(self) -> None:
-        """The matrix pull request into main doesn't raise the number.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.write_file(MATRIX_PATH_STR, "# Matrix of the release run\n")
-        self.commit("Update the test matrix")
-        self.assertEqual(branch_problems(
-            "main", "HEAD", self.folder_str, "test-matrix/290-main"), [])
-
-    @covers("PCR-00060", "PCR-00063")
+    @covers("PCR-00059", "PCR-00062")
     def test_listed_hlfr_is_a_problem_only_into_main(self) -> None:
         """An HLFR in tests/not_implemented.txt can't go into main.
 
@@ -715,16 +600,14 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(len(problem_list), 1)
         self.assertIn("HLFR-00014", problem_list[0])
 
-    @covers("PCR-00055")
-    def test_hash_ignores_the_matrix(self) -> None:
-        """The hash that the matrix shows doesn't depend on the matrix.
+    @covers("PCR-00019")
+    def test_hash_follows_the_files(self) -> None:
+        """The hash that the matrix shows changes with the files tested.
 
         Inputs: none.
         Outputs: none.
         """
         first_hash_str = source_hash("HEAD", self.folder_str)
-        self.write_file(MATRIX_PATH_STR, "# Another matrix\n")
-        self.commit("matrix")
         self.assertEqual(source_hash("HEAD", self.folder_str), first_hash_str)
         self.write_file("src/code.py", "two\n")
         self.commit("code")

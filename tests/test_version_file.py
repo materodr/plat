@@ -1,9 +1,9 @@
-"""Tests of the version file rules (PCR-00120, PCR-00121, COR-00022).
+"""Tests of the version file rules (PCR-00113, PCR-00114, COR-00022).
 
-VersionFileHealthTest is the version file test of PCR-00120. It needs
+VersionFileHealthTest is the version file test of PCR-00113. It needs
 only the standard library.
 VersionRuleTest checks the rule itself on the cases the owner settled in
-#289, and the comparison of PCR-00121.
+#289, and the comparison of PCR-00114.
 """
 
 import os
@@ -24,9 +24,9 @@ UNHEALTHY_LIST = ["", " \n", "nan", "inf", "-1.0", "1e3", "1_0", "2.3.1",
 
 
 class VersionFileHealthTest(unittest.TestCase):
-    """The version file test of PCR-00120."""
+    """The version file test of PCR-00113."""
 
-    @covers("PCR-00120", "COR-00022")
+    @covers("PCR-00113", "COR-00022")
     def test_version_file_is_healthy(self) -> None:
         """src/version_counter can be read and holds a number that the
         top panel can show.
@@ -39,9 +39,9 @@ class VersionFileHealthTest(unittest.TestCase):
 
 
 class VersionRuleTest(unittest.TestCase):
-    """The rule of PCR-00120 and the comparison of PCR-00121."""
+    """The rule of PCR-00113 and the comparison of PCR-00114."""
 
-    @covers("PCR-00120")
+    @covers("PCR-00113")
     def test_healthy_values(self) -> None:
         """Digits with at most one dot and digits after it pass.
 
@@ -53,7 +53,7 @@ class VersionRuleTest(unittest.TestCase):
                 self.assertEqual(
                     version_content_problem(text_str.encode("utf-8")), "")
 
-    @covers("PCR-00120")
+    @covers("PCR-00113")
     def test_unhealthy_values(self) -> None:
         """Every other content fails, with a reason.
 
@@ -65,7 +65,7 @@ class VersionRuleTest(unittest.TestCase):
                 self.assertNotEqual(
                     version_content_problem(text_str.encode("utf-8")), "")
 
-    @covers("PCR-00120")
+    @covers("PCR-00113")
     def test_unreadable_files(self) -> None:
         """A missing file and a file that isn't UTF-8 fail.
 
@@ -79,7 +79,7 @@ class VersionRuleTest(unittest.TestCase):
                 version_file.write(b"\xff\xfe1.0")
             self.assertIn("UTF-8", version_file_problem(path_str))
 
-    @covers("PCR-00121")
+    @covers("PCR-00114")
     def test_decimal_comparison(self) -> None:
         """Numbers compare as decimals: 1.10 > 1.09, 1.10 == 1.1.
 

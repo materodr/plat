@@ -18,7 +18,7 @@ An ID is a prefix, a hyphen and a 5-digit integer padded with zeros: `<PREFIX>-<
 - Numbers are plain integers counted from 1 (`00001`, `00002`, ...). Each prefix has its own count.
 - Five digits give room for 10000 requirements per prefix and beyond (up to `99999`).
 - No sub-numbering (no `1.2`). An LLFR is linked to its HLFR with a `Parent:` line, not through its number.
-- An ID is never reused or renumbered. New requirements continue from the next number, even after a deletion. The one exception is the cleanup of 2026-12-19, which removed the deleted requirements copied from pitangas_plot and renumbered the others once; [renumbering_2026-12-19.md](renumbering_2026-12-19.md) maps each old ID to its new one.
+- An ID is never reused or renumbered. New requirements continue from the next number, even after a deletion. The only exceptions are the two cleanups of 2026-12-19 (issues #6 and #8), which removed the deleted requirements and renumbered the others; [renumbering_2026-12-19.md](renumbering_2026-12-19.md) maps each old ID to its new one.
 - A deleted requirement keeps its ID in the file, and its title and text are replaced by `DELETED` (PCR-00027, PCR-00042).
 - Regular expression for a valid ID: `^(COR|PCR|HLFR|LLFR)-\d{5}$`
 
@@ -37,7 +37,7 @@ A requirement may end with an optional `Note:` line that adds guidance without a
 ### COR-00022 Version file
 The version number of the app must be read from the file `src/version_counter`, which holds only that number.
 
-Note: The file starts at `1.0`. Each pull request into `develop` raises the number by 0.001 (PCR-00122).
+Note: The file starts at `1.0`. Each pull request into `develop` raises the number by 0.001 (PCR-00115).
 ```
 
 A deleted requirement:
