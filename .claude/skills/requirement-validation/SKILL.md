@@ -1,6 +1,6 @@
 ---
 name: "requirement-validation"
-description: "Check, validate and correct the plat requirements so each states one obligation about one thing. Required before every develop-to-main PR (PCR-00050) and before every PR into develop whose branch adds or changes requirements (PCR-00052)."
+description: "Check, validate and correct the plat requirements so each states one obligation about one thing. Required before every PR into develop whose branch adds or changes requirements (PCR-00052)."
 ---
 
 # Requirement validation (plat)
@@ -8,7 +8,6 @@ description: "Check, validate and correct the plat requirements so each states o
 This skill checks, validates by independent review, and corrects the requirements in `docs/requirements/` of materodr/plat, without changing their meaning.
 
 **When to run it**
-- **Before every pull request from `develop` to `main`** (PCR-00050). The scope is every requirement created or changed since the last merge into `main`, and the release PR must show the result (PCR-00051).
 - **Before every pull request into `develop` whose branch adds or changes requirements** (PCR-00052). The scope is the requirements that the branch adds or changes, and the PR must show the result (PCR-00053).
 - Whenever the owner asks for a requirements quality check, or the `requirements-quality` CI job fails.
 
@@ -25,24 +24,18 @@ This skill checks, validates by independent review, and corrects the requirement
 ---
 
 ## Step 1. Scope
-- **Before a develop to main PR:**
-  ```bash
-  git fetch origin main develop
-  git diff origin/main origin/develop -- docs/requirements/
-  ```
-  Collect every ID whose heading or body changed, plus every new ID.
 - **Owner-requested full check:** all active requirements.
 - **Before a PR into develop:**
   ```bash
   git fetch origin develop
   git diff origin/develop...HEAD -- docs/requirements/
   ```
-  Collect every ID that is new on the branch. A requirement that only changed is out of this scope, and a reviewer still reads it (PCR-00089, PCR-00050).
+  Collect every ID that the branch adds, plus every ID whose heading or body changed (PCR-00052). A release into `main` needs no run of its own: each requirement is validated here, on its way into `develop`.
 
 ## Step 2. Automatic check
 Run `python tests/check_requirements.py`. It checks:
 - IDs: valid, unique, no gaps (PCR-00044, PCR-00045).
-- References: every ID named exists.
+- References: every ID named exists, and no active requirement names a deleted one.
 - Parent links: each active LLFR names existing HLFRs (PCR-00031).
 - HLFR children: each active HLFR has a child LLFR (PCR-00055).
 - One must: "must" exactly once in the statement (PCR-00036). Note and Parent lines are excluded, and a quoted mention such as "must not" is ignored.
@@ -200,14 +193,14 @@ Corrections follow the flow of `docs/process/feature_fix_flow.md` (PCR-00120): t
   - the matrix counts (pass, fail, no tests), with the reason for each HLFR that doesn't pass;
   - the untested new parts;
   - known points.
-- **For a develop to main PR (PCR-00051):** add a "Requirement validation (PCR-00050)" section. **For a PR into develop whose branch adds or changes requirements (PCR-00053):** add a "Requirement validation (PCR-00052)" section instead. `tests/check_requirement_review.py` looks for these headings. The section has:
-  - the scope (the IDs created or changed since the last merge into `main`, or the IDs the branch adds or changes);
+- **For a PR into develop whose branch adds or changes requirements (PCR-00053):** add a "Requirement validation (PCR-00052)" section. `tests/check_requirement_review.py` looks for this heading. The section has:
+  - the scope (the IDs the branch adds or changes);
   - the check result;
   - the judgement-pass findings and how each was resolved, with links to the fix issue and PR;
   - the owner's approval of each HLFR, PCR or COR text that was created or changed (PCR-00126);
   - a statement that no finding is still open.
 
-  If a finding is still open, fix it first through a Fix issue and a PR into `develop`, then open the release PR. The matrix PR into `main` after a release carries the section `## Requirement validation (PCR-00050)` with exactly "Not applicable: this PR changes only tests/test_matrix.md." (PCR-00125).
+  If a finding is still open, fix it first, on the branch or through a Fix issue and a PR into `develop`.
 - **`Fail*` first:** every description starts with the `## Fail* (PCR-00070)` section, before the validation section. It lists each `Fail*`, as `tests/build_test_matrix.py` prints it, or holds the single entry `- none` (PCR-00070). A release PR into `main` can't carry a `Fail*` of any kind (PCR-00069).
 
 ## Practical notes
