@@ -1,4 +1,4 @@
-"""Run the whole test suite locally in parallel shards (PCR-00082).
+"""Run the whole test suite locally in parallel shards (PCR-00074).
 
 Usage:
 
@@ -6,7 +6,7 @@ Usage:
                                  [--skip MODULE ...] [--log-folder FOLDER]
 
 The suite is split with the same balanced assignment as the CI shards
-(tests/ci_shards.py, PCR-00127), and each shard runs in a process of its
+(tests/ci_shards.py, PCR-00117), and each shard runs in a process of its
 own, at the same time. Each process writes one line per finished test,
 so the results of a shard that crashes or stops are kept. A watchdog
 stops a process when one test runs longer than the timeout and prints
@@ -80,7 +80,7 @@ def discovered_tests() -> list:
 
 
 def read_known_failures() -> set:
-    """Read the tests known to fail on macOS (PCR-00062).
+    """Read the tests known to fail on macOS (PCR-00056).
 
     Inputs: none.
     Outputs: the set of test IDs; empty on other systems.

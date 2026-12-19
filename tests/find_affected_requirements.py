@@ -1,4 +1,4 @@
-"""Find the HLFRs that a branch affects (PCR-00059).
+"""Find the HLFRs that a branch affects (PCR-00053).
 
 A branch affects an HLFR when, since it left its base branch, it changes:
 - the text of the HLFR or of one of its child LLFRs;
