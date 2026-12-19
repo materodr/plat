@@ -17,10 +17,7 @@ request has to show the result in a section with its own heading:
   approval;
 - the matrix pull request into main, from a test-matrix/ branch: the
   section MAIN_HEADING_STR with exactly NOT_APPLICABLE_TEXT_STR
-  (PCR-00125). That text is accepted only there;
-- a pull request into develop whose branch changes only the files of
-  tutorials/ and .claude/skills/tutorial-videos/, besides
-  src/version_counter, needs no section (PCR-00140).
+  (PCR-00125). That text is accepted only there.
 
 A script can't tell whether the review was good, so this only checks that
 the section is there.
@@ -54,7 +51,6 @@ if REPOSITORY_ROOT_STR not in sys.path:
 
 from tests.find_affected_requirements import (  # noqa
     FILE_PATTERN_STR, HUNK_PATTERN_STR)
-from tests.ci_changed_files import changed_paths, is_tutorial_only  # noqa
 
 MAIN_BRANCH_STR = "main"
 DEVELOP_BRANCH_STR = "develop"
@@ -336,25 +332,6 @@ def needs_approval(id_list: list) -> bool:
     return any(id_str.startswith(APPROVAL_PREFIX_TUPLE) for id_str in id_list)
 
 
-def branch_is_tutorial_only(base_str: str, head_str: str,
-                            folder_str: str) -> bool:
-    """Tell whether a branch changes only the tutorial files.
-
-    Inputs:
-        base_str: the branch the pull request goes into.
-        head_str: the branch or commit of the pull request.
-        folder_str: a folder of the git checkout.
-    Outputs: True when the pull request skips the requirement checks as
-        in PCR-00140, False otherwise or when git can't list the changed
-        files.
-    """
-    try:
-        changed_path_list = changed_paths(base_str, head_str, folder_str)
-    except (OSError, subprocess.CalledProcessError):
-        return False
-    return is_tutorial_only(changed_path_list, base_str)
-
-
 def needed_scope(base_str: str, head_str: str, folder_str: str,
                  head_branch_str: str = "") -> dict:
     """Choose the review section that a pull request needs.
@@ -369,8 +346,7 @@ def needed_scope(base_str: str, head_str: str, folder_str: str,
         (PCR-00125), MAIN_SCOPE_DICT for any other pull request into main,
         DEVELOP_APPROVAL_SCOPE_DICT or DEVELOP_SCOPE_DICT into develop when
         the branch adds or changes requirements, with or without an HLFR,
-        PCR or COR one, or an empty dict when it needs no section, as
-        for a branch that changes only the tutorial files (PCR-00140).
+        PCR or COR one, or an empty dict when it needs no section.
         When git can't tell what the branch adds, it needs none here,
         because the CI job still checks the pull request.
     """
@@ -380,9 +356,6 @@ def needed_scope(base_str: str, head_str: str, folder_str: str,
             return MATRIX_SCOPE_DICT
         return MAIN_SCOPE_DICT
     if base_str == DEVELOP_BRANCH_STR:
-        # PCR-00140: a tutorial-only branch holds no requirement.
-        if branch_is_tutorial_only(base_str, head_str, folder_str):
-            return {}
         touched_id_list = touched_requirement_ids(base_str, head_str,
                                                   folder_str)
         if touched_id_list:
@@ -566,11 +539,6 @@ def check_body_file(body_path_str: str, base_str: str, head_str: str,
         scope_dict = needed_scope(base_str, head_str, os.getcwd(),
                                   head_branch_str or head_str)
     else:
-        # PCR-00140: a tutorial-only branch needs no section.
-        if branch_is_tutorial_only(base_str, head_str, os.getcwd()):
-            print("Result: pass, this branch changes only the tutorial "
-                  "files, so it needs no section (PCR-00140).")
-            return 0
         touched_id_list = touched_requirement_ids(base_str, head_str,
                                                   os.getcwd())
         if touched_id_list is None:

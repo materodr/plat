@@ -22,11 +22,11 @@ checks that:
 
 A script can't tell whether a requirement talks about only one thing, so
 the second half of PCR-00036 still has to be checked by reading it
-(PCR-00048). The script doesn't check the older requirements against
-PCR-00049 either, even when they change: the reviewer of PCR-00048 does.
+(PCR-00089). The script doesn't check the older requirements against
+PCR-00049 either, even when they change: the reviewer of PCR-00088 does.
 It can't tell whether a requirement is clear and unambiguous (PCR-00054)
 either: the requirements review of the requirement-validation skill and
-the reviewer of PCR-00056 do.
+the reviewer of PCR-00088 (PCR-00089) do.
 
 The script prints a Markdown report, or writes it to --output for the
 pull request (PCR-00038), and exits with code 1 when it finds a problem.

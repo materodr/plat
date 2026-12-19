@@ -1,8 +1,7 @@
-"""Tests of the version file rules (PCR-00131 to PCR-00133, COR-00026).
+"""Tests of the version file rules (PCR-00132, PCR-00133, COR-00026).
 
-VersionFileHealthTest is the version file test of PCR-00132: it is the
-only test of the CI run of a pull request into develop that changes only
-src/version_counter (PCR-00131), so it needs only the standard library.
+VersionFileHealthTest is the version file test of PCR-00132. It needs
+only the standard library.
 VersionRuleTest checks the rule itself on the cases the owner settled in
 #289, and the comparison of PCR-00133.
 """
@@ -27,7 +26,7 @@ UNHEALTHY_LIST = ["", " \n", "nan", "inf", "-1.0", "1e3", "1_0", "2.3.1",
 class VersionFileHealthTest(unittest.TestCase):
     """The version file test of PCR-00132."""
 
-    @covers("PCR-00132", "PCR-00131", "COR-00026", "HLFR-00172")
+    @covers("PCR-00132", "COR-00026")
     def test_version_file_is_healthy(self) -> None:
         """src/version_counter can be read and holds a number that the
         top panel can show.

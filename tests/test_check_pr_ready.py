@@ -602,7 +602,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(branch_problems("develop", "HEAD", self.folder_str,
                                          "", base_commit_str), [])
 
-    @covers("PCR-00135", "PCR-00060", "PCR-00110")
+    @covers("PCR-00135", "PCR-00060", "PCR-00109")
     def test_reviewer_develop_moved_after_the_branch(self) -> None:
         """When develop gets another merge after the branch set its
         number, the branch is behind and its number is no longer develop

@@ -277,7 +277,7 @@ def green_light_problems(body_str: str, head_sha_str: str,
                 f"{sha_list[-1]}: the head is now {head_sha_str}. After the "
                 "green light nobody changes the branch (PCR-00105), so the "
                 "work goes back to the implementer's loop (PCR-00106, "
-                "PCR-00110)."]
+                "PCR-00109)."]
     return []
 
 
@@ -644,8 +644,7 @@ def check_in_ci(base_str: str, head_str: str, matrix_path_str: str,
     if not branch_needs_full_suite(base_str, head_str, REPOSITORY_ROOT_STR,
                                    head_branch_str):
         print("The tests of this pull request are skipped (PCR-00079, "
-              "PCR-00083), or only the version file test runs (PCR-00131, "
-              "PCR-00137), so there is no matrix of this run to check.")
+              "PCR-00083), so there is no matrix of this run to check.")
         return print_result(problem_list, "the branch is ready.")
     if not os.path.exists(matrix_path_str):
         problem_list.append(f"This run built no test matrix at "

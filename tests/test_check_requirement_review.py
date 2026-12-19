@@ -1,5 +1,5 @@
 """Self-tests for tests/check_requirement_review.py (PCR-00050 to
-PCR-00053, PCR-00125, PCR-00140)."""
+PCR-00053, PCR-00125)."""
 
 import io
 import json
@@ -542,8 +542,9 @@ class MatrixPullRequestTest(unittest.TestCase):
                 matrix_path_str, "main", "a" * 40, "develop"), 1)
 
 
-class TutorialOnlyTest(unittest.TestCase):
-    """A tutorial-only branch needs no review section (PCR-00140)."""
+class TutorialFilesTest(unittest.TestCase):
+    """Tutorial files are like any file that holds no requirement
+    (PCR-00053)."""
 
     def setUp(self) -> None:
         """Create a repository whose develop holds a requirement file.
@@ -615,9 +616,10 @@ class TutorialOnlyTest(unittest.TestCase):
                 mock.patch("sys.stdout", io.StringIO()):
             return check_body_file(self.body_path_str, "develop", "HEAD")
 
-    @covers("PCR-00140", "PCR-00053")
+    @covers("PCR-00053")
     def test_tutorial_only_branch_needs_no_section(self) -> None:
-        """The script, the skill and the version file need no section.
+        """The script, the skill and the version file change no
+        requirement, so they need no section.
 
         Inputs: none.
         Outputs: none.
@@ -629,7 +631,7 @@ class TutorialOnlyTest(unittest.TestCase):
         self.assertEqual(needed_scope("develop", "HEAD", self.folder_str),
                          {})
 
-    @covers("PCR-00140", "PCR-00053")
+    @covers("PCR-00053")
     def test_tutorials_and_a_requirement_need_the_section(self) -> None:
         """A tutorial change with a PCR change still needs the section.
 

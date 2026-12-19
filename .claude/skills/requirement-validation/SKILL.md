@@ -37,7 +37,7 @@ This skill checks, validates by independent review, and corrects the requirement
   git fetch origin develop
   git diff origin/develop...HEAD -- docs/requirements/
   ```
-  Collect every ID that is new on the branch. A requirement that only changed is out of this scope, and a reviewer still reads it (PCR-00048, PCR-00056).
+  Collect every ID that is new on the branch. A requirement that only changed is out of this scope, and a reviewer still reads it (PCR-00089, PCR-00050).
 
 ## Step 2. Automatic check
 Run `python tests/check_requirements.py`. It checks:
@@ -190,7 +190,7 @@ Corrections follow the flow of `docs/process/feature_fix_flow.md` (PCR-00120): t
   - No HLFR that passed may become "fail" or "no tests", unless it only passed through a parent link that no longer fits. Report that case explicitly.
   - The CI matrix comment is cut off at GitHub's size limit, so read the HLFR rows from the run's `test-matrix` artifact or the `tests` job log.
   - A PR that changes only PCR or COR text skips the tests (PCR-00079); then there is no new matrix to compare.
-- **Merge:** when CI passes, with only declared `Fail*`, the reviewer merges into `develop` and tells the owner, with the link (PCR-00096, PCR-00119). If CI fails, or a commit lands after the green light, or `develop` moves, the work goes back to the writer (PCR-00097, PCR-00106, PCR-00110).
+- **Merge:** when CI passes, with only declared `Fail*`, the reviewer merges into `develop` and tells the owner, with the link (PCR-00096, PCR-00119). If CI fails, or a commit lands after the green light, or `develop` moves, the work goes back to the writer (PCR-00097, PCR-00106, PCR-00109).
 
 ## Step 6. Report
 - **PR description and issue sections:**
