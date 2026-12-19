@@ -82,8 +82,8 @@ Note: For example, a question about what a click over one kind of object does al
 ### PCR-00020 Questions gathered for one push
 When questions about the app's behaviour come up while a pull request is open, the agent must send them to the owner together, so that his answers go into one push.
 
-### PCR-00021 Direct link for the owner
-When the owner needs to approve or act on something, the agent must give him its direct link.
+### PCR-00021 DELETED
+DELETED
 
 ### PCR-00022 Pull request preconditions
 A pull request must only be merged if its issue has all the information required by PCR-00009 (fixes) or PCR-00011 (features).
@@ -186,17 +186,13 @@ Note: `tests` is the check that the rulesets require. GitHub names matrix jobs `
 ### PCR-00046 Every test for code and functional requirement changes
 A pull request into `develop` must run every test when its branch changes a file under `src/` (other than `src/version_counter`), under `tests/`, `bin/` or `.github/workflows/`, a build script (`build_executable.py`, `rebuild_and_launch.py`, `package_release.py`), a `requirements*.txt` file, or the HLFR or LLFR file.
 
-Note: The branch is compared with its base branch. A renamed file counts with its old and its new path, and a deleted file counts too. A pull request from `develop` to `main` always runs every test (PCR-00042). A push runs no test (PCR-00047). In the `changes` job of the Tests workflow, `tests/ci_changed_files.py` makes the decision for every shard, and only an explicit decision to skip skips. This follows the owner's decisions of 2026-11-05; the owner added `package_release.py` on 2026-11-08 in #317.
+Note: The branch is compared with its base branch. A renamed file counts with its old and its new path, and a deleted file counts too. A pull request from `develop` to `main` always runs every test (PCR-00042). In the `changes` job of the Tests workflow, `tests/ci_changed_files.py` makes the decision for every shard, and only an explicit decision to skip skips. This follows the owner's decisions of 2026-11-05; the owner added `package_release.py` on 2026-11-08 in #317.
 
-### PCR-00047 Pushes run only the requirement checks
-A push to `develop` or `main` must run only the requirement checks, with no run of the tests.
+### PCR-00047 DELETED
+DELETED
 
-Note: The run of the pull request already tested the merged code, because its branch was up to date (PCR-00054). The macOS build of `macos_build.yml` therefore runs only on pull requests too. The owner decided this on 2026-11-05.
-
-### PCR-00048 Screenshots on release pull requests only
-CI must make and post the screenshots of the interface only on pull requests into `main`.
-
-Note: `tests/user_tests/make_screenshots.py` makes them; run it locally to see a change of the interface before the release. The owner decided this on 2026-11-06.
+### PCR-00048 DELETED
+DELETED
 
 ### PCR-00049 Tests skipped for other changes
 A pull request into `develop` whose branch changes only files outside the list of PCR-00046 must skip the run of the tests.
