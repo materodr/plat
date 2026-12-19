@@ -1,5 +1,6 @@
-"""Self-tests for tests/build_test_matrix.py (PCR-00022, PCR-00023,
-PCR-00041, PCR-00053, PCR-00056 to PCR-00064)."""
+"""Self-tests for tests/build_test_matrix.py (PCR-00034, PCR-00036,
+PCR-00037, PCR-00053, PCR-00035, PCR-00038, PCR-00039,
+PCR-00056 to PCR-00061)."""
 
 import io
 import os
@@ -62,7 +63,7 @@ def run_sample_suite(test_case_class) -> RecordingResult:
 class RecordingResultTest(unittest.TestCase):
     """Check that every test outcome is recorded once and correctly."""
 
-    @covers("PCR-00022")
+    @covers("PCR-00034")
     def test_failing_subtest_marks_the_test_failed(self) -> None:
         """A test whose subtest fails is recorded once, as failed.
 
@@ -91,7 +92,7 @@ class RecordingResultTest(unittest.TestCase):
         self.assertEqual(status_str, FAILED_STR)
         self.assertEqual(requirement_list, ["LLFR-00024"])
 
-    @covers("PCR-00022")
+    @covers("PCR-00034")
     def test_pass_fail_error_and_skip_are_recorded(self) -> None:
         """Passed, failed, error and skipped tests get the right status.
 
@@ -147,7 +148,7 @@ class RecordingResultTest(unittest.TestCase):
 class MatrixResultTest(unittest.TestCase):
     """Check column 4 and the linking of tests to HLFRs."""
 
-    @covers("PCR-00023", "PCR-00041")
+    @covers("PCR-00036", "PCR-00037")
     def test_hlfr_result_values(self) -> None:
         """Column 4 is pass, fail, not run or no tests as documented.
 
@@ -160,7 +161,7 @@ class MatrixResultTest(unittest.TestCase):
         self.assertEqual(hlfr_result([PASSED_STR, SKIPPED_STR]), "not run")
         self.assertEqual(hlfr_result([]), "no tests")
 
-    @covers("PCR-00020", "PCR-00021", "PCR-00022", "PCR-00023", "PCR-00041")
+    @covers("PCR-00032", "PCR-00033", "PCR-00034", "PCR-00036", "PCR-00037")
     def test_failed_llfr_test_fails_its_hlfr_row(self) -> None:
         """A failed test tagged with an LLFR makes its HLFR row fail.
 
@@ -226,7 +227,7 @@ class UntestedHlfrTest(unittest.TestCase):
 class EnvironmentLimitTest(unittest.TestCase):
     """Check the Fail* of a test the environment couldn't run."""
 
-    @covers("PCR-00022", "PCR-00056")
+    @covers("PCR-00034", "PCR-00035")
     def test_skip_reason_is_recorded(self) -> None:
         """RecordingResult keeps the reason of each skipped test.
 
@@ -248,7 +249,7 @@ class EnvironmentLimitTest(unittest.TestCase):
         self.assertEqual(list(sample_result.skip_reason_dict.values()),
                          ["PyQt6 is not installed"])
 
-    @covers("PCR-00056", "PCR-00057")
+    @covers("PCR-00035", "PCR-00056")
     def test_only_missing_library_skips_become_fail_star(self) -> None:
         """PyQt6 and h5py skips become Fail*; the rest is unchanged.
 
@@ -268,7 +269,7 @@ class EnvironmentLimitTest(unittest.TestCase):
                           FAILED_STR, PASSED_STR])
         self.assertEqual(environment_status("PyQt6"), QT_STATUS_STR)
 
-    @covers("PCR-00041", "PCR-00064")
+    @covers("PCR-00037", "PCR-00039")
     def test_column_4_names_the_missing_capabilities(self) -> None:
         """Column 4 shows the Fail*, unless a test that ran failed.
 
@@ -282,7 +283,7 @@ class EnvironmentLimitTest(unittest.TestCase):
             "Fail* (PyQt6, h5py missing)")
         self.assertEqual(hlfr_result([QT_STATUS_STR, FAILED_STR]), "fail")
 
-    @covers("PCR-00022", "PCR-00056", "PCR-00063", "PCR-00064")
+    @covers("PCR-00034", "PCR-00035", "PCR-00061", "PCR-00039")
     def test_matrix_cells_and_section(self) -> None:
         """The cells and the Fail* section show the justification.
 
@@ -300,10 +301,10 @@ class EnvironmentLimitTest(unittest.TestCase):
             "Environment, PyQt6: 1 tests shown as \"Fail* (PyQt6 missing)"
             "\". PyQt6 cannot be installed in the environment that built "
             "this matrix. pypi.org is blocked here."])
-        self.assertLess(matrix_str.index("## Fail* (PCR-00063)"),
+        self.assertLess(matrix_str.index("## Fail* (PCR-00061)"),
                         matrix_str.index("| HLFR |"))
 
-    @covers("PCR-00063")
+    @covers("PCR-00061")
     def test_no_section_without_fail_star(self) -> None:
         """A matrix with no Fail* has no Fail* section.
 
@@ -315,7 +316,7 @@ class EnvironmentLimitTest(unittest.TestCase):
         self.assertNotIn("Fail*", matrix_str)
         self.assertEqual(fail_star_section([], {}), "")
 
-    @covers("PCR-00056")
+    @covers("PCR-00035")
     def test_require_options_without_the_option(self) -> None:
         """Without --environment-limit a missing library still fails.
 
@@ -333,7 +334,7 @@ class EnvironmentLimitTest(unittest.TestCase):
                 self.assertEqual(main(), 1)
                 run_mock.assert_not_called()
 
-    @covers("PCR-00056", "PCR-00057")
+    @covers("PCR-00035", "PCR-00056")
     def test_require_options_with_the_option(self) -> None:
         """With --environment-limit the run goes on and writes Fail*.
 
@@ -363,7 +364,7 @@ class EnvironmentLimitTest(unittest.TestCase):
         with open(output_path_str, encoding="utf-8") as matrix_file:
             matrix_str = matrix_file.read()
         self.assertIn("`view.test_x` Fail* (PyQt6 missing)", matrix_str)
-        self.assertIn("## Fail* (PCR-00063)", output.getvalue())
+        self.assertIn("## Fail* (PCR-00061)", output.getvalue())
 
 
 @sample_requirements
@@ -384,7 +385,7 @@ class NotImplementedTest(unittest.TestCase):
             list_file.write(text_str)
         return path_str
 
-    @covers("PCR-00059")
+    @covers("PCR-00057")
     def test_list_is_read(self) -> None:
         """Comments and blank lines are skipped; each ID has its text.
 
@@ -397,7 +398,7 @@ class NotImplementedTest(unittest.TestCase):
                          {"HLFR-00014": "Waits for #190."})
         self.assertEqual(read_not_implemented(path_str + ".missing"), {})
 
-    @covers("PCR-00059")
+    @covers("PCR-00057")
     def test_bad_lines_are_refused(self) -> None:
         """A line without explanation, or a repeated ID, is an error.
 
@@ -410,7 +411,7 @@ class NotImplementedTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     read_not_implemented(self.write_list(text_str))
 
-    @covers("PCR-00023", "PCR-00041", "PCR-00058")
+    @covers("PCR-00036", "PCR-00037", "PCR-00038")
     def test_column_4_shows_the_explanation(self) -> None:
         """Column 4 shows the Fail*, unless a test failed.
 
@@ -430,7 +431,7 @@ class NotImplementedTest(unittest.TestCase):
                          "Fail*: the implementation has not been done yet. "
                          "a \\| b")
 
-    @covers("PCR-00058", "PCR-00063")
+    @covers("PCR-00038", "PCR-00061")
     def test_matrix_row_and_section(self) -> None:
         """The row and the Fail* section show the explanation.
 
@@ -446,7 +447,7 @@ class NotImplementedTest(unittest.TestCase):
             "Not implemented, HLFR-00014: Fail* in column 4, the "
             "implementation has not been done yet. Waits for #190."])
 
-    @covers("PCR-00053", "PCR-00061", "PCR-00062")
+    @covers("PCR-00053", "PCR-00059", "PCR-00060")
     def test_pcr_00059_check_into_develop_and_main(self) -> None:
         """A listed HLFR passes the check into develop, not into main.
 
@@ -470,7 +471,7 @@ class NotImplementedTest(unittest.TestCase):
                 self.assertFalse(affected_hlfrs_have_tests(
                     [], "develop", "HEAD", set()))
 
-    @covers("PCR-00059")
+    @covers("PCR-00057")
     def test_repository_list_is_valid(self) -> None:
         """tests/not_implemented.txt lists only existing HLFRs.
 

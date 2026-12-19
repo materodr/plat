@@ -8,7 +8,7 @@ docs/process/feature_fix_flow.md, with a fixed, aligned layout: one main
 column of steps, the return rails on its right and a legend on its left.
 docs/process/feature_fix_flow.png is a render of that SVG at twice its
 size. When a step of the flow changes, change STEP_LIST and the other
-tables below, run the script and render the PNG again (PCR-00098).
+tables below, run the script and render the PNG again (PCR-00108).
 
 It uses only the standard library.
 """

@@ -1,1 +1,1 @@
-"""View package of plat (COR-00008)."""
+"""View package of plat (COR-00009)."""

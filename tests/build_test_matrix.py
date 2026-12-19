@@ -1,5 +1,5 @@
-"""Run all tests and write the test matrix (PCR-00019 to PCR-00023,
-PCR-00041, PCR-00056 to PCR-00064).
+"""Run all tests and write the test matrix (PCR-00031 to PCR-00034, PCR-00036,
+PCR-00037, PCR-00035, PCR-00038, PCR-00039, PCR-00056 to PCR-00061).
 
 Usage:
     python tests/build_test_matrix.py [--output PATH] [--require-qt]
@@ -15,11 +15,11 @@ Usage:
                                       [--base BRANCH --head COMMIT]
 
 The matrix has one row per HLFR with four columns:
-1. the HLFR (PCR-00020);
-2. its child LLFRs (PCR-00021);
-3. the tests linked to the HLFR and their last run status (PCR-00022);
+1. the HLFR (PCR-00032);
+2. its child LLFRs (PCR-00033);
+3. the tests linked to the HLFR and their last run status (PCR-00034);
 4. "pass" when all those tests passed, "fail" when at least one failed
-   (PCR-00023, PCR-00041).
+   (PCR-00036, PCR-00037).
 
 A test is linked to an HLFR when it is tagged (tests/support.covers)
 with the HLFR itself or with one of its child LLFRs. Column 4 shows
@@ -38,21 +38,21 @@ Justified exceptions, shown as `Fail*` with their justification:
 - --environment-limit, for an environment where PyQt6 or h5py can't be
   installed: the tests skipped because one of them is missing show as
   "Fail* (PyQt6 missing)" or "Fail* (h5py missing)" in column 3
-  (PCR-00056), and column 4 shows the missing capabilities (PCR-00064).
-  They count as passed (PCR-00057), so --require-qt and --require-h5py
+  (PCR-00035), and column 4 shows the missing capabilities (PCR-00039).
+  They count as passed (PCR-00056), so --require-qt and --require-h5py
   don't fail the run for them. TEXT is added to the justification.
   Without the option, the two --require options fail as before.
 - tests/not_implemented.txt, one HLFR ID per line followed by the
-  explanation (PCR-00059): column 4 of those HLFRs shows "Fail*: the
+  explanation (PCR-00057): column 4 of those HLFRs shows "Fail*: the
   implementation has not been done yet." and the explanation, unless a
-  test failed (PCR-00058, PCR-00041). Into develop, such an HLFR with no
-  test doesn't fail the check of PCR-00053 (PCR-00061).
-Every Fail* is listed in the section "Fail* (PCR-00063)" above the
+  test failed (PCR-00038, PCR-00037). Into develop, such an HLFR with no
+  test doesn't fail the check of PCR-00053 (PCR-00059).
+Every Fail* is listed in the section "Fail* (PCR-00061)" above the
 table, and the script prints that section, ready to paste at the top of
 the pull request description, or the section with the single entry
-`none` when there is no Fail* (PCR-00063).
+`none` when there is no Fail* (PCR-00061).
 
-Parallel shards (PCR-00110, PCR-00111): with --shard K/N the script
+Parallel shards (PCR-00044, PCR-00045): with --shard K/N the script
 runs only the test modules of shard K of N (tests/ci_shards.py) and
 writes their statuses and timings to the JSON file of
 --results-output, with no matrix; it exits with code 1 when one of its
@@ -66,7 +66,7 @@ tests/ci_test_durations.json. Every run prints the 30 slowest tests.
 CI runs the shards and then this script with --from-results and
 --output test_matrix_ci.md, and posts that file on each pull request;
 the matrix posted on the release pull request is the record of the
-release (PCR-00019). Run locally, the script writes
+release (PCR-00031). Run locally, the script writes
 test_matrix_local.md at the repository root by default, which git
 ignores.
 """
@@ -101,7 +101,7 @@ REQUIREMENTS_PATH_TUPLE = (
     os.path.join(REQUIREMENTS_FOLDER_STR,
                  "low_level_functional_requirements.md"),
 )
-# PCR-00019: the matrix lives in the comments of CI, never in a commit.
+# PCR-00031: the matrix lives in the comments of CI, never in a commit.
 DEFAULT_OUTPUT_PATH_STR = os.path.join(REPOSITORY_ROOT_STR,
                                        "test_matrix_local.md")
 HEADING_PATTERN_STR = r"^### ((?:HLFR|LLFR)-\d{5}) (.+)$"
@@ -115,7 +115,7 @@ KNOWN_FAILURES_PATH_STR = os.path.join(TESTS_FOLDER_STR,
 NOT_IMPLEMENTED_PATH_STR = os.path.join(TESTS_FOLDER_STR,
                                         "not_implemented.txt")
 NOT_IMPLEMENTED_LINE_PATTERN_STR = r"^(HLFR-\d{5})\s+(\S.*)$"
-# PCR-00056: the skip reasons of tests/support.requires_qt and
+# PCR-00035: the skip reasons of tests/support.requires_qt and
 # requires_h5py, and the capability each one names.
 CAPABILITY_BY_SKIP_REASON_DICT = {"PyQt6 is not installed": "PyQt6",
                                   "h5py is not installed": "h5py"}
@@ -175,7 +175,7 @@ class RecordingResult(unittest.TextTestResult):
         super().__init__(*argument_tuple, **keyword_dict)
         self.status_dict = {}
         self.skip_reason_dict = {}
-        # PCR-00110: the timings that balance the shards and the list of
+        # PCR-00044: the timings that balance the shards and the list of
         # the slowest tests. The time between the end of one test and the
         # end of the next goes to the module of the next one, so that the
         # module's imports and class set-ups count too.
@@ -372,7 +372,7 @@ def environment_status(capability_str: str) -> str:
 
     Inputs:
         capability_str: the missing capability, for example "PyQt6".
-    Outputs: the status, for example "Fail* (PyQt6 missing)" (PCR-00056).
+    Outputs: the status, for example "Fail* (PyQt6 missing)" (PCR-00035).
     """
     return f"{FAIL_STAR_STR} ({capability_str} missing)"
 
@@ -397,7 +397,7 @@ def mark_environment_limits(test_status_list: list,
         test_status_list: the tuples returned by run_all_tests.
         skip_reason_dict: the skip reason of each skipped test ID.
     Outputs: the list with the status of every test skipped because
-        PyQt6 or h5py is missing changed to its Fail* (PCR-00056). Other
+        PyQt6 or h5py is missing changed to its Fail* (PCR-00035). Other
         skipped tests, and tests that ran, keep their status, so a test
         that ran and failed stays failed.
     """
@@ -427,7 +427,7 @@ def not_implemented_result(explanation_str: str) -> str:
     Inputs:
         explanation_str: its explanation in tests/not_implemented.txt.
     Outputs: the value, for example "Fail*: the implementation has not
-        been done yet. Waits for #190." (PCR-00058).
+        been done yet. Waits for #190." (PCR-00038).
     """
     return escape_cell(f"{FAIL_STAR_STR}: {NOT_IMPLEMENTED_TEXT_STR} "
                        f"{explanation_str}")
@@ -440,10 +440,10 @@ def hlfr_result(status_list: list, explanation_str: str = None) -> str:
         status_list: the statuses of the tests linked to the HLFR.
         explanation_str: the explanation of tests/not_implemented.txt
             when the HLFR is listed there, else None.
-    Outputs: "fail" when a test failed (PCR-00041); otherwise the Fail*
-        of an HLFR not implemented yet (PCR-00058); otherwise the Fail*
-        that names the missing capabilities (PCR-00064); otherwise "no
-        tests", "not run" or "pass" (PCR-00023).
+    Outputs: "fail" when a test failed (PCR-00037); otherwise the Fail*
+        of an HLFR not implemented yet (PCR-00038); otherwise the Fail*
+        that names the missing capabilities (PCR-00039); otherwise "no
+        tests", "not run" or "pass" (PCR-00036).
     """
     if FAILED_STR in status_list:
         return "fail"
@@ -463,7 +463,7 @@ def hlfr_result(status_list: list, explanation_str: str = None) -> str:
 
 
 def read_not_implemented(path_str: str = NOT_IMPLEMENTED_PATH_STR) -> dict:
-    """Read the HLFRs that aren't implemented yet (PCR-00059).
+    """Read the HLFRs that aren't implemented yet (PCR-00057).
 
     Inputs:
         path_str: the list file, tests/not_implemented.txt by default.
@@ -484,7 +484,7 @@ def read_not_implemented(path_str: str = NOT_IMPLEMENTED_PATH_STR) -> dict:
             if not line_match:
                 raise ValueError(
                     f"{path_str}, line {line_number_i}: write an HLFR ID "
-                    "followed by the explanation (PCR-00059).")
+                    "followed by the explanation (PCR-00057).")
             if line_match.group(1) in explanation_dict:
                 raise ValueError(f"{path_str}, line {line_number_i}: "
                                  f"{line_match.group(1)} is listed twice.")
@@ -494,7 +494,7 @@ def read_not_implemented(path_str: str = NOT_IMPLEMENTED_PATH_STR) -> dict:
 
 def environment_justification(capability_str: str,
                               extra_text_str: str) -> str:
-    """Write the justification of an environment Fail* (PCR-00056).
+    """Write the justification of an environment Fail* (PCR-00035).
 
     Inputs:
         capability_str: the missing capability, for example "PyQt6".
@@ -511,7 +511,7 @@ def environment_justification(capability_str: str,
 
 def fail_star_section(test_status_list: list, explanation_dict: dict,
                       extra_text_str: str = "") -> str:
-    """Write the section that lists every Fail* (PCR-00063).
+    """Write the section that lists every Fail* (PCR-00061).
 
     Inputs:
         test_status_list: the tuples returned by run_all_tests, after
@@ -552,15 +552,15 @@ def build_matrix(test_status_list: list, hash_str: str = "",
     Inputs:
         test_status_list: the tuples returned by run_all_tests, after
             mark_known_failures and mark_environment_limits.
-        hash_str: the hash of the files tested (PCR-00019), if known.
-        explanation_dict: the HLFRs of read_not_implemented (PCR-00059),
+        hash_str: the hash of the files tested (PCR-00031), if known.
+        explanation_dict: the HLFRs of read_not_implemented (PCR-00057),
             none by default.
         extra_text_str: the text of --environment-limit, maybe empty.
         qt_available_b: whether the runs had PyQt6; by default, whether
             this run has it. The shards of a CI run tell it to the run
-            that merges them (PCR-00110), which needs no PyQt6 itself.
+            that merges them (PCR-00044), which needs no PyQt6 itself.
     Outputs: a tuple (markdown text, list of LLFR IDs without tests).
-        The text holds the Fail* section (PCR-00063) above the table
+        The text holds the Fail* section (PCR-00061) above the table
         when there is a Fail*.
     """
     explanation_dict = explanation_dict or {}
@@ -619,7 +619,7 @@ def untested_hlfrs(test_status_list: list, hlfr_id_set: set,
         hlfr_id_set: the HLFR IDs to check.
         excused_id_set: the HLFR IDs that pass the check with no test,
             those of tests/not_implemented.txt in a pull request into
-            develop (PCR-00061).
+            develop (PCR-00059).
     Outputs: the sorted IDs of those with no test tagged with the HLFR
         or with one of its child LLFRs, apart from the excused ones.
     """
@@ -644,8 +644,8 @@ def affected_hlfrs_have_tests(test_status_list: list, base_str: str,
         head_str: the commit of the pull request.
         not_implemented_set: the HLFR IDs of tests/not_implemented.txt.
     Outputs: True when they all have one (PCR-00053), counting those of
-        not_implemented_set as having one, except into main (PCR-00061,
-        PCR-00062).
+        not_implemented_set as having one, except into main (PCR-00059,
+        PCR-00060).
     """
     hlfr_id_set = find_affected_hlfrs(base_str, head_str,
                                       REPOSITORY_ROOT_STR)
@@ -692,14 +692,14 @@ def check_libraries(argument_namespace, environment_limit_b: bool) -> bool:
     Inputs:
         argument_namespace: the parsed command-line arguments.
         environment_limit_b: True when --environment-limit was given.
-    Outputs: True when the run may go on (PCR-00056).
+    Outputs: True when the run may go on (PCR-00035).
     """
     for required_b, available_b, name_str in (
             (argument_namespace.require_qt, QT_AVAILABLE_B, "PyQt6"),
             (argument_namespace.require_h5py, H5PY_AVAILABLE_B, "h5py")):
         if required_b and not available_b and not environment_limit_b:
             print(f"{name_str} is required but not installed. If it can't "
-                  "be installed here, add --environment-limit (PCR-00056).",
+                  "be installed here, add --environment-limit (PCR-00035).",
                   file=sys.stderr)
             return False
     return True
@@ -713,7 +713,7 @@ def marked_statuses(test_result, environment_limit_b: bool) -> list:
         environment_limit_b: True when --environment-limit was given.
     Outputs: the (test ID, requirement list, status) tuples, with the
         known macOS failures (PCR-00055) and, with the option, the
-        environment Fail* (PCR-00056) marked.
+        environment Fail* (PCR-00035) marked.
     """
     test_status_list = mark_known_failures(
         test_result.status_list, sys.platform, read_known_failures())
@@ -725,7 +725,7 @@ def marked_statuses(test_result, environment_limit_b: bool) -> list:
 
 def run_shard(shard_str: str, results_path_str: str,
               environment_limit_b: bool, extra_text_str: str) -> int:
-    """Run the tests of one CI shard and write its results (PCR-00110).
+    """Run the tests of one CI shard and write its results (PCR-00044).
 
     Inputs:
         shard_str: the shard as K/N.
@@ -782,7 +782,7 @@ def run_shard(shard_str: str, results_path_str: str,
 
 
 def read_shard_results(folder_str: str, durations_path_str: str) -> tuple:
-    """Read the results of every CI shard (PCR-00110, PCR-00111).
+    """Read the results of every CI shard (PCR-00044, PCR-00045).
 
     Inputs:
         folder_str: the folder of --from-results.
@@ -890,22 +890,22 @@ def main() -> int:
                                     extra_text_str)
     if section_str:
         print("\nThe matrix shows Fail*. Start the pull request description "
-              "with this section (PCR-00063):\n\n" + section_str)
+              "with this section (PCR-00061):\n\n" + section_str)
     else:
         print("\nThe matrix shows no Fail*. Start the pull request "
-              "description with this section (PCR-00063):\n\n"
+              "description with this section (PCR-00061):\n\n"
               + NO_FAIL_STAR_SECTION_STR)
     if untested_list:
         print("LLFRs without tests: " + ", ".join(untested_list))
     failed_b = any(status_str == FAILED_STR
                    for _, _, status_str in test_status_list)
-    # PCR-00111: a shard that didn't report, or a test that ran in no
+    # PCR-00045: a shard that didn't report, or a test that ran in no
     # shard or in two, fails the run.
     for problem_str in problem_list:
         failed_b = True
-        print(f"Shard problem (PCR-00111): {problem_str}", file=sys.stderr)
+        print(f"Shard problem (PCR-00045): {problem_str}", file=sys.stderr)
         if os.environ.get("GITHUB_ACTIONS"):
-            print(f"::error title=Shard problem (PCR-00111)::{problem_str}")
+            print(f"::error title=Shard problem (PCR-00045)::{problem_str}")
     if argument_namespace.base and not affected_hlfrs_have_tests(
             test_status_list, argument_namespace.base,
             argument_namespace.head, set(explanation_dict)):

@@ -1,4 +1,4 @@
-"""Test the quality of the requirements (PCR-00036).
+"""Test the quality of the requirements (PCR-00115).
 
 Usage:
     python tests/check_requirements.py [--folder PATH] [--output PATH]
@@ -6,32 +6,32 @@ Usage:
 The script reads the four requirement files in docs/requirements and
 checks that:
 - each ID is valid, used once, and the IDs of a prefix have no gaps
-  (PCR-00044);
+  (PCR-00099);
 - each ID named anywhere in the files exists, and an active requirement
-  names no deleted one (PCR-00036), so that a deletion can't leave a
+  names no deleted one (PCR-00115), so that a deletion can't leave a
   stale reference behind;
 - each active LLFR has one Parent line that names existing HLFRs
-  (PCR-00031), and each active HLFR has at least one child LLFR
-  (PCR-00050);
+  (PCR-00106), and each active HLFR has at least one child LLFR
+  (PCR-00107);
 - each active requirement uses the word "must" exactly once in its
-  statement (PCR-00035). Note and Parent lines are not part of the
+  statement (PCR-00112). Note and Parent lines are not part of the
   statement, and deleted requirements are skipped. A mention of the
   words in quotes or backticks, such as "must not", is not a use;
 - each active requirement whose ID is above the last ID of its prefix
-  when PCR-00046 was added (LAST_ID_BEFORE_POSITIVE_RULE_DICT) states
-  its obligation without the words "must not" (PCR-00046), in its
+  when PCR-00114 was added (LAST_ID_BEFORE_POSITIVE_RULE_DICT) states
+  its obligation without the words "must not" (PCR-00114), in its
   statement only.
 
 A script can't tell whether a requirement talks about only one thing, so
-the second half of PCR-00035 still has to be checked by reading it
+the second half of PCR-00112 still has to be checked by reading it
 (PCR-00074). The script doesn't check the older requirements against
-PCR-00046 either, even when they change: the reviewer of PCR-00073 does.
-It can't tell whether a requirement is clear and unambiguous (PCR-00049)
+PCR-00114 either, even when they change: the reviewer of PCR-00071 does.
+It can't tell whether a requirement is clear and unambiguous (PCR-00113)
 either: the requirements review of the requirement-validation skill and
-the reviewer of PCR-00073 (PCR-00074) do.
+the reviewer of PCR-00071 (PCR-00074) do.
 
 The script prints a Markdown report, or writes it to --output for the
-pull request (PCR-00037), and exits with code 1 when it finds a problem.
+pull request (PCR-00116), and exits with code 1 when it finds a problem.
 It uses only the standard library, so any Python 3 can run it.
 """
 
@@ -57,13 +57,17 @@ REFERENCE_PATTERN_STR = r"\b(?:COR|PCR|HLFR|LLFR)-\d{5}\b"
 PARENT_PATTERN_STR = r"^\*Parent: (.+)\*$"
 MUST_PATTERN_STR = r"\bmust\b"
 MUST_NOT_PATTERN_STR = r"\bmust\s+not\b"
-# PCR-00035, PCR-00046: a quoted mention of the words is not a use.
+# PCR-00112, PCR-00114: a quoted mention of the words is not a use.
 MUST_MENTION_PATTERN_STR = r"[\"`]must(?:\s+not)?[\"`]"
-# PCR-00046: the last ID of each prefix when the rule was added. Only
-# the requirements created after it must avoid "must not".
+# PCR-00114: only the requirements created after the rule was added must
+# avoid "must not". Since the requirements were numbered in the order of
+# their files on 2026-12-19 (#10), the numbers no longer follow the order
+# of creation, so these are the last IDs of that day: every requirement
+# up to them is checked by the reviewer, and every new one, which gets
+# the next number (PCR-00099), by this script.
 LAST_ID_BEFORE_POSITIVE_RULE_DICT = {
-    "COR": 21,
-    "PCR": 46,
+    "COR": 22,
+    "PCR": 116,
     "HLFR": 0,
     "LLFR": 0,
 }
@@ -103,7 +107,7 @@ def read_requirement_file(path_str: str) -> list:
 
 
 def is_deleted(entry_dict: dict) -> bool:
-    """Tell whether a requirement is a deleted one (PCR-00042).
+    """Tell whether a requirement is a deleted one (PCR-00097).
 
     Inputs:
         entry_dict: a requirement from read_requirement_file.
@@ -135,14 +139,14 @@ def statement_without_mentions(entry_dict: dict) -> str:
         entry_dict: a requirement from read_requirement_file.
     Outputs: the statement, with each quoted "must" or "must not"
         removed, because a mention of the words is not a use of them
-        (PCR-00035, PCR-00046).
+        (PCR-00112, PCR-00114).
     """
     return re.sub(MUST_MENTION_PATTERN_STR, "", statement_text(entry_dict),
                   flags=re.IGNORECASE)
 
 
 def check_identifiers(prefix_str: str, entry_list: list) -> list:
-    """Check the IDs of one file (PCR-00043, PCR-00044).
+    """Check the IDs of one file (PCR-00098, PCR-00099).
 
     Inputs:
         prefix_str: the prefix that the file must use.
@@ -173,7 +177,7 @@ def check_identifiers(prefix_str: str, entry_list: list) -> list:
 
 def check_references(entry_list: list, known_id_set: set) -> list:
     """Check that the IDs named in the requirements exist and that an
-    active requirement names no deleted one (PCR-00036).
+    active requirement names no deleted one (PCR-00115).
 
     Inputs:
         entry_list: the requirements of every file.
@@ -198,7 +202,7 @@ def check_references(entry_list: list, known_id_set: set) -> list:
 
 
 def check_parents(hlfr_list: list, llfr_list: list) -> list:
-    """Check the links between LLFRs and HLFRs (PCR-00031, PCR-00050).
+    """Check the links between LLFRs and HLFRs (PCR-00106, PCR-00107).
 
     Inputs:
         hlfr_list: the HLFRs.
@@ -236,7 +240,7 @@ def check_parents(hlfr_list: list, llfr_list: list) -> list:
 
 
 def check_one_must(entry_list: list) -> list:
-    """Check that each statement uses "must" exactly once (PCR-00035).
+    """Check that each statement uses "must" exactly once (PCR-00112).
 
     Inputs:
         entry_list: the requirements of every file.
@@ -256,7 +260,7 @@ def check_one_must(entry_list: list) -> list:
 
 
 def is_new_requirement(id_str: str) -> bool:
-    """Tell whether a requirement was created after PCR-00046.
+    """Tell whether a requirement was created after PCR-00114.
 
     Inputs:
         id_str: the ID of the requirement.
@@ -270,7 +274,7 @@ def is_new_requirement(id_str: str) -> bool:
 
 
 def check_positive_statements(entry_list: list) -> list:
-    """Check that new statements don't use "must not" (PCR-00046).
+    """Check that new statements don't use "must not" (PCR-00114).
 
     Inputs:
         entry_list: the requirements of every file.
@@ -319,7 +323,7 @@ def check_requirement_folder(folder_str: str) -> tuple:
 
 
 def build_report(active_count_i: int, problem_list: list) -> str:
-    """Write the result of the checks as Markdown (PCR-00037).
+    """Write the result of the checks as Markdown (PCR-00116).
 
     Inputs:
         active_count_i: the number of requirements that are not deleted.

@@ -220,16 +220,16 @@ __marimo__/
 .streamlit/secrets.toml
 .DS_Store
 
-# Standalone executables built from src (COR-00007, COR-00020)
+# Standalone executables built from src (COR-00007, COR-00008)
 bin/*
 !bin/.gitkeep
 
 # Big sample files written by earlier builds; the build now writes them
-# into bin/user_tests/big, which bin/* ignores (COR-00020)
+# into bin/user_tests/big, which bin/* ignores (COR-00008)
 tests/user_tests/big/
 
 # Test matrix built by CI
 test_matrix_ci.md
 
-# Test matrix built locally (PCR-00019: the matrix lives only in CI comments)
+# Test matrix built locally (PCR-00031: the matrix lives only in CI comments)
 test_matrix_local.md
