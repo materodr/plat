@@ -26,7 +26,7 @@ import unittest
 
 TESTS_FOLDER_STR = os.path.dirname(os.path.abspath(__file__))
 DURATIONS_PATH_STR = os.path.join(TESTS_FOLDER_STR, "ci_test_durations.json")
-RESULTS_FORMAT_STR = "plot_tool shard results"
+RESULTS_FORMAT_STR = "plat shard results"
 RESULTS_VERSION_I = 1
 # Used only when no module of the durations file is known: about the
 # mean seconds per test of the CI runs of 2026-11-06.

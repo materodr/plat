@@ -131,7 +131,7 @@ jobs:
           git fetch --no-tags --unshallow origin \
             "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
 
-      # Issue #274: the downloaded packages (PyQt6, h5py, ...) are cached
+      # Issue #274: the downloaded packages (PyQt6, ...) are cached
       # between runs, under a key made from requirements*.txt.
       - uses: actions/setup-python@v5
         with:
@@ -145,10 +145,10 @@ jobs:
           sudo apt-get install -y libegl1 libgl1 libxkbcommon0 \
             libfontconfig1 libdbus-1-3
 
-      # PCR-00043: on a pull request into develop only, when PyQt6 or
-      # h5py can't be installed on the runner of this shard, the other
-      # packages are still installed and the tests of this shard that
-      # need the missing one are shown as Fail* (--environment-limit),
+      # PCR-00043: on a pull request into develop only, when PyQt6 can't
+      # be installed on the runner of this shard, the other packages are
+      # still installed and the tests of this shard that need it are
+      # shown as Fail* (--environment-limit),
       # with a justification that names the failed install. The "tests"
       # job carries it into the matrix. Into any other branch, and for
       # any other failed install, the shard fails (PCR-00060).
@@ -162,30 +162,31 @@ jobs:
             echo "::error title=Install failed::pip install failed, and the environment Fail* is accepted only into develop (PCR-00060, PCR-00043)"
             exit 1
           fi
-          grep -viE '^(pyqt6|h5py)\b' requirements.txt > requirements_core.txt
+          grep -viE '^pyqt6\b' requirements.txt > requirements_core.txt
           pip install -r requirements_core.txt
           failed_install_str=""
-          for package_str in PyQt6 h5py; do
+          for package_str in PyQt6; do
             requirement_str=$(grep -iE "^$package_str\b" requirements.txt | cut -d' ' -f1)
             pip install "$requirement_str" || failed_install_str="$failed_install_str $package_str"
           done
           if [ -n "$failed_install_str" ]; then
-            echo "PLOT_TOOL_ENVIRONMENT_LIMIT=pip install of${failed_install_str} failed on the GitHub runner of shard ${{ matrix.shard }}." >> "$GITHUB_ENV"
+            echo "PLAT_ENVIRONMENT_LIMIT=pip install of${failed_install_str} failed on the GitHub runner of shard ${{ matrix.shard }}." >> "$GITHUB_ENV"
             echo "::warning title=Environment limit::pip install of${failed_install_str} failed; those tests are shown as Fail*"
           fi
 
-      # --require-qt and --require-h5py fail the shard instead of letting
-      # the GUI and HDF5 tests skip, unless the install step set
-      # PLOT_TOOL_ENVIRONMENT_LIMIT (PCR-00043). The shard prints its 30
+      # --require-qt fails the shard instead of letting the GUI tests
+      # skip, unless the install step set PLAT_ENVIRONMENT_LIMIT
+      # (PCR-00043). h5py isn't a library of the app yet (#12), so the
+      # HDF5 tests skip. The shard prints its 30
       # slowest tests; the "tests" job prints those of the whole run.
       - name: Run the tests of this shard
         run: |
           option_list=()
-          if [ -n "$PLOT_TOOL_ENVIRONMENT_LIMIT" ]; then
-            option_list+=(--environment-limit "$PLOT_TOOL_ENVIRONMENT_LIMIT")
+          if [ -n "$PLAT_ENVIRONMENT_LIMIT" ]; then
+            option_list+=(--environment-limit "$PLAT_ENVIRONMENT_LIMIT")
           fi
           mkdir -p shard_results
-          python tests/build_test_matrix.py --require-qt --require-h5py \
+          python tests/build_test_matrix.py --require-qt \
             --shard "${{ matrix.shard }}/${{ strategy.job-total }}" \
             --results-output "shard_results/shard_${{ matrix.shard }}.json" \
             "${option_list[@]}"
