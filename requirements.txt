@@ -1,9 +1,3 @@
 # Runtime libraries for plat (COR-00012: add a new one only when the
 # current set is clearly not enough).
 PyQt6>=6.5          # user interface (COR-00021)
-pyqtgraph>=0.13.7   # interactive plots in the app
-numpy>=1.24         # signal sample arrays
-scipy>=1.10         # MATLAB (.mat) reading and signal filtering
-h5py>=3.8           # MATLAB v7.3 (.mat) reading
-control>=0.10       # linear models, gain and phase margins (python-control)
-matplotlib>=3.8     # plots for the PDF, Word and HTML reports

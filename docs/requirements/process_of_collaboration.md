@@ -141,7 +141,7 @@ The third column must contain the tests linked to each HLFR and the last run sta
 ### PCR-00035 Fail* for an environment limit
 The third column of the test matrix must show `Fail*`, followed by a justification that names the missing capability, for each test that could not run because the environment that ran the tests lacked that capability.
 
-Note: For example, PyQt6 or h5py can't be installed in the cloud workspace. `python tests/build_test_matrix.py --environment-limit` writes these cells. A test that runs and fails, locally or on GitHub, is a failed test, not a `Fail*`.
+Note: For example, PyQt6 can't be installed in the cloud workspace. `python tests/build_test_matrix.py --environment-limit` writes these cells. A test that runs and fails, locally or on GitHub, is a failed test, not a `Fail*`.
 
 ### PCR-00036 Test matrix column 4
 The fourth column must contain "pass" if all tests of the HLFR passed, except as in PCR-00038 and PCR-00039.
@@ -171,7 +171,7 @@ Note: An environment `Fail*` counts as run only into `develop` (PCR-00043), so a
 ### PCR-00043 Environment Fail* counts as run
 For PCR-00041, a test shown with the `Fail*` of PCR-00035 must count as run, also when the run on GitHub could not run it either.
 
-Note: Each shard job (PCR-00044) adds `--environment-limit` only when installing PyQt6 or h5py fails on its runner, with a justification that names the failed install, and the `tests` job carries it into the matrix. A test that runs and fails still fails the run. An environment `Fail*` is accepted into `develop` only: a pull request into `main` carries no `Fail*` (PCR-00060).
+Note: Each shard job (PCR-00044) adds `--environment-limit` only when installing PyQt6 fails on its runner, with a justification that names the failed install, and the `tests` job carries it into the matrix. A test that runs and fails still fails the run. An environment `Fail*` is accepted into `develop` only: a pull request into `main` carries no `Fail*` (PCR-00060).
 
 ### PCR-00044 Parallel test shards
 The Tests workflow must run the tests of a pull request in parallel shard jobs, each test in exactly one shard.
@@ -214,7 +214,7 @@ Every pull request into `develop` or `main` must run the requirements quality te
 ### PCR-00052 Local tests before the handover
 Before each handover of its branch to the reviewer (PCR-00068), the implementer must run locally the tests that it deems necessary for the change.
 
-Note: This isn't necessarily the whole suite: CI runs every test once on the pull request (PCR-00041). For example, `python -m unittest tests.test_x tests.test_y`, or `python tests/build_test_matrix.py` for the whole suite. Where PyQt6 or h5py can't be installed, the tests that need them are skipped locally, and CI runs them. The owner refined this on 2026-11-05, and tied it to the handover on 2026-11-09 in #352 (PCR-00069).
+Note: This isn't necessarily the whole suite: CI runs every test once on the pull request (PCR-00041). For example, `python -m unittest tests.test_x tests.test_y`, or `python tests/build_test_matrix.py` for the whole suite. Where PyQt6 can't be installed, the tests that need them are skipped locally, and CI runs them. The owner refined this on 2026-11-05, and tied it to the handover on 2026-11-09 in #352 (PCR-00069).
 
 ### PCR-00053 Affected requirements without tests
 The test check of a pull request must fail when a high-level functional requirement that its branch affects has no test, except as in PCR-00059.
@@ -253,7 +253,7 @@ Note: Every functional requirement then has its implementation and every test ha
 ### PCR-00061 Fail* list at the top of the pull request
 Every pull request into `develop` or `main` must start its description with a section headed `## Fail* (PCR-00061)` that holds one entry for each missing capability of PCR-00035 in the matrix that CI builds on it, with the number of tests it affects, and one entry for each HLFR of PCR-00038, each entry with its justification, or the single entry `none` when there is no `Fail*`.
 
-Note: The reviewer then sees every exception first. CI builds the matrix with PyQt6 and h5py, so a normal pull request has the section with `- none`. `tests/build_test_matrix.py` prints the section, ready to paste. The `fail-star-section` CI job checks it against `tests/not_implemented.txt`, and the `tests` job against the matrix of its run, which alone knows an environment `Fail*`. This follows the owner's decision of 2026-11-05.
+Note: The reviewer then sees every exception first. CI builds the matrix with PyQt6, so a normal pull request has the section with `- none`. `tests/build_test_matrix.py` prints the section, ready to paste. The `fail-star-section` CI job checks it against `tests/not_implemented.txt`, and the `tests` job against the matrix of its run, which alone knows an environment `Fail*`. This follows the owner's decision of 2026-11-05.
 
 ### PCR-00062 One flow for features and fixes
 Every feature and every fix must go from its issue to its merge into `develop` through the steps of [feature_fix_flow.md](../process/feature_fix_flow.md).

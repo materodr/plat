@@ -361,7 +361,7 @@ def main(argument_list: list) -> int:
                           argument_space.timeout)
     job_count_i = max(1, argument_space.jobs)
     log_folder_str = argument_space.log_folder or tempfile.mkdtemp(
-        prefix="plot_tool_tests_")
+        prefix="plat_tests_")
     os.makedirs(log_folder_str, exist_ok=True)
     run_workers.log_folder_str = log_folder_str
     run_workers.timeout_s = argument_space.timeout

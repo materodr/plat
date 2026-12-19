@@ -113,7 +113,7 @@ Corrections follow the flow of `docs/process/feature_fix_flow.md` (PCR-00062): t
    - the local tests you deem necessary (PCR-00052), for example `tests.test_check_requirements` and the test files whose tags changed;
    - `pycodestyle src tests`.
 
-   PyQt6 and h5py may not install locally (the proxy blocks pypi), so CI runs the GUI tests once on the PR.
+   PyQt6 may not install locally (the proxy blocks pypi), so CI runs the GUI tests once on the PR.
 6. **Handover:** when you have no more questions, are satisfied and the branch contains the latest `develop`, hand it to the reviewer of step 5 (PCR-00068). From then on, you change nothing on the branch (PCR-00085).
 
 ### Large batches (dozens of requirements)
