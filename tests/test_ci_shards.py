@@ -1,7 +1,7 @@
 """Self-tests for the CI shards: tests/ci_shards.py, the --shard and
 --from-results options of tests/build_test_matrix.py and the jobs of
-.github/workflows/tests.yml (PCR-00044, PCR-00045, PCR-00048,
-PCR-00043, PCR-00049, PCR-00088)."""
+.github/workflows/tests.yml (PCR-00044, PCR-00045, PCR-00043,
+PCR-00049, PCR-00088)."""
 
 import importlib.util
 import io
@@ -653,27 +653,19 @@ class WorkflowTest(unittest.TestCase):
             with self.subTest(job_str=job_str):
                 self.assertNotIn("concurrency", job_dict)
 
-    @covers("PCR-00048")
-    def test_screenshots_only_into_main(self) -> None:
-        """The screenshots depend on a step that runs only into main.
+    @covers("PCR-00041", "PCR-00042")
+    def test_runs_only_on_pull_requests_without_screenshots(self) -> None:
+        """The workflow runs only on pull requests, so a merge starts no
+        run, and it makes no screenshots (#14).
 
         Inputs: none.
         Outputs: none.
         """
-        install_dict = self.step("tests",
-                                 "Install the packages for the screenshots")
-        self.assertIn("github.event.pull_request.base.ref == 'main'",
-                      install_dict["if"])
-        for name_str in ("Make screenshots of the interface",
-                         "Post the screenshots on the pull request",
-                         "Upload the screenshots"):
-            with self.subTest(name_str=name_str):
-                self.assertIn(
-                    "steps.screenshot_packages.outcome == 'success'",
-                    self.step("tests", name_str)["if"])
-        for job_str in ("changes", "test-shard"):
-            self.assertNotIn("make_screenshots",
-                             json.dumps(self.job_dict[job_str]))
+        # PyYAML reads the key "on" as True.
+        trigger_dict = self.workflow_dict.get(
+            "on", self.workflow_dict.get(True))
+        self.assertEqual(list(trigger_dict), ["pull_request"])
+        self.assertNotIn("screenshot", json.dumps(self.workflow_dict))
 
     @covers("PCR-00044")
     def test_no_push_and_pip_cache(self) -> None:

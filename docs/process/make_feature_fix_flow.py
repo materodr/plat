@@ -38,7 +38,7 @@ STEP_LIST = [
                            "Fix: bug description, severity, steps to "
                            "reproduce"]),
     ("2", "owner", "box", ["2. Owner approves HLFR, PCR and COR texts, if "
-                           "any", "edge cases listed · direct link"]),
+                           "any", "edge cases listed"]),
     ("3", "impl", "box", ["3. Branch feature/<n>-… or fix/<n>-… from "
                           "develop", "own worktree"]),
     ("4", "owner", "box", ["4. FIRST QUESTION BATCH to the owner",
