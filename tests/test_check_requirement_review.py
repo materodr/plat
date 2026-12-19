@@ -1,5 +1,5 @@
 """Self-tests for tests/check_requirement_review.py (PCR-00047,
-PCR-00048, PCR-00116)."""
+PCR-00048, PCR-00109)."""
 
 import io
 import json
@@ -429,9 +429,9 @@ class CommandTest(unittest.TestCase):
 
 
 class ApprovalTest(unittest.TestCase):
-    """Check the owner's approval in the section (PCR-00116)."""
+    """Check the owner's approval in the section (PCR-00109)."""
 
-    @covers("PCR-00116", "PCR-00114", "PCR-00115", "PCR-00029")
+    @covers("PCR-00109", "PCR-00107", "PCR-00108", "PCR-00029")
     def test_hlfr_pcr_and_cor_need_approval(self) -> None:
         """HLFR, PCR and COR changes need it; LLFR changes don't.
 
@@ -443,7 +443,7 @@ class ApprovalTest(unittest.TestCase):
                 self.assertTrue(needs_approval(["LLFR-00001", id_str]))
         self.assertFalse(needs_approval(["LLFR-00001", "LLFR-00002"]))
 
-    @covers("PCR-00116", "PCR-00048")
+    @covers("PCR-00109", "PCR-00048")
     def test_section_must_state_the_approval(self) -> None:
         """With an HLFR, PCR or COR change, the section names an approval.
 
@@ -668,7 +668,7 @@ class EntryPointTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         path_str = os.path.join(folder.name, "body.md")
         with open(path_str, "w", encoding="utf-8") as body_file:
-            body_file.write("## Fail* (PCR-00064)\n- none\n")
+            body_file.write("## Fail* (PCR-00063)\n- none\n")
         argument_list = ["check", "--body-file", path_str, "--base", "main",
                          "--head", "abc", "--head-branch",
                          "test-matrix/12-main"]

@@ -1,17 +1,17 @@
-"""Decide whether a pull request must run every test (PCR-00070).
+"""Decide whether a pull request must run every test (PCR-00069).
 
 Usage:
     python tests/ci_changed_files.py --base BRANCH --head COMMIT
         [--github-output PATH]
 
 A pull request into develop runs every test when its branch changes a
-file of the list of PCR-00070: a file under src/, tests/ (the sample
+file of the list of PCR-00069: a file under src/, tests/ (the sample
 files of tests/user_tests included), bin/ or .github/workflows/, a
 build script (build_executable.py, rebuild_and_launch.py,
 package_release.py), a requirements*.txt file, or the HLFR or LLFR file.
-Otherwise the tests are skipped (PCR-00071), and the requirement checks
-still run (PCR-00072). src/version_counter is outside the list of PCR-00070,
-so a branch that changes only it skips the tests too (PCR-00071).
+Otherwise the tests are skipped (PCR-00070), and the requirement checks
+still run (PCR-00071). src/version_counter is outside the list of PCR-00069,
+so a branch that changes only it skips the tests too (PCR-00070).
 Every pull request into main, the release pull request from develop,
 runs every test (PCR-00052).
 
@@ -41,9 +41,9 @@ from tests.find_affected_requirements import (  # noqa
     HIGH_LEVEL_PATH_STR, LOW_LEVEL_PATH_STR, run_git)
 
 MAIN_BRANCH_STR = "main"
-# PCR-00070: the version file, which is left out of the list.
+# PCR-00069: the version file, which is left out of the list.
 VERSION_PATH_STR = "src/version_counter"
-# PCR-00070: the folders, files and file patterns whose change runs every
+# PCR-00069: the folders, files and file patterns whose change runs every
 # test. The sample files are under tests/user_tests.
 FULL_SUITE_FOLDER_TUPLE = ("src/", "tests/", "bin/", ".github/workflows/")
 FULL_SUITE_FILE_TUPLE = ("build_executable.py", "rebuild_and_launch.py",
@@ -53,16 +53,16 @@ FULL_SUITE_PATTERN_TUPLE = ("requirements*.txt",)
 
 
 def path_needs_full_suite(path_str: str) -> bool:
-    """Tell whether a change to one file runs every test (PCR-00070).
+    """Tell whether a change to one file runs every test (PCR-00069).
 
     Inputs:
         path_str: the path of the file, relative to the repository root,
             with "/" between folders, as git prints it.
-    Outputs: True when the file is in the list of PCR-00070, which
+    Outputs: True when the file is in the list of PCR-00069, which
         leaves out src/version_counter.
     """
-    # PCR-00070: every pull request into develop raises the version
-    # (PCR-00122), so the version file isn't code.
+    # PCR-00069: every pull request into develop raises the version
+    # (PCR-00115), so the version file isn't code.
     if path_str == VERSION_PATH_STR:
         return False
     return (path_str.startswith(FULL_SUITE_FOLDER_TUPLE)
@@ -80,7 +80,7 @@ def needs_full_suite(changed_path_list: list, base_str: str) -> bool:
         base_str: the branch the pull request goes into.
     Outputs: True when no file changed, and always into main
         (PCR-00052). Into any other branch, False when every file is
-        outside the list of PCR-00070 (PCR-00071), and True otherwise.
+        outside the list of PCR-00069 (PCR-00070), and True otherwise.
     """
     if not changed_path_list or base_str == MAIN_BRANCH_STR:
         return True
@@ -146,11 +146,11 @@ def main() -> int:
         mark_str = "runs tests" if path_needs_full_suite(path_str) else "-"
         print(f"{mark_str:>10}  {path_str}")
     if full_suite_b:
-        print("Result: every test runs (PCR-00051, PCR-00052, PCR-00070).")
+        print("Result: every test runs (PCR-00051, PCR-00052, PCR-00069).")
     else:
         print("Result: the tests are skipped, because every changed file is "
-              "outside the list of PCR-00070 (PCR-00071). The requirement "
-              "checks still run (PCR-00072).")
+              "outside the list of PCR-00069 (PCR-00070). The requirement "
+              "checks still run (PCR-00071).")
     if argument_namespace.github_output:
         with open(argument_namespace.github_output, "a",
                   encoding="utf-8") as output_file:

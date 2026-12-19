@@ -1,5 +1,5 @@
 """Self-tests for tests/ci_changed_files.py (PCR-00051, PCR-00052,
-PCR-00070 to PCR-00072)."""
+PCR-00069 to PCR-00071)."""
 
 import io
 import os
@@ -48,9 +48,9 @@ def workflow_paths_filter(workflow_text_str: str) -> list:
 class PathRuleTest(unittest.TestCase):
     """Check which changed files run every test."""
 
-    @covers("PCR-00070")
+    @covers("PCR-00069")
     def test_code_tests_and_build_files_run_every_test(self) -> None:
-        """Each kind of file of PCR-00070 runs every test.
+        """Each kind of file of PCR-00069 runs every test.
 
         Inputs: none.
         Outputs: none.
@@ -68,7 +68,7 @@ class PathRuleTest(unittest.TestCase):
             with self.subTest(path_str=path_str):
                 self.assertTrue(path_needs_full_suite(path_str))
 
-    @covers("PCR-00071")
+    @covers("PCR-00070")
     def test_other_files_run_no_test(self) -> None:
         """COR, PCR, CLAUDE.md, skills and other Markdown files skip.
 
@@ -86,7 +86,7 @@ class PathRuleTest(unittest.TestCase):
             with self.subTest(path_str=path_str):
                 self.assertFalse(path_needs_full_suite(path_str))
 
-    @covers("PCR-00070")
+    @covers("PCR-00069")
     def test_prefixes_match_whole_folder_names(self) -> None:
         """A file whose name only starts like a folder doesn't count.
 
@@ -102,7 +102,7 @@ class PathRuleTest(unittest.TestCase):
 class DecisionTest(unittest.TestCase):
     """Check the decision for a whole pull request."""
 
-    @covers("PCR-00071")
+    @covers("PCR-00070")
     def test_only_other_files_skip_the_tests(self) -> None:
         """A branch that changes only PCR and COR files runs no test.
 
@@ -113,9 +113,9 @@ class DecisionTest(unittest.TestCase):
             ["docs/requirements/code_and_organization.md",
              "docs/requirements/process_of_collaboration.md"], "develop"))
 
-    @covers("PCR-00070")
+    @covers("PCR-00069")
     def test_one_listed_file_runs_every_test(self) -> None:
-        """One file of PCR-00070 among others runs every test.
+        """One file of PCR-00069 among others runs every test.
 
         Inputs: none.
         Outputs: none.
@@ -134,7 +134,7 @@ class DecisionTest(unittest.TestCase):
         """
         self.assertTrue(needs_full_suite(["CLAUDE.md"], "main"))
 
-    @covers("PCR-00070", "PCR-00052", "PCR-00019")
+    @covers("PCR-00069", "PCR-00052", "PCR-00019")
     def test_a_matrix_file_is_no_exception(self) -> None:
         """No matrix file is kept, so none skips the tests any more.
 
@@ -160,9 +160,9 @@ class DecisionTest(unittest.TestCase):
 
 
 class VersionFileNotCodeTest(unittest.TestCase):
-    """The version file doesn't count as code (PCR-00070, PCR-00071)."""
+    """The version file doesn't count as code (PCR-00069, PCR-00070)."""
 
-    @covers("PCR-00070", "PCR-00071")
+    @covers("PCR-00069", "PCR-00070")
     def test_version_alone_or_with_docs_skips_the_suite(self) -> None:
         """The version file alone, or with documents, skips the tests.
 
@@ -175,7 +175,7 @@ class VersionFileNotCodeTest(unittest.TestCase):
             with self.subTest(path_list=path_list):
                 self.assertFalse(needs_full_suite(path_list, "develop"))
 
-    @covers("PCR-00070")
+    @covers("PCR-00069")
     def test_code_and_version_run_every_test(self) -> None:
         """Code plus the version file runs every test.
 
@@ -200,9 +200,9 @@ class VersionFileNotCodeTest(unittest.TestCase):
 
 
 class TutorialFilesTest(unittest.TestCase):
-    """Tutorial files are files outside the list of PCR-00070."""
+    """Tutorial files are files outside the list of PCR-00069."""
 
-    @covers("PCR-00071", "PCR-00070")
+    @covers("PCR-00070", "PCR-00069")
     def test_tutorial_files_skip_the_tests(self) -> None:
         """Files under tutorials/ or a tutorial skill skip the tests,
         like any other file outside the list, and with a file of the
@@ -219,9 +219,9 @@ class TutorialFilesTest(unittest.TestCase):
 
 
 class MacosFilterTest(unittest.TestCase):
-    """Check that the macOS build filter agrees with PCR-00070."""
+    """Check that the macOS build filter agrees with PCR-00069."""
 
-    @covers("PCR-00070")
+    @covers("PCR-00069")
     @unittest.skipUnless(
         os.path.exists(os.path.join(WORKFLOW_FOLDER_STR, "macos_build.yml")),
         "macos_build.yml comes with the executables feature")
@@ -283,7 +283,7 @@ class ChangedPathsTest(unittest.TestCase):
                   encoding="utf-8") as text_file:
             text_file.write(text_str)
 
-    @covers("PCR-00071")
+    @covers("PCR-00070")
     def test_docs_only_branch_skips(self) -> None:
         """A commit that changes only CLAUDE.md runs no test.
 
@@ -297,7 +297,7 @@ class ChangedPathsTest(unittest.TestCase):
         self.assertFalse(branch_needs_full_suite("develop", "HEAD",
                                                  self.folder_str))
 
-    @covers("PCR-00070")
+    @covers("PCR-00069")
     def test_renamed_code_file_runs_every_test(self) -> None:
         """Moving a file out of src counts both its old and new path.
 
@@ -312,7 +312,7 @@ class ChangedPathsTest(unittest.TestCase):
         self.assertTrue(branch_needs_full_suite("develop", "HEAD",
                                                 self.folder_str))
 
-    @covers("PCR-00070")
+    @covers("PCR-00069")
     def test_deleted_code_file_runs_every_test(self) -> None:
         """Deleting a file under src counts as a change of src.
 
@@ -326,7 +326,7 @@ class ChangedPathsTest(unittest.TestCase):
         self.assertTrue(branch_needs_full_suite("develop", "HEAD",
                                                 self.folder_str))
 
-    @covers("PCR-00071", "PCR-00052")
+    @covers("PCR-00070", "PCR-00052")
     def test_version_only_branch_writes_its_decision(self) -> None:
         """A branch that changes only src/version_counter skips the tests
         into develop and runs every test into main; main() writes only
@@ -366,7 +366,7 @@ class ChangedPathsTest(unittest.TestCase):
                                      expected_list)
                 os.remove(output_path_str)
 
-    @covers("PCR-00071", "PCR-00052")
+    @covers("PCR-00070", "PCR-00052")
     def test_tutorial_branch_writes_its_decision(self) -> None:
         """A branch that changes a tutorial script and the version file
         skips the tests into develop, and every test runs into main.
@@ -403,7 +403,7 @@ class ChangedPathsTest(unittest.TestCase):
                                      expected_list)
                 os.remove(output_path_str)
 
-    @covers("PCR-00070")
+    @covers("PCR-00069")
     def test_renamed_version_file_runs_every_test(self) -> None:
         """Moving src/version_counter changes two paths, so every test runs.
 
@@ -419,7 +419,7 @@ class ChangedPathsTest(unittest.TestCase):
         self.assertTrue(branch_needs_full_suite("develop", "HEAD",
                                                 self.folder_str))
 
-    @covers("PCR-00070")
+    @covers("PCR-00069")
     def test_git_failure_runs_every_test(self) -> None:
         """When git can't compare with the base, every test runs.
 

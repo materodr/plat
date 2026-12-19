@@ -2,14 +2,14 @@ name: Requirements review
 
 # PCR-00048: a pull request into develop must show the result of the
 # requirements review of PCR-00047 when its branch adds or changes a
-# requirement; a pull request into main needs none. PCR-00064: the
+# requirement; a pull request into main needs none. PCR-00063: the
 # description must start with the Fail* section, which lists every HLFR
 # of tests/not_implemented.txt and every environment Fail* of the matrix
 # that the tests job posted for the head commit, or holds the single
-# entry "none"; into main it holds no Fail* (PCR-00063). A separate
+# entry "none"; into main it holds no Fail* (PCR-00062). A separate
 # workflow, so that editing the description runs only these short checks
 # and not the whole test suite. Every pull request runs both checks
-# (PCR-00072).
+# (PCR-00071).
 # The description goes through an environment variable, so its text is
 # never read as shell code.
 on:
@@ -60,7 +60,7 @@ jobs:
             --base "$BASE_BRANCH" --head "$HEAD_COMMIT" \
             --head-branch "$HEAD_BRANCH"
 
-  # PCR-00064: the reviewer sees every Fail*, with its justification, at
+  # PCR-00063: the reviewer sees every Fail*, with its justification, at
   # the top of the description, or "none".
   fail-star-section:
     runs-on: ubuntu-latest
@@ -116,12 +116,12 @@ jobs:
             --base "$BASE_BRANCH" --head "$HEAD_COMMIT" \
             --run-matrix run_matrix.md
 
-  # PCR-00097, PCR-00102, PCR-00103: after the reviewer's green light,
+  # PCR-00090, PCR-00095, PCR-00096: after the reviewer's green light,
   # nobody changes the branch. The description records the green-light
   # commit as `Green light: <SHA>`; a pull request into develop whose head
   # is another commit fails here, also after a merge of develop or a
-  # conflict fix, and the work goes back to the implementer (PCR-00098,
-  # PCR-00101). The owner merges releases into main (PCR-00015).
+  # conflict fix, and the work goes back to the implementer (PCR-00091,
+  # PCR-00094). The owner merges releases into main (PCR-00015).
   green-light:
     if: github.event.pull_request.base.ref == 'develop'
     runs-on: ubuntu-latest
