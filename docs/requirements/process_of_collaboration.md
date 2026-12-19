@@ -210,7 +210,7 @@ Every pull request into `develop` or `main` must run the requirements quality te
 ### PCR-00052 Local tests before the handover
 Before each handover of its branch to the reviewer (PCR-00068), the implementer must run locally the tests that it deems necessary for the change.
 
-Note: This isn't necessarily the whole suite: CI runs every test once on the pull request (PCR-00041). For example, `python -m unittest tests.test_x tests.test_y`, or `python tests/build_test_matrix.py` for the whole suite. Where PyQt6 can't be installed, the tests that need them are skipped locally, and CI runs them. The owner refined this on 2026-11-05, and tied it to the handover on 2026-11-09 in #352 (PCR-00069).
+Note: This isn't necessarily the whole suite: CI runs every test once on the pull request (PCR-00041). For example, `python -m unittest tests.test_x tests.test_y`, or `python tests/build_test_matrix.py` for the whole suite. Where PyQt6 can't be installed, the tests that need it are skipped locally, and CI runs them. The owner refined this on 2026-11-05, and tied it to the handover on 2026-11-09 (PCR-00069).
 
 ### PCR-00053 Affected requirements without tests
 The test check of a pull request must fail when a high-level functional requirement that its branch affects has no test, except as in PCR-00059.
