@@ -470,13 +470,6 @@ The third column must contain the tests linked to each HLFR and the last run sta
 
 *Parent: HLPR-00011*
 
-### LLPR-00074 Fail* for an environment limit
-The third column of the test matrix must show `Fail*`, followed by a justification that names the missing capability, for each test that could not run because the environment that ran the tests lacked that capability.
-
-Note: For example, PyQt6 can't be installed in the cloud workspace. `python tests/build_test_matrix.py --environment-limit` writes these cells. A test that runs and fails, locally or on GitHub, is a failed test, not a `Fail*`.
-
-*Parent: HLPR-00011*
-
 ### LLPR-00075 Test matrix column 4
 The fourth column must contain "pass" if all tests of the HLFR passed, except as in LLPR-00077 and LLPR-00078.
 
@@ -489,60 +482,69 @@ The fourth column of the test matrix must contain "fail" if at least one test of
 
 *Parent: HLPR-00011*
 
+## HLPR-00017 Declared exceptions
+
+### LLPR-00074 Fail* for an environment limit
+The third column of the test matrix must show `Fail*`, followed by a justification that names the missing capability, for each test that could not run because the environment that ran the tests lacked that capability.
+
+Note: For example, PyQt6 can't be installed in the cloud workspace. `python tests/build_test_matrix.py --environment-limit` writes these cells. A test that runs and fails, locally or on GitHub, is a failed test, not a `Fail*`.
+
+*Parent: HLPR-00017*
+
 ### LLPR-00077 Fail* for an HLFR not implemented yet
 The fourth column of the test matrix must show `Fail*`, followed by the explanation that the implementation has not been done yet, for each HLFR listed in `tests/not_implemented.txt` (LLPR-00081), except as in LLPR-00076.
 
-*Parent: HLPR-00011*
+*Parent: HLPR-00017*
 
 ### LLPR-00078 Fail* in the fourth column for an environment limit
 The fourth column of the test matrix must show `Fail*`, followed by the missing capabilities, for an HLFR that has a test shown with the `Fail*` of LLPR-00074, except as in LLPR-00076 and LLPR-00077.
 
-*Parent: HLPR-00011*
+*Parent: HLPR-00017*
 
 ### LLPR-00079 Environment Fail* counts as run
 For LLPR-00061, a test shown with the `Fail*` of LLPR-00074 must count as run, also when the run on GitHub could not run it either.
 
 Note: Each shard job (LLPR-00063) adds `--environment-limit` only when installing PyQt6 fails on its runner, with a justification that names the failed install, and the `tests` job carries it into the matrix. A test that runs and fails still fails the run. An environment `Fail*` is accepted into `develop` only: a pull request into `main` carries no `Fail*` (LLPR-00084).
 
-*Parent: HLPR-00011*
+*Parent: HLPR-00017*
 
 ### LLPR-00080 Environment Fail* counts as passed
 For LLPR-00067, a test shown with the `Fail*` of LLPR-00074 must count as passed in a pull request into `develop`.
 
 Note: This follows the owner's decision of 2026-11-03 that a justified `Fail*` is enough, limited on 2026-11-05 to `develop`: a pull request into `main` carries no `Fail*` (LLPR-00084). LLPR-00079 applies the same decision to the runs of LLPR-00061, including the run on GitHub.
 
-*Parent: HLPR-00011*
+*Parent: HLPR-00017*
 
 ### LLPR-00081 List of HLFRs not implemented yet
 An HLFR whose implementation has not been done yet must be declared in `tests/not_implemented.txt`, on a line that holds its ID followed by the explanation.
 
 Note: Lines that start with `#` are comments.
 
-*Parent: HLPR-00011*
+*Parent: HLPR-00017*
 
 ### LLPR-00082 Implemented HLFR leaves the list
 An HLFR must be removed from `tests/not_implemented.txt` when its implementation is done.
 
-*Parent: HLPR-00011*
+*Parent: HLPR-00017*
 
 ### LLPR-00083 Not-implemented HLFR in a pull request into develop
 In a pull request into `develop`, the test check of LLPR-00069 must pass an affected HLFR that has no test when the HLFR is listed in `tests/not_implemented.txt` (LLPR-00081).
 
-*Parent: HLPR-00011*
+*Parent: HLPR-00017*
 
 ### LLPR-00084 No Fail* into main
 A pull request from `develop` to `main` must be merged only when the test matrix that CI builds on it shows no `Fail*` of either kind (LLPR-00074, LLPR-00077).
 
 Note: Every functional requirement then has its implementation and every test has run (LLPR-00091, LLPR-00062). This follows the owner's decision of 2026-11-05. `tests/check_pr_ready.py` checks the matrix of the run, `tests/not_implemented.txt` and the Fail* section of the description.
 
-*Parent: HLPR-00011*
+*Parent: HLPR-00017*
 
 ### LLPR-00085 Fail* list at the top of the pull request
 Every pull request into `develop` or `main` must start its description with a section headed `## Fail* (LLPR-00085)` that holds one entry for each missing capability of LLPR-00074 in the matrix that CI builds on it, with the number of tests it affects, and one entry for each HLFR of LLPR-00077, each entry with its justification, or the single entry `none` when there is no `Fail*`.
 
 Note: The reviewer then sees every exception first. CI builds the matrix with PyQt6, so a normal pull request has the section with `- none`. `tests/build_test_matrix.py` prints the section, ready to paste. The `fail-star-section` CI job checks it against `tests/not_implemented.txt`, and the `tests` job against the matrix of its run, which alone knows an environment `Fail*`. This follows the owner's decision of 2026-11-05.
 
-*Parent: HLPR-00011*
+*Parent: HLPR-00017*
 
 ## HLPR-00012 Owner approves releases
 
