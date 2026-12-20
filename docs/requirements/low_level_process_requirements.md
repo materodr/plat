@@ -132,7 +132,7 @@ Note: This isn't necessarily the whole suite: CI runs every test once on the pul
 ## HLPR-00006 Independent review
 
 ### LLPR-00021 Push and pull request after the green light
-The reviewer must push the branch and open the pull request only after its green light, which it gives only with no findings left and the branch up to date with `develop`.
+A feature or fix branch must be pushed, and its pull request opened, only by the reviewer after its green light, which it gives only with no findings left and the branch up to date with `develop`.
 
 Note: Until then, the implementer and the reviewer work on the same local branch, each in its own worktree on the same machine, through their loops (LLPR-00017, LLPR-00027); the handover (LLPR-00019) is local. Work lost before the push is accepted. When the work goes back to the implementer after CI or after `develop` moved (LLPR-00027), the next push again waits for a new green light. The owner decided this on 2026-11-09 in #352.
 
@@ -274,7 +274,7 @@ Note: For example, PyQt6 can't be installed in the cloud workspace. `python test
 *Parent: HLPR-00010*
 
 ### LLPR-00039 Fail* for an HLFR not implemented yet
-The fourth column of the test matrix must show `Fail*`, followed by the explanation that the implementation has not been done yet, for each HLFR listed in `tests/not_implemented.txt` (LLPR-00041), except as in LLPR-00037.
+The fourth column of the test matrix must show `Fail*`, followed by the explanation that the implementation has not been done yet, for each HLFR listed in `tests/not_implemented.txt` (LLPR-00041), unless one of its tests failed.
 
 *Parent: HLPR-00010*
 
