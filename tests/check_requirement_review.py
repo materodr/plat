@@ -53,7 +53,7 @@ DEVELOP_BRANCH_STR = "develop"
 DEVELOP_HEADING_STR = "Requirement validation (LLPR-00045)"
 HEADING_PATTERN_STR = r"#{1,6}[ \t]+"
 # The five files of docs/requirements/README.md. README.md itself is left
-# out because its examples look like requirements.
+# out because it holds no requirement.
 REQUIREMENT_FILE_LIST = [
     "docs/requirements/code_and_organization.md",
     "docs/requirements/high_level_process_requirements.md",
