@@ -94,7 +94,7 @@ Pull requests into `main` must be approved by humans.
 ### PCR-00024 Agent merges
 An AI agent must only merge a pull request into a branch other than `main` after an agent different from the one that did the implementation has reviewed and tested it independently.
 
-Note: The review happens before the pull request is opened and before CI runs (PCR-00063, PCR-00064, PCR-00067, PCR-00068, PCR-00070, PCR-00071, PCR-00073 to PCR-00080, PCR-00082, PCR-00084 to PCR-00091, PCR-00093).
+Note: The review happens before the pull request is opened and before CI runs (PCR-00064, PCR-00067, PCR-00068, PCR-00070, PCR-00071, PCR-00073 to PCR-00080, PCR-00082, PCR-00084 to PCR-00091, PCR-00093).
 
 ### PCR-00025 Issue list for develop to main
 A pull request from `develop` to `main` must list all the issues that track the code changes since the last merge into `main`.
@@ -221,9 +221,7 @@ Note: A branch affects an HLFR when it changes the text of the HLFR or of a chil
 A branch must contain the latest commit of `develop` when its pull request into `develop` is opened.
 
 ### PCR-00055 Tests passed before a merge
-A pull request into `develop` or `main` must be merged only when every test of its CI run (PCR-00041, PCR-00042) has passed, except a test of `tests/known_macos_failures.txt` that fails on macOS, and except as in PCR-00056 and PCR-00049.
-
-Note: Such a test shows as "known macOS failure" in the matrix and doesn't make column 4 show "fail".
+A pull request into `develop` or `main` must be merged only when every test of its CI run (PCR-00041, PCR-00042) has passed, except as in PCR-00056 and PCR-00049.
 
 ### PCR-00056 Environment Fail* counts as passed
 For PCR-00055, a test shown with the `Fail*` of PCR-00035 must count as passed in a pull request into `develop`.
@@ -233,7 +231,7 @@ Note: This follows the owner's decision of 2026-11-03 that a justified `Fail*` i
 ### PCR-00057 List of HLFRs not implemented yet
 An HLFR whose implementation has not been done yet must be declared in `tests/not_implemented.txt`, on a line that holds its ID followed by the explanation.
 
-Note: Lines that start with `#` are comments, as in `tests/known_macos_failures.txt`.
+Note: Lines that start with `#` are comments.
 
 ### PCR-00058 Implemented HLFR leaves the list
 An HLFR must be removed from `tests/not_implemented.txt` when its implementation is done.
@@ -256,10 +254,8 @@ Every feature and every fix must go from its issue to its merge into `develop` t
 
 Note: A fix differs only where the document says so: its issue comes from the Fix template (PCR-00009, PCR-00010), it needs an owner approval only when it changes an HLFR, PCR or COR requirement (PCR-00101, PCR-00102, PCR-00103), its branch is `fix/<n>-…` (PCR-00007), it adds a test that reproduces the bug (PCR-00066), which the reviewer checks (PCR-00072), and its issue gets the Fix sections (PCR-00009). The owner approved this flow on 2026-11-05.
 
-### PCR-00063 First question batch
-Before it writes code or tests for a change, the implementer must send the owner, in one batch, every question about the change that it has at that moment.
-
-Note: Each question names the neighbouring cases it also settles (PCR-00019).
+### PCR-00063 DELETED
+DELETED
 
 ### PCR-00064 Implementer loop
 The implementer must repeat its loop of questions, requirement revision, code and tests, sending the questions of each round to the owner in one batch, until it has no more questions and is satisfied with the implementation.
@@ -295,7 +291,7 @@ Note: The Feature and Fix issue templates have this section. The reviewer reads 
 ### PCR-00071 Independent review before the pull request
 Before a pull request into `develop` is opened, an agent other than its implementer must review the branch's code, requirements and tests.
 
-Note: This is the review of PCR-00024, done before CI. The owner agreed this flow on 2026-11-05 and refined it the same day (PCR-00063, PCR-00064, PCR-00067, PCR-00068, PCR-00070, PCR-00073, PCR-00085 to PCR-00091, PCR-00093). The owner merges a release (PCR-00023).
+Note: This is the review of PCR-00024, done before CI. The owner agreed this flow on 2026-11-05 and refined it the same day (PCR-00064, PCR-00067, PCR-00068, PCR-00070, PCR-00073, PCR-00085 to PCR-00091, PCR-00093). The owner merges a release (PCR-00023).
 
 ### PCR-00072 Reviewer checks the bug test
 For a fix, the reviewer of PCR-00071 must check that the test of PCR-00066 fails on the code before the fix and passes on the branch.

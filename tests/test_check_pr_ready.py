@@ -38,7 +38,7 @@ PLAIN_MATRIX_STR = ("# Test matrix\n\nSource hash: `abc1`\n\n"
                     "| HLFR | LLFR | Tests (last run status) | Result |\n"
                     "|---|---|---|---|\n"
                     "| HLFR-00001 A | LLFR-00001 | `a.test` passed<br>"
-                    "`b.test` known macOS failure | pass |\n")
+                    "`b.test` passed | pass |\n")
 
 
 def section_body(entry_list: list, rest_str: str = "## Summary\n") -> str:
@@ -59,7 +59,7 @@ class RunMatrixProblemsTest(unittest.TestCase):
 
     @covers("PCR-00055")
     def test_matrix_with_no_failed_test_passes(self) -> None:
-        """Passed tests and known macOS failures are no problem.
+        """Passed tests are no problem.
 
         Inputs: none.
         Outputs: none.

@@ -18,7 +18,7 @@ A fix follows the same steps as a feature. It differs only where a step says "Fi
 | 1 | A Feature or Fix issue is created from its template. Fix: the issue holds the bug description, the severity and the steps to reproduce. | PCR-00004, PCR-00005, PCR-00016, PCR-00011, PCR-00012; Fix: PCR-00009, PCR-00010 |
 | 2 | The owner approves the HLFR, PCR and COR texts, if the change creates or changes any, explicitly in the conversation with the coordinator before they are written, with the neighbouring cases listed. Fix: only when such a requirement changes. | PCR-00101, PCR-00102, PCR-00103, PCR-00019 |
 | 3 | The implementer creates the branch `feature/<n>-…` or `fix/<n>-…` from the latest `develop`, in its own worktree. | PCR-00002, PCR-00003, PCR-00006, PCR-00007, PCR-00008, PCR-00095 |
-| 4 | **First question batch:** before any code or test, the implementer sends the owner every question it has, in one batch, and records it, with the answers and the date, in the issue's "Questions and answers" section. | PCR-00063, PCR-00019, PCR-00070 |
+| 4 | **First question batch:** before any code or test, the implementer sends the owner every question it has, in one batch, and records it, with the answers and the date, in the issue's "Questions and answers" section. This is the first round of the loop. | PCR-00064, PCR-00019, PCR-00070 |
 | 5 | **The implementer's loop** (no pull request, no CI): | PCR-00064 |
 | 5a | Requirement revision: LLFRs are written or changed, and `tests/check_requirements.py` shows 0 problems. | PCR-00105, PCR-00106, PCR-00065, PCR-00115 |
 | 5b | Code. | PCR-00064, COR rules |
