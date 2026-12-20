@@ -8,8 +8,8 @@ Usage:
         --body-file PATH
 
 The flow is: make the change, run locally the tests deemed necessary
-before each push (LLPR-00018), bring the branch up to date with
-develop (LLPR-00010), and open the pull request. CI is the only builder
+before each push (LLPR-00021), bring the branch up to date with
+develop (LLPR-00003), and open the pull request. CI is the only builder
 of the test matrix: it builds it on every pull request that runs the
 tests and posts it on the pull request, where the matrix of the release
 pull request is the record of the release (LLPR-00038).
@@ -30,7 +30,7 @@ skipped.
 --green-light with --body-file is for the green-light CI job: into
 develop, the description must end its record of the review with a line
 `Green light: <SHA>` that names the head commit, so that any commit
-after the green light fails the check (LLPR-00030, LLPR-00031, LLPR-00032).
+after the green light fails the check (LLPR-00032, LLPR-00024, LLPR-00025).
 --body-file alone is for the fail-star-section CI job, which runs
 without the tests and again on each edit of the description: the
 description must start with the Fail* section, with an entry for each
@@ -86,7 +86,7 @@ NOT_IMPLEMENTED_ENTRY_START_STR = "Not implemented, "
 NOT_IMPLEMENTED_TEXT_STR = "the implementation has not been done yet."
 LISTED_LINE_PATTERN_STR = r"^\s*(HLFR-\d{5})\b\s*(.*?)\s*$"
 NO_FAIL_STAR_SECTION_STR = f"## {FAIL_STAR_HEADING_STR}\n\n- none\n"
-# LLPR-00031, LLPR-00032: the line of the description that records the
+# LLPR-00024, LLPR-00025: the line of the description that records the
 # commit the reviewer gave its green light to.
 GREEN_LIGHT_PATTERN_STR = r"^Green light:\s*`?([0-9a-f]{40})`?\s*$"
 
@@ -255,7 +255,7 @@ def green_light_problems(body_str: str, head_sha_str: str,
     Outputs: a list of problem texts, empty into a branch other than
         develop, or when the last
         line `Green light: <SHA>` of the description names the head
-        commit (LLPR-00030, LLPR-00031, LLPR-00032).
+        commit (LLPR-00032, LLPR-00024, LLPR-00025).
     """
     if base_str != DEVELOP_BRANCH_STR:
         return []
@@ -263,13 +263,13 @@ def green_light_problems(body_str: str, head_sha_str: str,
     if not sha_list:
         return ["The description has no line `Green light: <commit SHA>`: "
                 "the reviewer records its green light there, with the head "
-                "commit it approved (LLPR-00031)."]
+                "commit it approved (LLPR-00024)."]
     if sha_list[-1] != head_sha_str:
         return [f"The branch changed after the green light of commit "
                 f"{sha_list[-1]}: the head is now {head_sha_str}. After the "
-                "green light nobody changes the branch (LLPR-00030), so the "
-                "work goes back to the implementer's loop (LLPR-00027, "
-                "LLPR-00027)."]
+                "green light nobody changes the branch (LLPR-00032), so the "
+                "work goes back to the implementer's loop (LLPR-00029, "
+                "LLPR-00029)."]
     return []
 
 
@@ -312,13 +312,13 @@ def run_matrix_problems(matrix_str: str,
     return problem_list
 
 
-# LLPR-00049: the step that each pull request into develop adds.
+# LLPR-00056: the step that each pull request into develop adds.
 DEVELOP_VERSION_STEP_STR = "0.001"
 
 
 def read_version(folder_str: str, commit_str: str, side_str: str,
                  rule_str: str) -> tuple:
-    """Read the version file of a commit (LLPR-00050).
+    """Read the version file of a commit (LLPR-00057).
 
     Inputs:
         folder_str: a folder of the git checkout.
@@ -338,7 +338,7 @@ def read_version(folder_str: str, commit_str: str, side_str: str,
                       f"({rule_str}).")
     problem_str = version_content_problem(content_bytes)
     if problem_str:
-        return (None, f"{VERSION_PATH_STR} of {side_str} fails LLPR-00050: "
+        return (None, f"{VERSION_PATH_STR} of {side_str} fails LLPR-00057: "
                       f"{problem_str} ({rule_str})")
     return (version_value(content_bytes), "")
 
@@ -355,17 +355,17 @@ def version_problems(base_str: str, head_str: str, folder_str: str,
             was opened against, as GitHub gives it; origin/<base_str>
             when empty.
     Outputs: a list of problem texts. Into main, the head holds a greater
-        number (LLPR-00048); into develop, the number of develop plus
-        0.001 (LLPR-00049).
+        number (LLPR-00055); into develop, the number of develop plus
+        0.001 (LLPR-00056).
     """
-    # LLPR-00048, LLPR-00049: against the base the pull request was opened
+    # LLPR-00055, LLPR-00056: against the base the pull request was opened
     # against, so a check that runs after the merge, when the base
     # already holds the head's number, still compares with the old one.
     base_ref_str = base_commit_str or f"origin/{base_str}"
     if base_str == MAIN_BRANCH_STR:
-        rule_str = "LLPR-00048"
+        rule_str = "LLPR-00055"
     else:
-        rule_str = "LLPR-00049"
+        rule_str = "LLPR-00056"
     head_value, problem_str = read_version(folder_str, head_str,
                                            "the head", rule_str)
     if problem_str:
@@ -374,18 +374,18 @@ def version_problems(base_str: str, head_str: str, folder_str: str,
                                            base_str, rule_str)
     if problem_str:
         return [problem_str]
-    if rule_str == "LLPR-00048":
+    if rule_str == "LLPR-00055":
         if head_value > base_value:
             return []
         return [f"The version number of the head, {head_value}, isn't "
                 f"greater than that of {base_str}, {base_value} "
-                "(LLPR-00048)."]
+                "(LLPR-00055)."]
     expected_value = base_value + decimal.Decimal(DEVELOP_VERSION_STEP_STR)
     if head_value == expected_value:
         return []
     return [f"The version number of the head, {head_value}, isn't the "
             f"number of {base_str}, {base_value}, plus "
-            f"{DEVELOP_VERSION_STEP_STR} (LLPR-00049). Set "
+            f"{DEVELOP_VERSION_STEP_STR} (LLPR-00056). Set "
             f"{VERSION_PATH_STR} to {expected_value} and commit."]
 
 
@@ -410,9 +410,9 @@ def branch_problems(base_str: str, head_str: str, folder_str: str,
         except subprocess.CalledProcessError:
             problem_list.append(
                 f"The branch doesn't contain the latest {base_str} "
-                "(LLPR-00010). Update it and run the tests again.")
+                "(LLPR-00003). Update it and run the tests again.")
     if base_str in (MAIN_BRANCH_STR, DEVELOP_BRANCH_STR):
-        # LLPR-00048: a release raises the version number; LLPR-00049:
+        # LLPR-00055: a release raises the version number; LLPR-00056:
         # each pull request into develop raises it by 0.001.
         problem_list.extend(version_problems(
             base_str, head_str, folder_str, base_commit_str))
@@ -565,7 +565,7 @@ def check_in_ci(base_str: str, head_str: str, matrix_path_str: str,
         body_path_str: the saved description, or empty to skip that
             part.
         base_commit_str: the commit of the base that the pull request
-            was opened against (LLPR-00048, LLPR-00049).
+            was opened against (LLPR-00055, LLPR-00056).
     Outputs: the process exit code, 0 when there is no problem. When
         the pull request skips the tests (LLPR-00033), there is
         no matrix of the run to check, and the branch is still checked.

@@ -7,10 +7,10 @@ Usage:
 
 The requirement-validation skill reviews the requirements, and the pull
 request into develop has to show the result for the requirements that
-its branch adds or changes, under DEVELOP_HEADING_STR (LLPR-00053,
-LLPR-00053). A branch that adds or changes no requirement needs no
+its branch adds or changes, under DEVELOP_HEADING_STR (LLPR-00047,
+LLPR-00047). A branch that adds or changes no requirement needs no
 section. When it adds or changes an HLFR, HLPR, LLPR or COR requirement, the
-section must also state the owner's approval (LLPR-00017): this script
+section must also state the owner's approval (LLPR-00016): this script
 checks that it mentions an approval. A pull request into main needs no
 section: every requirement it carries was reviewed on its way into
 develop.
@@ -50,7 +50,7 @@ from tests.find_affected_requirements import (  # noqa
 
 MAIN_BRANCH_STR = "main"
 DEVELOP_BRANCH_STR = "develop"
-DEVELOP_HEADING_STR = "Requirement validation (LLPR-00053)"
+DEVELOP_HEADING_STR = "Requirement validation (LLPR-00047)"
 HEADING_PATTERN_STR = r"#{1,6}[ \t]+"
 # The five files of docs/requirements/README.md. README.md itself is left
 # out because its examples look like requirements.
@@ -63,7 +63,7 @@ REQUIREMENT_FILE_LIST = [
 ]
 DIFF_ID_PATTERN_STR = r"^([+-])### ((?:COR|HLPR|LLPR|HLFR|LLFR)-\d{5})\b"
 HEADING_ID_PATTERN_STR = r"^### ((?:COR|HLPR|LLPR|HLFR|LLFR)-\d{5})\b"
-# LLPR-00016: the requirements whose text needs the
+# LLPR-00012: the requirements whose text needs the
 # owner's approval, and the word that the section uses to state it.
 APPROVAL_PREFIX_TUPLE = ("HLFR-", "HLPR-", "LLPR-", "COR-")
 APPROVAL_WORD_STR = "approv"
@@ -83,12 +83,12 @@ BLOCKED_MESSAGE_STR = (
     "in the command itself or in a file named with a literal path, not "
     "through a shell variable."
 )
-DEVELOP_SCOPE_DICT = {"scope": "LLPR-00053",
+DEVELOP_SCOPE_DICT = {"scope": "LLPR-00047",
                       "reviewed": ("every requirement that this branch adds "
                                    "or changes"),
                       "heading": DEVELOP_HEADING_STR}
 DEVELOP_APPROVAL_SCOPE_DICT = {
-    "scope": "LLPR-00053, LLPR-00017",
+    "scope": "LLPR-00047, LLPR-00016",
     "reviewed": ("every requirement that this branch adds or changes, and "
                  "state in the section the owner's approval of each HLFR, "
                  "HLPR, LLPR or COR text"),
@@ -147,8 +147,8 @@ def scope_satisfied(body_str: str, scope_dict: dict) -> bool:
     Inputs:
         body_str: the text of the pull request description.
         scope_dict: DEVELOP_SCOPE_DICT or DEVELOP_APPROVAL_SCOPE_DICT.
-    Outputs: True when the section has content (LLPR-00053) and, for an
-        HLFR, HLPR, LLPR or COR change, mentions an approval (LLPR-00017).
+    Outputs: True when the section has content (LLPR-00047) and, for an
+        HLFR, HLPR, LLPR or COR change, mentions an approval (LLPR-00016).
     """
     text_str = section_text(body_str, scope_dict["heading"])
     if (scope_dict.get("approval_b")
@@ -159,7 +159,7 @@ def scope_satisfied(body_str: str, scope_dict: dict) -> bool:
 
 def added_requirement_ids(base_str: str, head_str: str,
                           folder_str: str) -> Optional[list]:
-    """Find the requirements that a branch adds (LLPR-00053).
+    """Find the requirements that a branch adds (LLPR-00047).
 
     Inputs:
         base_str: the branch the pull request goes into.
@@ -191,7 +191,7 @@ def added_requirement_ids(base_str: str, head_str: str,
 
 def touched_requirement_ids(base_str: str, head_str: str,
                             folder_str: str) -> Optional[list]:
-    """Find the requirements that a branch adds or changes (LLPR-00053).
+    """Find the requirements that a branch adds or changes (LLPR-00047).
 
     Inputs:
         base_str: the branch the pull request goes into.
@@ -277,12 +277,12 @@ def changed_hunks(diff_str: str) -> dict:
 
 
 def needs_approval(id_list: list) -> bool:
-    """Tell whether requirements need the owner's approval (LLPR-00017).
+    """Tell whether requirements need the owner's approval (LLPR-00016).
 
     Inputs:
         id_list: requirement IDs that a branch adds or changes.
     Outputs: True when one of them is an HLFR, an HLPR, an LLPR or a COR
-        requirement; LLFRs are the agents' work (LLPR-00058).
+        requirement; LLFRs are the agents' work (LLPR-00052).
     """
     return any(id_str.startswith(APPROVAL_PREFIX_TUPLE) for id_str in id_list)
 
@@ -426,7 +426,7 @@ def check_api_pulls(command_str: str, folder_str: str) -> dict:
 
 
 def missing_scope(command_str: str, folder_str: str) -> dict:
-    """Check a shell command against LLPR-00053.
+    """Check a shell command against LLPR-00047.
 
     Inputs:
         command_str: the whole shell command.
@@ -485,7 +485,7 @@ def check_body_file(body_path_str: str, base_str: str, head_str: str,
     if base_str == MAIN_BRANCH_STR:
         print("Result: pass, a pull request into main needs no section: "
               "its requirements were reviewed on their way into develop "
-              "(LLPR-00053).")
+              "(LLPR-00047).")
         return 0
     touched_id_list = touched_requirement_ids(base_str, head_str,
                                               os.getcwd())

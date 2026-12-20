@@ -10,7 +10,7 @@ name: Tests
 # explicit decision "false" skips: a crash of the decision runs
 # everything. CI runs only on pull requests: the run of a pull request
 # already tested and checked the merged code, because its branch is up
-# to date (LLPR-00010), so a merge into develop or main starts no run.
+# to date (LLPR-00003), so a merge into develop or main starts no run.
 # CI posts the matrix of each pull request on it, split across
 # several comments when it is too long for one; the matrix posted on the
 # release pull request is the record of the release (LLPR-00038).
@@ -26,10 +26,10 @@ name: Tests
 on:
   pull_request:
 
-# LLPR-00012: a new commit on the branch of a pull request cancels every
+# LLPR-00054: a new commit on the branch of a pull request cancels every
 # job of the run of the earlier commit (changes, the shards and tests),
 # and the green-light check sends the work back to the implementer
-# (LLPR-00027).
+# (LLPR-00029).
 concurrency:
   group: tests-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -88,7 +88,7 @@ jobs:
             {
               echo "## Tests skipped (LLPR-00033)"
               echo
-              echo "No file of the list of LLPR-00033 changed, so no test runs. The requirement checks still run (LLPR-00054)."
+              echo "No file of the list of LLPR-00033 changed, so no test runs. The requirement checks still run (LLPR-00048)."
               echo
               echo '```'
               cat changed_files.txt
@@ -275,7 +275,7 @@ jobs:
             --durations-output test_durations.json \
             --base "$BASE_BRANCH" --head "$HEAD_COMMIT"
 
-      # LLPR-00010, LLPR-00035, LLPR-00045: the branch is up to date;
+      # LLPR-00003, LLPR-00035, LLPR-00045: the branch is up to date;
       # the matrix of this run shows no failed test; into main it shows no Fail* of
       # any kind. Of the description, only the environment Fail* of this
       # run is checked here (LLPR-00046), so that an edit of the
@@ -291,7 +291,7 @@ jobs:
           github.event.pull_request.base.ref == 'main'
         env:
           HEAD_COMMIT: ${{ github.event.pull_request.head.sha }}
-          # LLPR-00048, LLPR-00049: the version is compared with the base
+          # LLPR-00055, LLPR-00056: the version is compared with the base
           # that the pull request was opened against.
           BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
           PULL_REQUEST_BODY: ${{ github.event.pull_request.body }}
@@ -391,10 +391,10 @@ jobs:
             exit 1
           fi
 
-  # LLPR-00054: test the quality of the requirements and
+  # LLPR-00048: test the quality of the requirements and
   # post the result on the pull request. A separate job, so a problem in
   # the requirements doesn't hide the results of the tests above. Every
-  # pull request runs it (LLPR-00054).
+  # pull request runs it (LLPR-00048).
   requirements-quality:
     runs-on: ubuntu-latest
     steps:

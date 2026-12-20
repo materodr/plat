@@ -1,4 +1,4 @@
-"""Self-tests for tests/check_pr_ready.py (LLPR-00010, LLPR-00035,
+"""Self-tests for tests/check_pr_ready.py (LLPR-00003, LLPR-00035,
 LLPR-00042, LLPR-00041, LLPR-00045, LLPR-00046, LLPR-00038)."""
 
 import os
@@ -245,7 +245,7 @@ OTHER_SHA_STR = "b" * 40
 class GreenLightTest(unittest.TestCase):
     """Check the green-light record of a pull request into develop."""
 
-    @covers("LLPR-00031", "LLPR-00032")
+    @covers("LLPR-00024", "LLPR-00025")
     def test_green_light_of_the_head_passes(self) -> None:
         """The last green-light line names the head commit.
 
@@ -261,7 +261,7 @@ class GreenLightTest(unittest.TestCase):
             f"Green light: {OTHER_SHA_STR}\nGreen light: {HEAD_SHA_STR}\n",
             HEAD_SHA_STR), [])
 
-    @covers("LLPR-00030", "LLPR-00027", "LLPR-00032")
+    @covers("LLPR-00032", "LLPR-00029", "LLPR-00025")
     def test_commit_after_the_green_light_fails(self) -> None:
         """A head that isn't the green-light commit goes back.
 
@@ -271,9 +271,9 @@ class GreenLightTest(unittest.TestCase):
         problem_list = green_light_problems(
             f"Green light: {OTHER_SHA_STR}\n", HEAD_SHA_STR)
         self.assertEqual(len(problem_list), 1)
-        self.assertIn("LLPR-00030", problem_list[0])
+        self.assertIn("LLPR-00032", problem_list[0])
 
-    @covers("LLPR-00031")
+    @covers("LLPR-00024")
     def test_missing_green_light_fails(self) -> None:
         """A pull request into develop needs the green-light line.
 
@@ -285,7 +285,7 @@ class GreenLightTest(unittest.TestCase):
         self.assertEqual(len(green_light_problems(
             "Green light: abc\n", HEAD_SHA_STR)), 1)
 
-    @covers("LLPR-00032", "LLPR-00038")
+    @covers("LLPR-00025", "LLPR-00038")
     def test_only_develop_needs_a_green_light(self) -> None:
         """Releases are exempt, and so is no other branch into develop.
 
@@ -302,7 +302,7 @@ class GreenLightTest(unittest.TestCase):
 class TargetTest(unittest.TestCase):
     """Check which commands count as creating a pull request."""
 
-    @covers("LLPR-00010")
+    @covers("LLPR-00003")
     def test_targets(self) -> None:
         """Base and head are read, and other commands give None.
 
@@ -376,7 +376,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", message_str)
 
-    @covers("LLPR-00010")
+    @covers("LLPR-00003")
     def test_code_branch_has_no_problem(self) -> None:
         """A branch that changes code is ready.
 
@@ -434,7 +434,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(command_body("gh pr create --body 'x'",
                                       self.folder_str), "")
 
-    @covers("LLPR-00010")
+    @covers("LLPR-00003")
     def test_branch_behind_develop_is_a_problem(self) -> None:
         """A newer develop is a problem into develop, not into main.
 
@@ -454,7 +454,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(
             branch_problems("main", "feature", self.folder_str), [])
 
-    @covers("LLPR-00048")
+    @covers("LLPR-00055")
     def test_release_raises_the_version_number(self) -> None:
         """Into main, the head's number must be greater than main's.
 
@@ -471,9 +471,9 @@ class BranchProblemsTest(unittest.TestCase):
                                                self.folder_str)
                 self.assertEqual(bool(problem_list), problem_b)
                 if problem_b:
-                    self.assertIn("LLPR-00048", problem_list[0])
+                    self.assertIn("LLPR-00055", problem_list[0])
 
-    @covers("LLPR-00049")
+    @covers("LLPR-00056")
     def test_develop_branch_raises_the_version_by_0_001(self) -> None:
         """Into develop, the head holds exactly the number of develop
         plus 0.001, compared as decimals.
@@ -491,10 +491,10 @@ class BranchProblemsTest(unittest.TestCase):
                                                self.folder_str)
                 self.assertEqual(bool(problem_list), problem_b)
                 if problem_b:
-                    self.assertIn("LLPR-00049", problem_list[0])
+                    self.assertIn("LLPR-00056", problem_list[0])
                     self.assertIn("1.001", problem_list[0])
 
-    @covers("LLPR-00048", "LLPR-00049")
+    @covers("LLPR-00055", "LLPR-00056")
     def test_version_compared_with_the_base_commit(self) -> None:
         """With the base commit given, as CI gives it, the check after the
         merge still compares with the base before the merge.
@@ -517,7 +517,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(branch_problems("develop", "HEAD", self.folder_str,
                                          base_commit_str), [])
 
-    @covers("LLPR-00049", "LLPR-00010", "LLPR-00027")
+    @covers("LLPR-00056", "LLPR-00003", "LLPR-00029")
     def test_reviewer_develop_moved_after_the_branch(self) -> None:
         """When develop gets another merge after the branch set its
         number, the branch is behind and its number is no longer develop
@@ -541,14 +541,14 @@ class BranchProblemsTest(unittest.TestCase):
         self.git("update-ref", "refs/remotes/origin/develop", "HEAD")
         self.git("checkout", "-q", "feature")
         problem_list = branch_problems("develop", "HEAD", self.folder_str)
-        self.assertTrue(any("LLPR-00049" in problem_str
+        self.assertTrue(any("LLPR-00056" in problem_str
                             for problem_str in problem_list))
         # Against the older base commit the version passes, and the
-        # branch is still behind develop (LLPR-00010).
+        # branch is still behind develop (LLPR-00003).
         problem_list = branch_problems("develop", "HEAD", self.folder_str,
                                        first_commit_str)
         self.assertTrue(problem_list)
-        self.assertFalse(any("LLPR-00049" in problem_str
+        self.assertFalse(any("LLPR-00056" in problem_str
                              for problem_str in problem_list))
         subprocess.run(["git", "-C", self.folder_str, "-c", "user.name=t",
                         "-c", "user.email=t@t", "merge", "-q",
@@ -558,7 +558,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(
             branch_problems("develop", "HEAD", self.folder_str), [])
 
-    @covers("LLPR-00048", "LLPR-00050")
+    @covers("LLPR-00055", "LLPR-00057")
     def test_unreadable_or_unhealthy_version_fails_a_release(self) -> None:
         """A missing or unhealthy file, on either side, fails the release.
 
@@ -569,7 +569,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.commit("unhealthy")
         problem_list = branch_problems("main", "HEAD", self.folder_str)
         self.assertEqual(len(problem_list), 1)
-        self.assertIn("LLPR-00050", problem_list[0])
+        self.assertIn("LLPR-00057", problem_list[0])
         self.git("rm", "-q", VERSION_PATH_STR)
         self.commit("missing")
         problem_list = branch_problems("main", "HEAD", self.folder_str)

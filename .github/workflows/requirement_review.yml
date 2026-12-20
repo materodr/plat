@@ -1,7 +1,7 @@
 name: Requirements review
 
-# LLPR-00053: a pull request into develop must show the result of the
-# requirements review of LLPR-00053 when its branch adds or changes a
+# LLPR-00047: a pull request into develop must show the result of the
+# requirements review of LLPR-00047 when its branch adds or changes a
 # requirement; a pull request into main needs none. LLPR-00046: the
 # description must start with the Fail* section, which lists every HLFR
 # of tests/not_implemented.txt and every environment Fail* of the matrix
@@ -9,7 +9,7 @@ name: Requirements review
 # entry "none"; into main it holds no Fail* (LLPR-00045). A separate
 # workflow, so that editing the description runs only these short checks
 # and not the whole test suite. Every pull request runs both checks
-# (LLPR-00054).
+# (LLPR-00048).
 # The description goes through an environment variable, so its text is
 # never read as shell code.
 on:
@@ -46,7 +46,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      # LLPR-00053: into main, the script passes with no section.
+      # LLPR-00047: into main, the script passes with no section.
       - name: Check the requirements review section
         env:
           HEAD_BRANCH: ${{ github.head_ref }}
@@ -116,12 +116,12 @@ jobs:
             --base "$BASE_BRANCH" --head "$HEAD_COMMIT" \
             --run-matrix run_matrix.md
 
-  # LLPR-00030, LLPR-00031, LLPR-00032: after the reviewer's green light,
+  # LLPR-00032, LLPR-00024, LLPR-00025: after the reviewer's green light,
   # nobody changes the branch. The description records the green-light
   # commit as `Green light: <SHA>`; a pull request into develop whose head
   # is another commit fails here, also after a merge of develop or a
-  # conflict fix, and the work goes back to the implementer (LLPR-00027,
-  # LLPR-00027). The owner merges releases into main (LLPR-00047).
+  # conflict fix, and the work goes back to the implementer (LLPR-00029,
+  # LLPR-00029). The owner merges releases into main (LLPR-00058).
   green-light:
     if: github.event.pull_request.base.ref == 'develop'
     runs-on: ubuntu-latest

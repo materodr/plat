@@ -1,7 +1,7 @@
 """Self-tests for the CI shards: tests/ci_shards.py, the --shard and
 --from-results options of tests/build_test_matrix.py and the jobs of
 .github/workflows/tests.yml (LLPR-00034, LLPR-00042,
-LLPR-00033, LLPR-00012)."""
+LLPR-00033, LLPR-00054)."""
 
 import importlib.util
 import io
@@ -640,7 +640,7 @@ class WorkflowTest(unittest.TestCase):
         self.assertIn('[ "$SHARDS_RESULT" != "success" ]', run_str)
         self.assertIn('[ "$CHANGES_RESULT" != "success" ]', run_str)
 
-    @covers("LLPR-00012")
+    @covers("LLPR-00054")
     def test_one_concurrency_group_for_every_job(self) -> None:
         """The cancel is set for the whole workflow, not per job.
 

@@ -347,7 +347,7 @@ class FinalCheckStepTest(unittest.TestCase):
 @unittest.skipUnless(YAML_AVAILABLE_B, "PyYAML is not installed")
 class RequirementChecksAlwaysRunTest(unittest.TestCase):
     """The requirement and PEP 8 checks run on every pull request
-    (LLPR-00054, COR-00002)."""
+    (LLPR-00048, COR-00002)."""
 
     CHECK_LIST = [
         ("tests.yml", "requirements-quality",
@@ -372,7 +372,7 @@ class RequirementChecksAlwaysRunTest(unittest.TestCase):
         with open(path_str, encoding="utf-8") as workflow_file:
             return yaml.safe_load(workflow_file)["jobs"][job_str]["steps"]
 
-    @covers("LLPR-00054")
+    @covers("LLPR-00048")
     def test_checks_have_no_skip_condition(self) -> None:
         """Each check step has no condition and its job has no step that
         decides to skip it.

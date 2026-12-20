@@ -1,4 +1,4 @@
-"""Run the whole test suite locally in parallel shards (LLPR-00018).
+"""Run the whole test suite locally in parallel shards (LLPR-00021).
 
 Usage:
 

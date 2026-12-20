@@ -10,7 +10,7 @@ files of tests/user_tests included), bin/ or .github/workflows/, a
 build script (build_executable.py, rebuild_and_launch.py,
 package_release.py), a requirements*.txt file, or the HLFR or LLFR file.
 Otherwise the tests are skipped (LLPR-00033), and the requirement checks
-still run (LLPR-00054). src/version_counter is outside the list of LLPR-00033,
+still run (LLPR-00048). src/version_counter is outside the list of LLPR-00033,
 so a branch that changes only it skips the tests too (LLPR-00033).
 Every pull request into main, the release pull request from develop,
 runs every test (LLPR-00033).
@@ -62,7 +62,7 @@ def path_needs_full_suite(path_str: str) -> bool:
         leaves out src/version_counter.
     """
     # LLPR-00033: every pull request into develop raises the version
-    # (LLPR-00049), so the version file isn't code.
+    # (LLPR-00056), so the version file isn't code.
     if path_str == VERSION_PATH_STR:
         return False
     return (path_str.startswith(FULL_SUITE_FOLDER_TUPLE)
@@ -150,7 +150,7 @@ def main() -> int:
     else:
         print("Result: the tests are skipped, because every changed file is "
               "outside the list of LLPR-00033. The requirement "
-              "checks still run (LLPR-00054).")
+              "checks still run (LLPR-00048).")
     if argument_namespace.github_output:
         with open(argument_namespace.github_output, "a",
                   encoding="utf-8") as output_file:

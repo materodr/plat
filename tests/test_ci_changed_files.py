@@ -1,5 +1,5 @@
 """Self-tests for tests/ci_changed_files.py (LLPR-00033,
-LLPR-00033, LLPR-00054)."""
+LLPR-00033, LLPR-00048)."""
 
 import io
 import os
