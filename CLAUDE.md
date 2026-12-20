@@ -1,6 +1,4 @@
-# plat
-
-A Python application for linear analysis: it filters signals of MATLAB (`.mat`) files, creates linear models from Simulink models through the MATLAB Engine, computes gain and phase margins, plots the results and writes them to a report in PDF, Word and HTML. It has a desktop interface (PyQt6) and a command line over the same core.
+@README.md
 
 ## Requirements
 
