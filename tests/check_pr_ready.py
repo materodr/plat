@@ -268,8 +268,7 @@ def green_light_problems(body_str: str, head_sha_str: str,
         return [f"The branch changed after the green light of commit "
                 f"{sha_list[-1]}: the head is now {head_sha_str}. After the "
                 "green light nobody changes the branch (LLPR-00030), so the "
-                "work goes back to the implementer's loop (LLPR-00027, "
-                "LLPR-00027)."]
+                "work goes back to the implementer's loop (LLPR-00027)."]
     return []
 
 

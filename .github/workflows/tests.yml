@@ -84,7 +84,7 @@ jobs:
             --head "$HEAD_COMMIT" \
             --github-output "$GITHUB_OUTPUT" | tee changed_files.txt
           if grep -q "^full_suite=false" "$GITHUB_OUTPUT"; then
-            echo "::notice title=Tests skipped (LLPR-00031)::no file of the list of LLPR-00031 changed; the requirement checks still run"
+            echo "::notice title=Tests skipped (LLPR-00031)::no file of the list of LLPR-00031 changed"
             {
               echo "## Tests skipped (LLPR-00031)"
               echo

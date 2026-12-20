@@ -154,7 +154,7 @@ Corrections go through the same steps as any fix (HLPR-00005): this step is the 
 - **Tag script:** parse each test file with `ast`, find `Class.method`, and append the IDs to its `@covers(...)` call. Wrap at 79 columns, and add `@covers` if it's missing.
 
 ## Step 5. Independent validation, before the PR (never the writer)
-- Start reviewer agents that didn't write the change: one per region for a big batch, one for a small change. Give them the code and the issue's Q&A, not your conclusion (LLPR-00024). A reviewer changes no requirement text and no file under `src/`. It may add focused tests of its own under `tests/` (LLPR-00025), and runs the tests it deems necessary (LLPR-00020).
+- Start reviewer agents that didn't write the change: one per region for a big batch, one for a small change. Give them the code and the issue's Q&A, not your conclusion (LLPR-00024). A reviewer changes no requirement text and no file under `src/`. It may add focused tests of its own under `tests/` (LLPR-00025), and runs the tests it deems necessary (LLPR-00026).
 - For every changed requirement, the reviewer compares the old text at the base commit with the new original plus all its new parts, and checks:
   1. **Same meaning:**
      - nothing added, dropped, weakened or strengthened;

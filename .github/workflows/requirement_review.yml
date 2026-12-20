@@ -121,8 +121,7 @@ jobs:
   # nobody changes the branch. The description records the green-light
   # commit as `Green light: <SHA>`; a pull request into develop whose head
   # is another commit fails here, also after a merge of develop or a
-  # conflict fix, and the work goes back to the implementer (LLPR-00027,
-  # LLPR-00027). The owner merges releases into main (LLPR-00055).
+  # conflict fix, and the work goes back to the implementer (LLPR-00027). The owner merges releases into main (LLPR-00055).
   green-light:
     if: github.event.pull_request.base.ref == 'develop'
     runs-on: ubuntu-latest
