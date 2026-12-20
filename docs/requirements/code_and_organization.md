@@ -1,7 +1,7 @@
 # Code and Organization Requirements
 
 Prefix: `COR`. Format rules: see [README.md](README.md).
-These requirements were copied from `materodr/pitangas_plot` on 2026-12-19; the dates and issue numbers in their notes are those of that repository. On 2026-12-19 the deleted ones were removed and the others renumbered (issues #6, #8 and #10), in the order of the file; [renumbering_2026-12-19.md](renumbering_2026-12-19.md) maps each old ID to its new one.
+These requirements were copied from `materodr/pitangas_plot` on 2026-12-19; the dates and issue numbers in their notes are those of that repository. On 2026-12-19 the deleted ones were removed and the others renumbered (issues #6, #8 and #10), in the order of the file.
 
 ### COR-00001 Programming language
 The code must be written in Python.
@@ -82,4 +82,4 @@ The user interface (view) code must be written with PyQt.
 ### COR-00022 Version file
 The version number of the app must be read from the file `src/version_counter`, which holds only that number.
 
-Note: The file starts at `1.0`. Each pull request into `develop` raises the number by 0.001 (LLPR-00088).
+Note: The file starts at `1.0`. Each pull request into `develop` raises the number by 0.001 (LLPR-00053).

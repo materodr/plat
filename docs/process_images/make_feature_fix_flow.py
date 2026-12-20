@@ -1,14 +1,13 @@
 """Draw the feature and fix flow of plat as an SVG image.
 
 Usage:
-    python docs/process/make_feature_fix_flow.py
+    python docs/process_images/make_feature_fix_flow.py
 
-The script writes docs/process/feature_fix_flow.svg, the flow of
-docs/process/feature_fix_flow.md, with a fixed, aligned layout: one main
-column of steps, the return rails on its right and a legend on its left.
-docs/process/feature_fix_flow.png is a render of that SVG at twice its
-size. When a step of the flow changes, change STEP_LIST and the other
-tables below, run the script and render the PNG again (LLPR-00038).
+The script writes docs/process_images/feature_fix_flow.svg with a fixed,
+aligned layout: one main column of steps, the return rails on its right
+and a legend on its left. docs/process_images/feature_fix_flow.png is a
+render of that SVG at twice its size. To change a step, change STEP_LIST
+and the other tables below, run the script and render the PNG again.
 
 It uses only the standard library.
 """

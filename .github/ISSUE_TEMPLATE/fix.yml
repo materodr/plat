@@ -1,5 +1,5 @@
 name: Fix
-description: Report a bug and track its fix (LLPR-00003, LLPR-00010).
+description: Report a bug and track its fix (LLPR-00006, LLPR-00010).
 title: "[Fix]: "
 labels: ["fix"]
 body:
@@ -45,7 +45,7 @@ body:
     id: questions_and_answers
     attributes:
       label: Questions and answers
-      description: Each batch of the implementer's questions to the owner, with the neighbouring cases each one also settles, the owner's answers and the date (LLPR-00028, LLPR-00026). The reviewer reads them here (LLPR-00043).
+      description: Each batch of the implementer's questions to the owner, with the neighbouring cases each one also settles, the owner's answers and the date (LLPR-00015, LLPR-00013). The reviewer reads them here (LLPR-00024).
     validations:
       required: false
 

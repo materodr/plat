@@ -2,5 +2,5 @@
 #
 # @materodr owns every file. With "Require review from Code Owners" turned on
 # in the protect-main ruleset, only an approval from @materodr counts on pull
-# requests into main, so agent accounts cannot approve them (LLPR-00086).
+# requests into main, so agent accounts cannot approve them (LLPR-00055).
 * @materodr

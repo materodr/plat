@@ -1,9 +1,9 @@
-"""Tests of the version file rules (LLPR-00089, LLPR-00087, COR-00022).
+"""Tests of the version file rules (LLPR-00054, LLPR-00052, COR-00022).
 
-VersionFileHealthTest is the version file test of LLPR-00089. It needs
+VersionFileHealthTest is the version file test of LLPR-00054. It needs
 only the standard library.
 VersionRuleTest checks the rule itself on the cases the owner settled in
-#289, and the comparison of LLPR-00087.
+#289, and the comparison of LLPR-00052.
 """
 
 import os
@@ -24,9 +24,9 @@ UNHEALTHY_LIST = ["", " \n", "nan", "inf", "-1.0", "1e3", "1_0", "2.3.1",
 
 
 class VersionFileHealthTest(unittest.TestCase):
-    """The version file test of LLPR-00089."""
+    """The version file test of LLPR-00054."""
 
-    @covers("LLPR-00089", "COR-00022")
+    @covers("LLPR-00054", "COR-00022")
     def test_version_file_is_healthy(self) -> None:
         """src/version_counter can be read and holds a number that the
         top panel can show.
@@ -39,9 +39,9 @@ class VersionFileHealthTest(unittest.TestCase):
 
 
 class VersionRuleTest(unittest.TestCase):
-    """The rule of LLPR-00089 and the comparison of LLPR-00087."""
+    """The rule of LLPR-00054 and the comparison of LLPR-00052."""
 
-    @covers("LLPR-00089")
+    @covers("LLPR-00054")
     def test_healthy_values(self) -> None:
         """Digits with at most one dot and digits after it pass.
 
@@ -53,7 +53,7 @@ class VersionRuleTest(unittest.TestCase):
                 self.assertEqual(
                     version_content_problem(text_str.encode("utf-8")), "")
 
-    @covers("LLPR-00089")
+    @covers("LLPR-00054")
     def test_unhealthy_values(self) -> None:
         """Every other content fails, with a reason.
 
@@ -65,7 +65,7 @@ class VersionRuleTest(unittest.TestCase):
                 self.assertNotEqual(
                     version_content_problem(text_str.encode("utf-8")), "")
 
-    @covers("LLPR-00089")
+    @covers("LLPR-00054")
     def test_unreadable_files(self) -> None:
         """A missing file and a file that isn't UTF-8 fail.
 
@@ -79,7 +79,7 @@ class VersionRuleTest(unittest.TestCase):
                 version_file.write(b"\xff\xfe1.0")
             self.assertIn("UTF-8", version_file_problem(path_str))
 
-    @covers("LLPR-00087")
+    @covers("LLPR-00052")
     def test_decimal_comparison(self) -> None:
         """Numbers compare as decimals: 1.10 > 1.09, 1.10 == 1.1.
 
