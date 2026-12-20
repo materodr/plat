@@ -1,4 +1,4 @@
-"""Run the whole test suite locally in parallel shards (LLPR-00021).
+"""Run the whole test suite locally in parallel shards (LLPR-00020).
 
 Usage:
 
@@ -6,7 +6,7 @@ Usage:
                                  [--skip MODULE ...] [--log-folder FOLDER]
 
 The suite is split with the same balanced assignment as the CI shards
-(tests/ci_shards.py, LLPR-00034), and each shard runs in a process of its
+(tests/ci_shards.py, LLPR-00032), and each shard runs in a process of its
 own, at the same time. Each process writes one line per finished test,
 so the results of a shard that crashes or stops are kept. A watchdog
 stops a process when one test runs longer than the timeout and prints

@@ -1,4 +1,4 @@
-"""Reviewer's tests of the split of a long matrix (LLPR-00038): for every
+"""Reviewer's tests of the split of a long matrix (LLPR-00036): for every
 limit, wherever the cut falls (on a table header, on its separator, in a
 row, between tables, on a line longer than the limit), the comments give
 back the whole matrix, and a part never cuts a line."""
@@ -47,7 +47,7 @@ class SplitEveryLimitTest(unittest.TestCase):
     """Check the split for every limit from tiny to larger than the
     matrix."""
 
-    @covers("LLPR-00038")
+    @covers("LLPR-00036")
     def test_nothing_lost_for_any_limit(self) -> None:
         """Joined in order, without repeated headers, the parts give
         back the matrix exactly, and each part ends at a line end.
@@ -78,7 +78,7 @@ class SplitEveryLimitTest(unittest.TestCase):
                     rebuilt_str += body_str
                 self.assertEqual(rebuilt_str, matrix_str)
 
-    @covers("LLPR-00038")
+    @covers("LLPR-00036")
     def test_part_numbers_match_count(self) -> None:
         """With several parts, each names its number and the count; with
         one, none does.
@@ -95,7 +95,7 @@ class SplitEveryLimitTest(unittest.TestCase):
             self.assertIn(f"_Test matrix, part {part_i} of "
                           f"{len(comment_list)}._", comment_str)
 
-    @covers("LLPR-00038")
+    @covers("LLPR-00036")
     def test_empty_matrix_is_one_comment(self) -> None:
         """An empty matrix still gives one comment with the marker.
 

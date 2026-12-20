@@ -231,5 +231,5 @@ tests/user_tests/big/
 # Test matrix built by CI
 test_matrix_ci.md
 
-# Test matrix built locally (LLPR-00038: the matrix lives only in CI comments)
+# Test matrix built locally (LLPR-00036: the matrix lives only in CI comments)
 test_matrix_local.md

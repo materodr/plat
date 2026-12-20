@@ -82,4 +82,4 @@ The user interface (view) code must be written with PyQt.
 ### COR-00022 Version file
 The version number of the app must be read from the file `src/version_counter`, which holds only that number.
 
-Note: The file starts at `1.0`. Each pull request into `develop` raises the number by 0.001 (LLPR-00056).
+Note: The file starts at `1.0`. Each pull request into `develop` raises the number by 0.001 (LLPR-00053).

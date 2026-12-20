@@ -1,11 +1,11 @@
-"""Split the test matrix into pull request comments (LLPR-00038).
+"""Split the test matrix into pull request comments (LLPR-00036).
 
 Usage:
     python tests/split_matrix_comment.py --matrix PATH --commit SHA
         [--limit CHARACTERS] [--output-prefix PREFIX]
 
 The test matrix of each release must be kept complete in the comments
-that CI posts on its release pull request (LLPR-00038). GitHub refuses a
+that CI posts on its release pull request (LLPR-00036). GitHub refuses a
 comment longer than 262144 characters, so a longer matrix is split, at
 line ends, across several comments, none of which is cut. Each comment
 starts with the marker `<!-- test-matrix -->`, which the workflow uses
@@ -21,7 +21,7 @@ import argparse
 import sys
 
 MARKER_STR = "<!-- test-matrix -->"
-# LLPR-00038: GitHub's limit is 262144 characters; the rest is room for
+# LLPR-00036: GitHub's limit is 262144 characters; the rest is room for
 # the heading of each part.
 DEFAULT_LIMIT_I = 255000
 DEFAULT_OUTPUT_PREFIX_STR = "matrix_comment_"
@@ -58,7 +58,7 @@ def split_matrix(matrix_str: str, commit_str: str,
     Outputs: the list of comment texts, at least one. Each starts with
         the marker and the commit; with several parts, each names its
         part. Joined in order, without their headings and repeated
-        table headers, the parts give back the whole matrix (LLPR-00038).
+        table headers, the parts give back the whole matrix (LLPR-00036).
         A single line longer than the limit stays whole in its part.
     """
     line_list = matrix_str.splitlines(keepends=True)

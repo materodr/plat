@@ -1,7 +1,7 @@
 """Reviewer's tests of the CI shards (issue #274): the split of the real
 suite, the merge of tampered shard results through build_test_matrix
 --from-results, and the final check step of the "tests" job
-(LLPR-00034)."""
+(LLPR-00032)."""
 
 import importlib.util
 import io
@@ -55,7 +55,7 @@ class RealSuiteSplitTest(unittest.TestCase):
                                            durations_dict)[0])]
                 for shard_index_i in range(1, shard_count_i + 1)]
 
-    @covers("LLPR-00034")
+    @covers("LLPR-00032")
     def test_every_test_file_in_exactly_one_shard(self) -> None:
         """For 1 to 8 shards, each test file of tests/ is in one shard.
 
@@ -76,7 +76,7 @@ class RealSuiteSplitTest(unittest.TestCase):
                                  len(set(all_module_list)))
                 self.assertEqual(set(all_module_list), self.module_set)
 
-    @covers("LLPR-00034")
+    @covers("LLPR-00032")
     def test_every_test_planned_once_in_the_four_shards(self) -> None:
         """The four shards of CI plan every discovered test once.
 
@@ -92,7 +92,7 @@ class RealSuiteSplitTest(unittest.TestCase):
         self.assertTrue(all(planned_list
                             for planned_list in planned_list_list))
 
-    @covers("LLPR-00034")
+    @covers("LLPR-00032")
     def test_new_test_file_without_duration_is_assigned(self) -> None:
         """A test file missing from the durations file still runs once.
 
@@ -114,7 +114,7 @@ class RealSuiteSplitTest(unittest.TestCase):
         self.assertEqual(sorted(all_planned_list),
                          sorted(self.test_id_list))
 
-    @covers("LLPR-00034")
+    @covers("LLPR-00032")
     def test_empty_durations_file_still_covers_the_suite(self) -> None:
         """With no known duration, the shards still plan every test once.
 
@@ -205,7 +205,7 @@ class TamperedMergeTest(unittest.TestCase):
         return [self.discovered_list[index_i:index_i + 3]
                 for index_i in range(0, 12, 3)]
 
-    @covers("LLPR-00034")
+    @covers("LLPR-00032")
     def test_complete_shards_pass(self) -> None:
         """Four complete shards merge with no problem.
 
@@ -215,7 +215,7 @@ class TamperedMergeTest(unittest.TestCase):
         exit_i, error_str = self.merge(self.write_shards(self.quarters()))
         self.assertEqual(exit_i, 0, error_str)
 
-    @covers("LLPR-00034")
+    @covers("LLPR-00032")
     def test_duplicate_test_fails(self) -> None:
         """A test planned in two shards fails the merge and is named.
 
@@ -230,7 +230,7 @@ class TamperedMergeTest(unittest.TestCase):
         self.assertIn(self.discovered_list[0] + " ran in more than one",
                       error_str)
 
-    @covers("LLPR-00034")
+    @covers("LLPR-00032")
     def test_missing_test_fails(self) -> None:
         """A test planned in no shard fails the merge and is named.
 
@@ -244,7 +244,7 @@ class TamperedMergeTest(unittest.TestCase):
         self.assertIn(self.discovered_list[6] + " ran in no shard",
                       error_str)
 
-    @covers("LLPR-00034")
+    @covers("LLPR-00032")
     def test_missing_shard_file_fails(self) -> None:
         """A shard whose artifact is missing fails the merge.
 
@@ -257,7 +257,7 @@ class TamperedMergeTest(unittest.TestCase):
         self.assertEqual(exit_i, 1)
         self.assertIn("Shard 2 of 4 reported no result", error_str)
 
-    @covers("LLPR-00034")
+    @covers("LLPR-00032")
     def test_failed_test_of_one_shard_fails(self) -> None:
         """A failed test in one shard fails the merged run.
 
@@ -268,7 +268,7 @@ class TamperedMergeTest(unittest.TestCase):
             self.quarters(), {self.discovered_list[11]: FAILED_STR}))
         self.assertEqual(exit_i, 1)
 
-    @covers("LLPR-00034")
+    @covers("LLPR-00032")
     def test_empty_folder_fails(self) -> None:
         """No shard result at all fails the merge.
 
@@ -319,7 +319,7 @@ class FinalCheckStepTest(unittest.TestCase):
                               env=environment_dict, capture_output=True,
                               check=False).returncode
 
-    @covers("LLPR-00034", "LLPR-00033")
+    @covers("LLPR-00032", "LLPR-00031")
     def test_outcomes(self) -> None:
         """Only succeeded shards, or shards skipped by decision, pass.
 
@@ -346,12 +346,11 @@ class FinalCheckStepTest(unittest.TestCase):
 
 @unittest.skipUnless(YAML_AVAILABLE_B, "PyYAML is not installed")
 class RequirementChecksAlwaysRunTest(unittest.TestCase):
-    """The requirement and PEP 8 checks run on every pull request
-    (LLPR-00048, COR-00002)."""
+    """The review section, Fail* section and PEP 8 checks run on every
+    pull request; the requirements quality test runs only when the branch
+    changes the requirements (LLPR-00045, LLPR-00044, COR-00002)."""
 
     CHECK_LIST = [
-        ("tests.yml", "requirements-quality",
-         "Test the quality of the requirements"),
         ("requirement_review.yml", "requirement-validation-section",
          "Check the requirements review section"),
         ("requirement_review.yml", "fail-star-section",
@@ -372,7 +371,7 @@ class RequirementChecksAlwaysRunTest(unittest.TestCase):
         with open(path_str, encoding="utf-8") as workflow_file:
             return yaml.safe_load(workflow_file)["jobs"][job_str]["steps"]
 
-    @covers("LLPR-00048")
+    @covers("LLPR-00045")
     def test_checks_have_no_skip_condition(self) -> None:
         """Each check step has no condition and its job has no step that
         decides to skip it.
@@ -387,6 +386,33 @@ class RequirementChecksAlwaysRunTest(unittest.TestCase):
                 self.assertNotIn("Decide whether this check runs", name_list)
                 check_dict = step_list[name_list.index(check_name_str)]
                 self.assertNotIn("if", check_dict)
+
+    @covers("LLPR-00045")
+    def test_quality_test_runs_when_requirements_change(self) -> None:
+        """The requirements quality job always runs, so the required check
+        reports, and its test step depends only on a diff of the
+        requirement files and of tests/check_requirements.py.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        import yaml
+        path_str = os.path.join(os.path.dirname(WORKFLOW_PATH_STR),
+                                "tests.yml")
+        with open(path_str, encoding="utf-8") as workflow_file:
+            job_dict = yaml.safe_load(workflow_file)["jobs"][
+                "requirements-quality"]
+        self.assertNotIn("if", job_dict)
+        step_list = job_dict["steps"]
+        name_list = [step_dict.get("name") for step_dict in step_list]
+        scope_dict = step_list[name_list.index(
+            "Find whether the branch changes the requirements")]
+        self.assertIn("docs/requirements", scope_dict["run"])
+        self.assertIn("tests/check_requirements.py", scope_dict["run"])
+        check_dict = step_list[name_list.index(
+            "Test the quality of the requirements")]
+        self.assertEqual(check_dict["if"],
+                         "steps.scope.outputs.run == 'true'")
 
 
 if __name__ == "__main__":

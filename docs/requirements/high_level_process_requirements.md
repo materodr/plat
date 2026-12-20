@@ -2,7 +2,6 @@
 
 Prefix: `HLPR`. Format rules: see [README.md](README.md).
 These are the broad rules of the process of collaboration: they say what the process guarantees. The specific rules, which say how, are in [low_level_process_requirements.md](low_level_process_requirements.md), each with a `Parent:` line that names its rule here. The two files replaced `process_of_collaboration.md` on 2026-12-20 (issue #20). The rules follow the order of the process, from the branch to the release.
-The steps from a feature or fix issue to its merge into `develop`, and the release steps, are drawn in [feature_fix_flow.md](../process/feature_fix_flow.md).
 
 ### HLPR-00001 Branches
 Every change must reach `develop` through a branch of its own.
@@ -17,9 +16,9 @@ Work must be done in the order of the severity of fixes and the urgency of featu
 The owner must decide every question about the app's behaviour and every process or code rule before an agent acts on it.
 
 ### HLPR-00005 Implementation work
-Every feature and every fix must go from its issue to its merge into `develop` through the steps of [feature_fix_flow.md](../process/feature_fix_flow.md).
+Every feature and every fix must go from its issue to its merge into `develop` through the same steps of implementation, independent review, CI and merge.
 
-Note: A fix differs only where the document says so: its issue comes from the Fix template (LLPR-00006, LLPR-00010), it needs an owner approval only when it changes an HLFR, HLPR, LLPR or COR requirement (LLPR-00012), its branch is `fix/<n>-…` (LLPR-00002), it adds a test that reproduces the bug (LLPR-00019), which the reviewer checks (LLPR-00026), and its issue gets the Fix sections (LLPR-00006). The owner approved this flow on 2026-11-05.
+Note: A fix differs only in its Fix template and sections (LLPR-00006), its `fix/` branch (LLPR-00002) and its test that reproduces the bug (LLPR-00018), which the reviewer checks.
 
 ### HLPR-00006 Independent review
 Every change into `develop` must be reviewed and tested, before it is merged, by an agent other than its implementer, whose green light names the exact commit that it approved.

@@ -1,11 +1,11 @@
 name: Tests
 
 # Runs every test with PyQt6 offscreen, builds the test matrix
-# (LLPR-00038, LLPR-00039) and checks PEP 8 (COR-00002).
-# A pull request runs every test (LLPR-00033) when it changes
-# a file of the list of LLPR-00033, and a release pull request from
+# (LLPR-00036, LLPR-00037) and checks PEP 8 (COR-00002).
+# A pull request runs every test (LLPR-00031) when it changes
+# a file of the list of LLPR-00031, and a release pull request from
 # develop into main always does. Otherwise the "changes" job decides to
-# skip the shard jobs (LLPR-00033); the "tests" job still
+# skip the shard jobs (LLPR-00031); the "tests" job still
 # reports success, so the required check never blocks a merge. Only an
 # explicit decision "false" skips: a crash of the decision runs
 # everything. CI runs only on pull requests: the run of a pull request
@@ -13,9 +13,9 @@ name: Tests
 # to date (LLPR-00003), so a merge into develop or main starts no run.
 # CI posts the matrix of each pull request on it, split across
 # several comments when it is too long for one; the matrix posted on the
-# release pull request is the record of the release (LLPR-00038).
+# release pull request is the record of the release (LLPR-00036).
 #
-# LLPR-00034: the tests run in parallel shard jobs, each test
+# LLPR-00032: the tests run in parallel shard jobs, each test
 # in exactly one shard, balanced by tests/ci_test_durations.json
 # (tests/ci_shards.py). The "tests" job collects the results of every
 # shard, builds the one test matrix and is the check that the rulesets
@@ -26,10 +26,10 @@ name: Tests
 on:
   pull_request:
 
-# LLPR-00054: a new commit on the branch of a pull request cancels every
+# LLPR-00051: a new commit on the branch of a pull request cancels every
 # job of the run of the earlier commit (changes, the shards and tests),
 # and the green-light check sends the work back to the implementer
-# (LLPR-00029).
+# (LLPR-00027).
 concurrency:
   group: tests-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -39,7 +39,7 @@ permissions:
   pull-requests: write   # post the test matrix on pull requests
 
 jobs:
-  # LLPR-00033: decides once, for every shard,
+  # LLPR-00031: decides once, for every shard,
   # whether every test runs.
   changes:
     if: github.event_name == 'pull_request'
@@ -84,11 +84,11 @@ jobs:
             --head "$HEAD_COMMIT" \
             --github-output "$GITHUB_OUTPUT" | tee changed_files.txt
           if grep -q "^full_suite=false" "$GITHUB_OUTPUT"; then
-            echo "::notice title=Tests skipped (LLPR-00033)::no file of the list of LLPR-00033 changed; the requirement checks still run"
+            echo "::notice title=Tests skipped (LLPR-00031)::no file of the list of LLPR-00031 changed; the requirement checks still run"
             {
-              echo "## Tests skipped (LLPR-00033)"
+              echo "## Tests skipped (LLPR-00031)"
               echo
-              echo "No file of the list of LLPR-00033 changed, so no test runs. The requirement checks still run (LLPR-00048)."
+              echo "No file of the list of LLPR-00031 changed, so no test runs."
               echo
               echo '```'
               cat changed_files.txt
@@ -96,7 +96,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # LLPR-00034: one shard of the tests. Runs also when the "changes" job
+  # LLPR-00032: one shard of the tests. Runs also when the "changes" job
   # failed, so that a crash of the decision runs every test.
   test-shard:
     name: test shard ${{ matrix.shard }} of ${{ strategy.job-total }}
@@ -143,13 +143,13 @@ jobs:
           sudo apt-get install -y libegl1 libgl1 libxkbcommon0 \
             libfontconfig1 libdbus-1-3
 
-      # LLPR-00042: on a pull request into develop only, when PyQt6 can't
+      # LLPR-00040: on a pull request into develop only, when PyQt6 can't
       # be installed on the runner of this shard, the other packages are
       # still installed and the tests of this shard that need it are
       # shown as Fail* (--environment-limit),
       # with a justification that names the failed install. The "tests"
       # job carries it into the matrix. Into any other branch, and for
-      # any other failed install, the shard fails (LLPR-00045).
+      # any other failed install, the shard fails (LLPR-00043).
       - name: Install Python packages
         env:
           BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
@@ -157,7 +157,7 @@ jobs:
           python -m pip install --upgrade pip
           if pip install -r requirements.txt; then exit 0; fi
           if [ "$BASE_BRANCH" != "develop" ]; then
-            echo "::error title=Install failed::pip install failed, and the environment Fail* is accepted only into develop (LLPR-00045, LLPR-00042)"
+            echo "::error title=Install failed::pip install failed, and the environment Fail* is accepted only into develop (LLPR-00043, LLPR-00040)"
             exit 1
           fi
           grep -viE '^pyqt6\b' requirements.txt > requirements_core.txt
@@ -174,7 +174,7 @@ jobs:
 
       # --require-qt fails the shard instead of letting the GUI tests
       # skip, unless the install step set PLAT_ENVIRONMENT_LIMIT
-      # (LLPR-00042). h5py isn't a library of the app yet (#12), so the
+      # (LLPR-00040). h5py isn't a library of the app yet (#12), so the
       # HDF5 tests skip. The shard prints its 30
       # slowest tests; the "tests" job prints those of the whole run.
       - name: Run the tests of this shard
@@ -199,7 +199,7 @@ jobs:
           # #439: kept 4 days, so that the artifacts stay below the quota.
           retention-days: 4
 
-  # LLPR-00034: the check that the rulesets require. It collects every
+  # LLPR-00032: the check that the rulesets require. It collects every
   # shard, builds the one matrix, posts it, uploads the "test-matrix"
   # artifact and runs tests/check_pr_ready.py on it. It runs whatever
   # the shards did, unless the run is cancelled, and fails when a shard
@@ -245,7 +245,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install pycodestyle
 
-      # COR-00002, LLPR-00033: every pull request checks PEP 8.
+      # COR-00002, LLPR-00031: every pull request checks PEP 8.
       - name: Check PEP 8
         run: python -m pycodestyle src tests
 
@@ -257,11 +257,11 @@ jobs:
           pattern: test-results-*
           path: shard_results
 
-      # LLPR-00034: builds the matrix from every shard's
+      # LLPR-00032: builds the matrix from every shard's
       # results and fails when a shard reported nothing, a test ran in no
       # shard or in two, or a test failed. On a pull request, --base and
       # --head also fail the run when an HLFR that the branch affects has
-      # no test (LLPR-00037). It prints the 30 slowest tests of the whole
+      # no test (LLPR-00035). It prints the 30 slowest tests of the whole
       # run and writes the measured seconds of each module, ready to
       # replace tests/ci_test_durations.json.
       - name: Build the test matrix from every shard
@@ -275,14 +275,14 @@ jobs:
             --durations-output test_durations.json \
             --base "$BASE_BRANCH" --head "$HEAD_COMMIT"
 
-      # LLPR-00003, LLPR-00035, LLPR-00045: the branch is up to date;
+      # LLPR-00003, LLPR-00033, LLPR-00043: the branch is up to date;
       # the matrix of this run shows no failed test; into main it shows no Fail* of
       # any kind. Of the description, only the environment Fail* of this
-      # run is checked here (LLPR-00046), so that an edit of the
+      # run is checked here (LLPR-00044), so that an edit of the
       # description almost never needs this job again; the
       # fail-star-section job checks the rest on every edit. An
-      # environment Fail* counts as passed into develop only (LLPR-00042).
-      # When the tests are skipped (LLPR-00033), only the
+      # environment Fail* counts as passed into develop only (LLPR-00040).
+      # When the tests are skipped (LLPR-00031), only the
       # branch is checked. The description goes through an environment
       # variable, so its text is never read as shell code.
       - name: Check the branch and the matrix of this run
@@ -291,7 +291,7 @@ jobs:
           github.event.pull_request.base.ref == 'main'
         env:
           HEAD_COMMIT: ${{ github.event.pull_request.head.sha }}
-          # LLPR-00055, LLPR-00056: the version is compared with the base
+          # LLPR-00052, LLPR-00053: the version is compared with the base
           # that the pull request was opened against.
           BASE_COMMIT: ${{ github.event.pull_request.base.sha }}
           PULL_REQUEST_BODY: ${{ github.event.pull_request.body }}
@@ -318,7 +318,7 @@ jobs:
           PULL_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           if [ ! -f test_matrix_ci.md ]; then exit 0; fi
-          # LLPR-00038: the matrix stays complete in the comments of the
+          # LLPR-00036: the matrix stays complete in the comments of the
           # pull request. GitHub refuses comments longer than 262144
           # characters (HTTP 422), so a longer matrix is split across
           # several comments, each starting with the marker.
@@ -369,9 +369,9 @@ jobs:
           # #439: kept 4 days, so that the artifacts stay below the quota.
           retention-days: 4
 
-      # LLPR-00034: fails "tests" when the "changes" job or a shard job
+      # LLPR-00032: fails "tests" when the "changes" job or a shard job
       # didn't succeed. The shards may be skipped only when the "changes"
-      # job decided exactly "false" (LLPR-00033).
+      # job decided exactly "false" (LLPR-00031).
       - name: Check that every shard succeeded
         if: always()
         env:
@@ -380,31 +380,58 @@ jobs:
         run: |
           echo "changes: $CHANGES_RESULT, shards: $SHARDS_RESULT, full_suite: $FULL_SUITE"
           if [ "$CHANGES_RESULT" != "success" ]; then
-            echo "::error title=Changes job failed (LLPR-00034)::the changes job ended with $CHANGES_RESULT"
+            echo "::error title=Changes job failed (LLPR-00032)::the changes job ended with $CHANGES_RESULT"
             exit 1
           fi
           if [ "$FULL_SUITE" = "false" ] && [ "$SHARDS_RESULT" = "skipped" ]; then
             exit 0
           fi
           if [ "$SHARDS_RESULT" != "success" ]; then
-            echo "::error title=Shard failed (LLPR-00034)::the shard jobs ended with $SHARDS_RESULT"
+            echo "::error title=Shard failed (LLPR-00032)::the shard jobs ended with $SHARDS_RESULT"
             exit 1
           fi
 
-  # LLPR-00048: test the quality of the requirements and
+  # LLPR-00045: test the quality of the requirements and
   # post the result on the pull request. A separate job, so a problem in
-  # the requirements doesn't hide the results of the tests above. Every
-  # pull request runs it (LLPR-00048).
+  # the requirements doesn't hide the results of the tests above. Only a
+  # pull request whose branch changes a requirement file or
+  # tests/check_requirements.py runs the test; any other pull request
+  # reports success without it, because the check is required
+  # (LLPR-00045).
   requirements-quality:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      - name: Fetch the history and the base branch
+        env:
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+        run: |
+          git fetch --no-tags --unshallow origin \
+            "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
+
+      - name: Find whether the branch changes the requirements
+        id: scope
+        env:
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          HEAD_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed=$(git diff --name-only "origin/$BASE_BRANCH...$HEAD_COMMIT" -- \
+            docs/requirements tests/check_requirements.py)
+          if [ -n "$changed" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Requirement checks skipped (LLPR-00045)::no requirement file changed"
+          fi
+
       - uses: actions/setup-python@v5
+        if: steps.scope.outputs.run == 'true'
         with:
           python-version: "3.12"
 
       - name: Test the quality of the requirements
+        if: steps.scope.outputs.run == 'true'
         run: python tests/check_requirements.py --output requirements_quality.md
 
       - name: Show the result
