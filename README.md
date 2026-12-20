@@ -18,7 +18,7 @@ It will have a desktop interface (PyQt6) and a command line over the same core. 
 ## How the project is run
 
 - `CLAUDE.md` loads this README and the requirements into every agent session.
-- `docs/process_images/feature_fix_flow.png` draws that flow.
+- `docs/process_images/feature_fix_flow.png` draws how features and fixes go from an issue to `develop` and from `develop` to `main`.
 - `docs/requirements/` holds the requirements: the process (HLPR and LLPR), the code and organization (COR), and the functional requirements of the app (HLFR and LLFR).
 
 ## Tests
