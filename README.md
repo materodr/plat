@@ -19,7 +19,7 @@ It will have a desktop interface (PyQt6) and a command line over the same core. 
 
 - `CLAUDE.md` summarises how features and fixes go from an issue to `develop` and from `develop` to `main`.
 - `docs/process/feature_fix_flow.md` draws that flow, with the requirements that state each step.
-- `docs/requirements/` holds the requirements: the process (PCR), the code and organization (COR), and the functional requirements of the app (HLFR and LLFR).
+- `docs/requirements/` holds the requirements: the process (HLPR and LLPR), the code and organization (COR), and the functional requirements of the app (HLFR and LLFR).
 
 ## Tests
 

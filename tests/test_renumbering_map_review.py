@@ -1,6 +1,7 @@
 """Reviewer's tests of the mapping file of the renumberings of
-2026-12-19 (#10): its last column names every current COR and PCR
-requirement exactly once, and nothing else but removed ones."""
+2026-12-19 (#10) and the split of 2026-12-20 (#20): its last column
+names every current COR, HLPR and LLPR requirement exactly once, and
+nothing else but removed ones."""
 
 import os
 import re
@@ -11,12 +12,13 @@ REQUIREMENTS_PATH_STR = os.path.join(ROOT_PATH_STR, "docs", "requirements")
 MAPPING_PATH_STR = os.path.join(REQUIREMENTS_PATH_STR,
                                 "renumbering_2026-12-19.md")
 REQUIREMENT_FILE_DICT = {"COR": "code_and_organization.md",
-                         "PCR": "process_of_collaboration.md"}
+                         "HLPR": "high_level_process_requirements.md",
+                         "LLPR": "low_level_process_requirements.md"}
 REMOVED_CELL_STR = "removed (deleted)"
 
 
 def current_ids() -> list:
-    """Read the IDs of the COR and PCR headings, in file order.
+    """Read the IDs of the COR, HLPR and LLPR headings, in file order.
 
     Inputs: none.
     Outputs: the list of IDs, COR first.
@@ -56,7 +58,16 @@ class RenumberingMapReviewTest(unittest.TestCase):
         last_list = [row[-1] for row in row_list]
         id_list = [cell_str for cell_str in last_list
                    if cell_str != REMOVED_CELL_STR]
-        self.assertEqual(sorted(id_list), sorted(current_ids()))
+        # The HLPRs written for the split (#20) are new, so only the two
+        # that were PCRs before appear in the table.
+        expected_list = [id_str for id_str in current_ids()
+                         if not id_str.startswith("HLPR-")
+                         or id_str in id_list]
+        self.assertEqual(sorted(id_list), sorted(expected_list))
+        self.assertEqual(
+            sorted(id_str for id_str in id_list
+                   if id_str.startswith("HLPR-")),
+            ["HLPR-00004", "HLPR-00006"])
 
     def test_every_row_has_the_same_number_of_columns(self) -> None:
         """Each row has as many cells as the header."""

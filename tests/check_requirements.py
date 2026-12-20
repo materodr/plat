@@ -1,37 +1,37 @@
-"""Test the quality of the requirements (PCR-00115).
+"""Test the quality of the requirements (LLPR-00106).
 
 Usage:
     python tests/check_requirements.py [--folder PATH] [--output PATH]
 
-The script reads the four requirement files in docs/requirements and
+The script reads the five requirement files in docs/requirements and
 checks that:
 - each ID is valid, used once, and the IDs of a prefix have no gaps
-  (PCR-00099);
+  (LLPR-00098);
 - each ID named anywhere in the files exists, and an active requirement
-  names no deleted one (PCR-00115), so that a deletion can't leave a
+  names no deleted one (LLPR-00106), so that a deletion can't leave a
   stale reference behind;
 - each active LLFR has one Parent line that names existing HLFRs
-  (PCR-00106), and each active HLFR has at least one child LLFR
-  (PCR-00107);
+  (LLPR-00101), and each active HLFR has at least one child LLFR
+  (LLPR-00102); the same holds for the LLPRs and the HLPRs;
 - each active requirement uses the word "must" exactly once in its
-  statement (PCR-00112). Note and Parent lines are not part of the
+  statement (LLPR-00103). Note and Parent lines are not part of the
   statement, and deleted requirements are skipped. A mention of the
   words in quotes or backticks, such as "must not", is not a use;
 - each active requirement whose ID is above the last ID of its prefix
-  when PCR-00114 was added (LAST_ID_BEFORE_POSITIVE_RULE_DICT) states
-  its obligation without the words "must not" (PCR-00114), in its
+  when LLPR-00105 was added (LAST_ID_BEFORE_POSITIVE_RULE_DICT) states
+  its obligation without the words "must not" (LLPR-00105), in its
   statement only.
 
 A script can't tell whether a requirement talks about only one thing, so
-the second half of PCR-00112 still has to be checked by reading it
-(PCR-00074). The script doesn't check the older requirements against
-PCR-00114 either, even when they change: the reviewer of PCR-00071 does.
-It can't tell whether a requirement is clear and unambiguous (PCR-00113)
+the second half of LLPR-00103 still has to be checked by reading it
+(LLPR-00044). The script doesn't check the older requirements against
+LLPR-00105 either, even when they change: the reviewer of LLPR-00041 does.
+It can't tell whether a requirement is clear and unambiguous (LLPR-00104)
 either: the requirements review of the requirement-validation skill and
-the reviewer of PCR-00071 (PCR-00074) do.
+the reviewer of LLPR-00041 (LLPR-00044) do.
 
 The script prints a Markdown report, or writes it to --output for the
-pull request (PCR-00116), and exits with code 1 when it finds a problem.
+pull request (LLPR-00107), and exits with code 1 when it finds a problem.
 It uses only the standard library, so any Python 3 can run it.
 """
 
@@ -44,30 +44,33 @@ TESTS_FOLDER_STR = os.path.dirname(os.path.abspath(__file__))
 REPOSITORY_ROOT_STR = os.path.dirname(TESTS_FOLDER_STR)
 DEFAULT_FOLDER_STR = os.path.join(REPOSITORY_ROOT_STR, "docs",
                                   "requirements")
-# COR, PCR, HLFR and LLFR: the prefix kept in each file (README.md).
+# COR, HLPR, LLPR, HLFR and LLFR: the prefix kept in each file
+# (README.md).
 PREFIX_FILE_DICT = {
     "COR": "code_and_organization.md",
-    "PCR": "process_of_collaboration.md",
+    "HLPR": "high_level_process_requirements.md",
+    "LLPR": "low_level_process_requirements.md",
     "HLFR": "high_level_functional_requirements.md",
     "LLFR": "low_level_functional_requirements.md",
 }
 HEADING_PATTERN_STR = r"^### (\S+) (.*)$"
-VALID_ID_PATTERN_STR = r"^(COR|PCR|HLFR|LLFR)-\d{5}$"
-REFERENCE_PATTERN_STR = r"\b(?:COR|PCR|HLFR|LLFR)-\d{5}\b"
+VALID_ID_PATTERN_STR = r"^(COR|HLPR|LLPR|HLFR|LLFR)-\d{5}$"
+REFERENCE_PATTERN_STR = r"\b(?:COR|HLPR|LLPR|HLFR|LLFR)-\d{5}\b"
 PARENT_PATTERN_STR = r"^\*Parent: (.+)\*$"
 MUST_PATTERN_STR = r"\bmust\b"
 MUST_NOT_PATTERN_STR = r"\bmust\s+not\b"
-# PCR-00112, PCR-00114: a quoted mention of the words is not a use.
+# LLPR-00103, LLPR-00105: a quoted mention of the words is not a use.
 MUST_MENTION_PATTERN_STR = r"[\"`]must(?:\s+not)?[\"`]"
-# PCR-00114: only the requirements created after the rule was added must
+# LLPR-00105: only the requirements created after the rule was added must
 # avoid "must not". Since the requirements were numbered in the order of
 # their files on 2026-12-19 (#10), the numbers no longer follow the order
 # of creation, so these are the last IDs of that day: every requirement
 # up to them is checked by the reviewer, and every new one, which gets
-# the next number (PCR-00099), by this script.
+# the next number (LLPR-00098), by this script.
 LAST_ID_BEFORE_POSITIVE_RULE_DICT = {
     "COR": 22,
-    "PCR": 116,
+    "HLPR": 0,
+    "LLPR": 110,
     "HLFR": 0,
     "LLFR": 0,
 }
@@ -75,7 +78,7 @@ DELETED_STR = "DELETED"
 ID_RULE_STR = "IDs"
 REFERENCE_RULE_STR = "References"
 PARENT_RULE_STR = "Parent links"
-CHILD_RULE_STR = "HLFR children"
+CHILD_RULE_STR = "High-level children"
 MUST_RULE_STR = "One must"
 POSITIVE_RULE_STR = "Positive statement"
 
@@ -107,7 +110,7 @@ def read_requirement_file(path_str: str) -> list:
 
 
 def is_deleted(entry_dict: dict) -> bool:
-    """Tell whether a requirement is a deleted one (PCR-00097).
+    """Tell whether a requirement is a deleted one (LLPR-00096).
 
     Inputs:
         entry_dict: a requirement from read_requirement_file.
@@ -139,14 +142,14 @@ def statement_without_mentions(entry_dict: dict) -> str:
         entry_dict: a requirement from read_requirement_file.
     Outputs: the statement, with each quoted "must" or "must not"
         removed, because a mention of the words is not a use of them
-        (PCR-00112, PCR-00114).
+        (LLPR-00103, LLPR-00105).
     """
     return re.sub(MUST_MENTION_PATTERN_STR, "", statement_text(entry_dict),
                   flags=re.IGNORECASE)
 
 
 def check_identifiers(prefix_str: str, entry_list: list) -> list:
-    """Check the IDs of one file (PCR-00098, PCR-00099).
+    """Check the IDs of one file (LLPR-00097, LLPR-00098).
 
     Inputs:
         prefix_str: the prefix that the file must use.
@@ -177,7 +180,7 @@ def check_identifiers(prefix_str: str, entry_list: list) -> list:
 
 def check_references(entry_list: list, known_id_set: set) -> list:
     """Check that the IDs named in the requirements exist and that an
-    active requirement names no deleted one (PCR-00115).
+    active requirement names no deleted one (LLPR-00106).
 
     Inputs:
         entry_list: the requirements of every file.
@@ -201,12 +204,15 @@ def check_references(entry_list: list, known_id_set: set) -> list:
     return problem_list
 
 
-def check_parents(hlfr_list: list, llfr_list: list) -> list:
-    """Check the links between LLFRs and HLFRs (PCR-00106, PCR-00107).
+def check_parents(hlfr_list: list, llfr_list: list,
+                  child_name_str: str = "LLFR") -> list:
+    """Check the links between low-level and high-level requirements:
+    LLFRs and HLFRs (LLPR-00101, LLPR-00102), or LLPRs and HLPRs.
 
     Inputs:
-        hlfr_list: the HLFRs.
-        llfr_list: the LLFRs.
+        hlfr_list: the high-level requirements.
+        llfr_list: the low-level requirements.
+        child_name_str: the prefix of the low-level ones, for the text.
     Outputs: a list of (rule, ID, description) tuples, one per problem.
     """
     problem_list = []
@@ -235,12 +241,12 @@ def check_parents(hlfr_list: list, llfr_list: list) -> list:
         if (not is_deleted(entry_dict)
                 and entry_dict["id"] not in child_parent_set):
             problem_list.append((CHILD_RULE_STR, entry_dict["id"],
-                                 "has no child LLFR"))
+                                 f"has no child {child_name_str}"))
     return problem_list
 
 
 def check_one_must(entry_list: list) -> list:
-    """Check that each statement uses "must" exactly once (PCR-00112).
+    """Check that each statement uses "must" exactly once (LLPR-00103).
 
     Inputs:
         entry_list: the requirements of every file.
@@ -260,7 +266,7 @@ def check_one_must(entry_list: list) -> list:
 
 
 def is_new_requirement(id_str: str) -> bool:
-    """Tell whether a requirement was created after PCR-00114.
+    """Tell whether a requirement was created after LLPR-00105.
 
     Inputs:
         id_str: the ID of the requirement.
@@ -274,7 +280,7 @@ def is_new_requirement(id_str: str) -> bool:
 
 
 def check_positive_statements(entry_list: list) -> list:
-    """Check that new statements don't use "must not" (PCR-00114).
+    """Check that new statements don't use "must not" (LLPR-00105).
 
     Inputs:
         entry_list: the requirements of every file.
@@ -296,7 +302,7 @@ def check_requirement_folder(folder_str: str) -> tuple:
     """Run every check on the requirement files of a folder.
 
     Inputs:
-        folder_str: the folder that holds the four requirement files.
+        folder_str: the folder that holds the five requirement files.
     Outputs: a tuple (active_count_i, problem_list), where active_count_i
         is the number of requirements that are not deleted and
         problem_list holds (rule, ID, description) tuples.
@@ -315,6 +321,9 @@ def check_requirement_folder(folder_str: str) -> tuple:
     problem_list.extend(check_references(all_entry_list, known_id_set))
     problem_list.extend(check_parents(entries_of_prefix_dict["HLFR"],
                                       entries_of_prefix_dict["LLFR"]))
+    problem_list.extend(check_parents(entries_of_prefix_dict["HLPR"],
+                                      entries_of_prefix_dict["LLPR"],
+                                      "LLPR"))
     problem_list.extend(check_one_must(all_entry_list))
     problem_list.extend(check_positive_statements(all_entry_list))
     active_count_i = sum(not is_deleted(entry_dict)
@@ -323,7 +332,7 @@ def check_requirement_folder(folder_str: str) -> tuple:
 
 
 def build_report(active_count_i: int, problem_list: list) -> str:
-    """Write the result of the checks as Markdown (PCR-00116).
+    """Write the result of the checks as Markdown (LLPR-00107).
 
     Inputs:
         active_count_i: the number of requirements that are not deleted.

@@ -7,10 +7,10 @@ Usage:
 
 The requirement-validation skill reviews the requirements, and the pull
 request into develop has to show the result for the requirements that
-its branch adds or changes, under DEVELOP_HEADING_STR (PCR-00029,
-PCR-00030). A branch that adds or changes no requirement needs no
-section. When it adds or changes an HLFR, PCR or COR requirement, the
-section must also state the owner's approval (PCR-00104): this script
+its branch adds or changes, under DEVELOP_HEADING_STR (LLPR-00092,
+LLPR-00093). A branch that adds or changes no requirement needs no
+section. When it adds or changes an HLFR, HLPR, LLPR or COR requirement, the
+section must also state the owner's approval (LLPR-00032): this script
 checks that it mentions an approval. A pull request into main needs no
 section: every requirement it carries was reviewed on its way into
 develop.
@@ -50,21 +50,22 @@ from tests.find_affected_requirements import (  # noqa
 
 MAIN_BRANCH_STR = "main"
 DEVELOP_BRANCH_STR = "develop"
-DEVELOP_HEADING_STR = "Requirement validation (PCR-00029)"
+DEVELOP_HEADING_STR = "Requirement validation (LLPR-00092)"
 HEADING_PATTERN_STR = r"#{1,6}[ \t]+"
-# The four files of docs/requirements/README.md. README.md itself is left
+# The five files of docs/requirements/README.md. README.md itself is left
 # out because its examples look like requirements.
 REQUIREMENT_FILE_LIST = [
     "docs/requirements/code_and_organization.md",
-    "docs/requirements/process_of_collaboration.md",
+    "docs/requirements/high_level_process_requirements.md",
+    "docs/requirements/low_level_process_requirements.md",
     "docs/requirements/high_level_functional_requirements.md",
     "docs/requirements/low_level_functional_requirements.md",
 ]
-DIFF_ID_PATTERN_STR = r"^([+-])### ((?:COR|PCR|HLFR|LLFR)-\d{5})\b"
-HEADING_ID_PATTERN_STR = r"^### ((?:COR|PCR|HLFR|LLFR)-\d{5})\b"
-# PCR-00102, PCR-00103, PCR-00101: the requirements whose text needs the
+DIFF_ID_PATTERN_STR = r"^([+-])### ((?:COR|HLPR|LLPR|HLFR|LLFR)-\d{5})\b"
+HEADING_ID_PATTERN_STR = r"^### ((?:COR|HLPR|LLPR|HLFR|LLFR)-\d{5})\b"
+# LLPR-00030, LLPR-00031, LLPR-00029: the requirements whose text needs the
 # owner's approval, and the word that the section uses to state it.
-APPROVAL_PREFIX_TUPLE = ("HLFR-", "PCR-", "COR-")
+APPROVAL_PREFIX_TUPLE = ("HLFR-", "HLPR-", "LLPR-", "COR-")
 APPROVAL_WORD_STR = "approv"
 # The start of a shell command, with any VARIABLE=value before it, so
 # that a mention of the command inside other text doesn't count.
@@ -82,15 +83,15 @@ BLOCKED_MESSAGE_STR = (
     "in the command itself or in a file named with a literal path, not "
     "through a shell variable."
 )
-DEVELOP_SCOPE_DICT = {"scope": "PCR-00029, PCR-00030",
+DEVELOP_SCOPE_DICT = {"scope": "LLPR-00092, LLPR-00093",
                       "reviewed": ("every requirement that this branch adds "
                                    "or changes"),
                       "heading": DEVELOP_HEADING_STR}
 DEVELOP_APPROVAL_SCOPE_DICT = {
-    "scope": "PCR-00029, PCR-00030, PCR-00104",
+    "scope": "LLPR-00092, LLPR-00093, LLPR-00032",
     "reviewed": ("every requirement that this branch adds or changes, and "
                  "state in the section the owner's approval of each HLFR, "
-                 "PCR or COR text"),
+                 "HLPR, LLPR or COR text"),
     "heading": DEVELOP_HEADING_STR,
     "approval_b": True}
 
@@ -146,8 +147,8 @@ def scope_satisfied(body_str: str, scope_dict: dict) -> bool:
     Inputs:
         body_str: the text of the pull request description.
         scope_dict: DEVELOP_SCOPE_DICT or DEVELOP_APPROVAL_SCOPE_DICT.
-    Outputs: True when the section has content (PCR-00030) and, for an
-        HLFR, PCR or COR change, mentions an approval (PCR-00104).
+    Outputs: True when the section has content (LLPR-00093) and, for an
+        HLFR, HLPR, LLPR or COR change, mentions an approval (LLPR-00032).
     """
     text_str = section_text(body_str, scope_dict["heading"])
     if (scope_dict.get("approval_b")
@@ -158,7 +159,7 @@ def scope_satisfied(body_str: str, scope_dict: dict) -> bool:
 
 def added_requirement_ids(base_str: str, head_str: str,
                           folder_str: str) -> Optional[list]:
-    """Find the requirements that a branch adds (PCR-00029).
+    """Find the requirements that a branch adds (LLPR-00092).
 
     Inputs:
         base_str: the branch the pull request goes into.
@@ -190,7 +191,7 @@ def added_requirement_ids(base_str: str, head_str: str,
 
 def touched_requirement_ids(base_str: str, head_str: str,
                             folder_str: str) -> Optional[list]:
-    """Find the requirements that a branch adds or changes (PCR-00029).
+    """Find the requirements that a branch adds or changes (LLPR-00092).
 
     Inputs:
         base_str: the branch the pull request goes into.
@@ -276,12 +277,12 @@ def changed_hunks(diff_str: str) -> dict:
 
 
 def needs_approval(id_list: list) -> bool:
-    """Tell whether requirements need the owner's approval (PCR-00104).
+    """Tell whether requirements need the owner's approval (LLPR-00032).
 
     Inputs:
         id_list: requirement IDs that a branch adds or changes.
-    Outputs: True when one of them is an HLFR, a PCR or a COR
-        requirement; LLFRs are the agents' work (PCR-00105).
+    Outputs: True when one of them is an HLFR, an HLPR, an LLPR or a COR
+        requirement; LLFRs are the agents' work (LLPR-00100).
     """
     return any(id_str.startswith(APPROVAL_PREFIX_TUPLE) for id_str in id_list)
 
@@ -298,7 +299,7 @@ def needed_scope(base_str: str, head_str: str, folder_str: str,
             pull request into main needs a section, kept for callers.
     Outputs: DEVELOP_APPROVAL_SCOPE_DICT or DEVELOP_SCOPE_DICT into
         develop when the branch adds or changes requirements, with or
-        without an HLFR, PCR or COR one, or an empty dict when it needs
+        without an HLFR, HLPR, LLPR or COR one, or an empty dict when it needs
         no section, as for any pull request into main.
         When git can't tell what the branch adds, it needs none here,
         because the CI job still checks the pull request.
@@ -425,7 +426,7 @@ def check_api_pulls(command_str: str, folder_str: str) -> dict:
 
 
 def missing_scope(command_str: str, folder_str: str) -> dict:
-    """Check a shell command against PCR-00030.
+    """Check a shell command against LLPR-00093.
 
     Inputs:
         command_str: the whole shell command.
@@ -484,7 +485,7 @@ def check_body_file(body_path_str: str, base_str: str, head_str: str,
     if base_str == MAIN_BRANCH_STR:
         print("Result: pass, a pull request into main needs no section: "
               "its requirements were reviewed on their way into develop "
-              "(PCR-00029).")
+              "(LLPR-00092).")
         return 0
     touched_id_list = touched_requirement_ids(base_str, head_str,
                                               os.getcwd())
