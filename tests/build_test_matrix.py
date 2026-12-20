@@ -109,9 +109,6 @@ PARENT_PATTERN_STR = r"^\*Parent: (.+)\*$"
 PASSED_STR = "passed"
 FAILED_STR = "failed"
 SKIPPED_STR = "skipped"
-KNOWN_FAILURE_STR = "known macOS failure"
-KNOWN_FAILURES_PATH_STR = os.path.join(TESTS_FOLDER_STR,
-                                       "known_macos_failures.txt")
 NOT_IMPLEMENTED_PATH_STR = os.path.join(TESTS_FOLDER_STR,
                                         "not_implemented.txt")
 NOT_IMPLEMENTED_LINE_PATTERN_STR = r"^(HLFR-\d{5})\s+(\S.*)$"
@@ -337,36 +334,6 @@ def test_seconds_of(test_result) -> list:
     return seconds_list if isinstance(seconds_list, list) else []
 
 
-def read_known_failures() -> set:
-    """Read the tests that are known to fail on macOS (PCR-00055).
-
-    Inputs: none (reads tests/known_macos_failures.txt).
-    Outputs: the set of test IDs.
-    """
-    with open(KNOWN_FAILURES_PATH_STR, encoding="utf-8") as known_file:
-        return {line_str.strip() for line_str in known_file
-                if line_str.strip() and not line_str.startswith("#")}
-
-
-def mark_known_failures(test_status_list: list, platform_str: str,
-                        known_set: set) -> list:
-    """Mark the listed tests that failed on macOS as known failures.
-
-    Inputs:
-        test_status_list: the tuples returned by run_all_tests.
-        platform_str: the value of sys.platform.
-        known_set: the IDs of the known failures.
-    Outputs: the list with those statuses changed. On any other system
-        it is unchanged, so a listed test that fails there still fails.
-    """
-    if platform_str != "darwin":
-        return test_status_list
-    return [(test_id_str, requirement_list,
-             KNOWN_FAILURE_STR if status_str == FAILED_STR
-             and test_id_str in known_set else status_str)
-            for test_id_str, requirement_list, status_str in test_status_list]
-
-
 def environment_status(capability_str: str) -> str:
     """Return the column 3 status of a test the environment couldn't run.
 
@@ -551,7 +518,7 @@ def build_matrix(test_status_list: list, hash_str: str = "",
 
     Inputs:
         test_status_list: the tuples returned by run_all_tests, after
-            mark_known_failures and mark_environment_limits.
+            mark_environment_limits.
         hash_str: the hash of the files tested (PCR-00031), if known.
         explanation_dict: the HLFRs of read_not_implemented (PCR-00057),
             none by default.
@@ -712,11 +679,9 @@ def marked_statuses(test_result, environment_limit_b: bool) -> list:
         test_result: the RecordingResult of the run.
         environment_limit_b: True when --environment-limit was given.
     Outputs: the (test ID, requirement list, status) tuples, with the
-        known macOS failures (PCR-00055) and, with the option, the
-        environment Fail* (PCR-00035) marked.
+        environment Fail* (PCR-00035) marked when the option is given.
     """
-    test_status_list = mark_known_failures(
-        test_result.status_list, sys.platform, read_known_failures())
+    test_status_list = test_result.status_list
     if environment_limit_b:
         test_status_list = mark_environment_limits(
             test_status_list, test_result.skip_reason_dict)

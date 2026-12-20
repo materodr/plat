@@ -14,10 +14,9 @@ where it was stuck. The modules of a shard that did not finish run
 again, one module per process, so that one crash doesn't hide the rest
 of its shard.
 
-At the end the script prints the failed tests, apart from the known
-macOS failures (tests/known_macos_failures.txt), and the tests that
-stopped a process. It exits with 1 when a test failed that is not a
-known macOS failure, or when a process stopped, and with 0 otherwise.
+At the end the script prints the failed tests and the tests that
+stopped a process. It exits with 1 when a test failed or a process
+stopped, and with 0 otherwise.
 
 The script is a local tool: CI runs the shards as jobs of its own
 (tests/build_test_matrix.py --shard K/N). Only the standard library is
@@ -36,8 +35,6 @@ import unittest
 TESTS_FOLDER_STR = os.path.dirname(os.path.abspath(__file__))
 ROOT_FOLDER_STR = os.path.dirname(TESTS_FOLDER_STR)
 SOURCE_FOLDER_STR = os.path.join(ROOT_FOLDER_STR, "src")
-KNOWN_FAILURES_PATH_STR = os.path.join(TESTS_FOLDER_STR,
-                                       "known_macos_failures.txt")
 # A test that runs longer than this stops its process (seconds). The
 # slowest test takes about 150 s on a busy machine.
 DEFAULT_TIMEOUT_S = 300.0
@@ -77,20 +74,6 @@ def discovered_tests() -> list:
     loader = unittest.TestLoader()
     return ci_shards.iterate_tests(loader.discover(
         TESTS_FOLDER_STR, top_level_dir=ROOT_FOLDER_STR))
-
-
-def read_known_failures() -> set:
-    """Read the tests known to fail on macOS (PCR-00055).
-
-    Inputs: none.
-    Outputs: the set of test IDs; empty on other systems.
-    """
-    if sys.platform != "darwin" or not os.path.exists(
-            KNOWN_FAILURES_PATH_STR):
-        return set()
-    with open(KNOWN_FAILURES_PATH_STR, encoding="utf-8") as known_file:
-        return {line_str.strip() for line_str in known_file
-                if line_str.strip() and not line_str.startswith("#")}
 
 
 class RecordingResult(unittest.TextTestResult):
@@ -411,26 +394,21 @@ def main(argument_list: list) -> int:
                                                worker_status_dict)
                 stopped_list.append((stopped_str or "(unknown test)",
                                      log_path_str))
-    known_set = read_known_failures()
     failed_list = sorted(test_id_str for test_id_str, test_status_str
                          in status_dict.items()
                          if test_status_str in (FAILED_STR, ERROR_STR))
-    new_list = [test_id_str for test_id_str in failed_list
-                if test_id_str not in known_set]
-    known_list = [test_id_str for test_id_str in failed_list
-                  if test_id_str in known_set]
     missing_count_i = len(test_list) - len(status_dict)
     print()
     print(f"Ran {len(status_dict)} of {len(test_list)} tests in "
           f"{time.perf_counter() - start_s:.0f} s; {len(failed_list)} "
-          f"failed, {len(known_list)} of them known macOS failures.")
-    for test_id_str in new_list:
+          "failed.")
+    for test_id_str in failed_list:
         print(f"FAILED {test_id_str}")
     for stopped_str, log_path_str in stopped_list:
         print(f"STOPPED {stopped_str} (log: {log_path_str})")
     if missing_count_i > 0:
         print(f"{missing_count_i} tests have no outcome.")
-    return 1 if new_list or stopped_list or missing_count_i > 0 else 0
+    return 1 if failed_list or stopped_list or missing_count_i > 0 else 0
 
 
 if __name__ == "__main__":
