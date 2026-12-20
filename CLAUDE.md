@@ -4,7 +4,7 @@ A Python application for linear analysis: it filters signals of MATLAB (`.mat`) 
 
 ## Requirements
 
-The requirements below are loaded into every session. Follow them in all work.
+The requirements below are loaded into every session. Follow them in all work. The blocks of the process requirements are in the order of the work, from the branch to the release.
 
 @docs/requirements/README.md
 @docs/requirements/code_and_organization.md
