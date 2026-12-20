@@ -1,6 +1,6 @@
 # High-Level Process Requirements
 
-Prefix: `HLPR`. Format rules: see [README.md](README.md).
+Prefix: `HLPR`. Prefixes and files: see [README.md](README.md).
 These are the broad rules of the process of collaboration: they say what the process guarantees. The specific rules, which say how, are in [low_level_process_requirements.md](low_level_process_requirements.md), each with a `Parent:` line that names its rule here. The two files replaced `process_of_collaboration.md` on 2026-12-20 (issue #20). The rules follow the order of the process, from the branch to the release.
 
 ### HLPR-00001 Branches

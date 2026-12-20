@@ -1,6 +1,6 @@
 # Code and Organization Requirements
 
-Prefix: `COR`. Format rules: see [README.md](README.md).
+Prefix: `COR`. Prefixes and files: see [README.md](README.md).
 These requirements were copied from `materodr/pitangas_plot` on 2026-12-19; the dates and issue numbers in their notes are those of that repository. On 2026-12-19 the deleted ones were removed and the others renumbered (issues #6, #8 and #10), in the order of the file.
 
 ### COR-00001 Programming language

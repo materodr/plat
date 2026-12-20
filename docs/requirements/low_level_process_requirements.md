@@ -1,6 +1,6 @@
 # Low-Level Process Requirements
 
-Prefix: `LLPR`. Format rules: see [README.md](README.md).
+Prefix: `LLPR`. Prefixes and files: see [README.md](README.md).
 These are the specific rules of the process of collaboration: they say how the process works. They are grouped by their parent in [high_level_process_requirements.md](high_level_process_requirements.md). They were copied from `materodr/pitangas_plot` on 2026-12-19 as PCR requirements; the dates and issue numbers in their notes are those of that repository.
 
 ## HLPR-00001 Branches
