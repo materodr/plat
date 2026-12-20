@@ -22,7 +22,7 @@ The owner must decide every question about the app's behaviour and every process
 ### HLPR-00006 One flow for features and fixes
 Every feature and every fix must go from its issue to its merge into `develop` through the steps of [feature_fix_flow.md](../process/feature_fix_flow.md).
 
-Note: A fix differs only where the document says so: its issue comes from the Fix template (LLPR-00003, LLPR-00010), it needs an owner approval only when it changes an HLFR, HLPR, LLPR or COR requirement (LLPR-00029, LLPR-00030, LLPR-00031), its branch is `fix/<n>-…` (LLPR-00019), it adds a test that reproduces the bug (LLPR-00036), which the reviewer checks (LLPR-00042), and its issue gets the Fix sections (LLPR-00003). The owner approved this flow on 2026-11-05.
+Note: A fix differs only where the document says so: its issue comes from the Fix template (LLPR-00002, LLPR-00006), it needs an owner approval only when it changes an HLFR, HLPR, LLPR or COR requirement (LLPR-00016), its branch is `fix/<n>-…` (LLPR-00009), it adds a test that reproduces the bug (LLPR-00021), which the reviewer checks (LLPR-00025), and its issue gets the Fix sections (LLPR-00002). The owner approved this flow on 2026-11-05.
 
 ### HLPR-00007 Independent review
 Every change into `develop` must be reviewed and tested by an agent other than its implementer before it is merged.

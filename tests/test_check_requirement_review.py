@@ -1,5 +1,5 @@
-"""Self-tests for tests/check_requirement_review.py (LLPR-00092,
-LLPR-00093, LLPR-00032)."""
+"""Self-tests for tests/check_requirement_review.py (LLPR-00053,
+LLPR-00017)."""
 
 import io
 import json
@@ -25,18 +25,18 @@ MODULE_STR = "tests.check_requirement_review"
 # The heading of the release review section that a deleted rule asked for
 # asked for: a release description may still carry it, and it never counts
 # for a pull request into develop.
-MAIN_HEADING_STR = "Requirement validation (LLPR-00102)"
+MAIN_HEADING_STR = "Requirement validation (LLPR-00057)"
 MAIN_BODY_STR = (f"Release.\n\n## {MAIN_HEADING_STR}\n"
                  "Scope: LLPR-00001. Result: pass.\n")
 DEVELOP_BODY_STR = (f"Feature.\n\n## {DEVELOP_HEADING_STR}\n"
-                    "Scope: LLPR-00092. Result: pass.\n")
+                    "Scope: LLPR-00053. Result: pass.\n")
 BAD_BODY_STR = "No review.\n"
 
 
 class ReviewSectionTest(unittest.TestCase):
     """Check how a pull request description is read."""
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_section_with_content_passes(self) -> None:
         """A heading with text below it counts.
 
@@ -46,7 +46,7 @@ class ReviewSectionTest(unittest.TestCase):
         self.assertTrue(has_review_section(DEVELOP_BODY_STR,
                                            DEVELOP_HEADING_STR))
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_each_scope_has_its_own_heading(self) -> None:
         """The section of one scope doesn't count for the other.
 
@@ -60,7 +60,7 @@ class ReviewSectionTest(unittest.TestCase):
         self.assertTrue(has_review_section(DEVELOP_BODY_STR,
                                            DEVELOP_HEADING_STR))
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_windows_line_ends_pass(self) -> None:
         """A description written on the GitHub website has CRLF line ends.
 
@@ -70,7 +70,7 @@ class ReviewSectionTest(unittest.TestCase):
         self.assertTrue(has_review_section(
             DEVELOP_BODY_STR.replace("\n", "\r\n"), DEVELOP_HEADING_STR))
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_missing_section_fails(self) -> None:
         """A description without the heading doesn't count.
 
@@ -79,7 +79,7 @@ class ReviewSectionTest(unittest.TestCase):
         """
         self.assertFalse(has_review_section(BAD_BODY_STR, DEVELOP_HEADING_STR))
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_empty_section_fails(self) -> None:
         """A heading with nothing below it doesn't count.
 
@@ -89,7 +89,7 @@ class ReviewSectionTest(unittest.TestCase):
         self.assertFalse(has_review_section(f"## {DEVELOP_HEADING_STR}\n\n",
                                             DEVELOP_HEADING_STR))
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_section_followed_by_heading_fails(self) -> None:
         """Text under the next heading isn't the section's content.
 
@@ -100,7 +100,7 @@ class ReviewSectionTest(unittest.TestCase):
             f"## {DEVELOP_HEADING_STR}\n\n## Other\nText\n",
             DEVELOP_HEADING_STR))
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_mention_in_a_sentence_fails(self) -> None:
         """Naming the section in a sentence doesn't count.
 
@@ -127,7 +127,7 @@ class AddedRequirementsTest(unittest.TestCase):
         self.git("init", "-q")
         os.makedirs(os.path.join(self.folder_str, "docs", "requirements"))
         self.write_file("### LLPR-00001 Host\nOld.\n\n"
-                        "### LLPR-00002 Other\nOld.\n")
+                        "### LLPR-00001 Other\nOld.\n")
         self.commit()
         self.git("update-ref", "refs/remotes/origin/develop", "HEAD")
 
@@ -174,7 +174,7 @@ class AddedRequirementsTest(unittest.TestCase):
         """
         return added_requirement_ids("develop", "HEAD", self.folder_str)
 
-    @covers("LLPR-00092")
+    @covers("LLPR-00053")
     def test_new_requirement_counts(self) -> None:
         """Only the new heading is listed.
 
@@ -182,12 +182,12 @@ class AddedRequirementsTest(unittest.TestCase):
         Outputs: none.
         """
         self.write_file("### LLPR-00001 Host\nOld.\n\n"
-                        "### LLPR-00002 Other\nOld.\n\n"
-                        "### LLPR-00003 New\nNew.\n")
+                        "### LLPR-00001 Other\nOld.\n\n"
+                        "### LLPR-00002 New\nNew.\n")
         self.commit()
-        self.assertEqual(self.added(), ["LLPR-00003"])
+        self.assertEqual(self.added(), ["LLPR-00002"])
 
-    @covers("LLPR-00092")
+    @covers("LLPR-00053")
     def test_changed_requirement_does_not_count(self) -> None:
         """Changing a requirement's text or title adds nothing.
 
@@ -195,11 +195,11 @@ class AddedRequirementsTest(unittest.TestCase):
         Outputs: none.
         """
         self.write_file("### LLPR-00001 Renamed\nChanged.\n\n"
-                        "### LLPR-00002 Other\nOld.\n")
+                        "### LLPR-00001 Other\nOld.\n")
         self.commit()
         self.assertEqual(self.added(), [])
 
-    @covers("LLPR-00092", "LLPR-00093")
+    @covers("LLPR-00053")
     def test_changed_and_added_requirements_are_touched(self) -> None:
         """A changed text and a new requirement both need the section.
 
@@ -207,14 +207,14 @@ class AddedRequirementsTest(unittest.TestCase):
         Outputs: none.
         """
         self.write_file("### LLPR-00001 Host\nChanged.\n\n"
-                        "### LLPR-00002 Other\nOld.\n\n"
-                        "### LLPR-00003 New\nNew.\n")
+                        "### LLPR-00001 Other\nOld.\n\n"
+                        "### LLPR-00002 New\nNew.\n")
         self.commit()
         self.assertEqual(
             touched_requirement_ids("develop", "HEAD", self.folder_str),
-            ["LLPR-00001", "LLPR-00003"])
+            ["LLPR-00001", "LLPR-00002"])
 
-    @covers("LLPR-00092")
+    @covers("LLPR-00053")
     def test_removed_line_touches_its_requirement(self) -> None:
         """Removing a line of a requirement's text touches it.
 
@@ -222,13 +222,13 @@ class AddedRequirementsTest(unittest.TestCase):
         Outputs: none.
         """
         self.write_file("### LLPR-00001 Host\nOld.\n\n"
-                        "### LLPR-00002 Other\n")
+                        "### LLPR-00001 Other\n")
         self.commit()
         self.assertEqual(
             touched_requirement_ids("develop", "HEAD", self.folder_str),
-            ["LLPR-00002"])
+            ["LLPR-00001"])
 
-    @covers("LLPR-00092")
+    @covers("LLPR-00053")
     def test_untouched_branch_touches_nothing(self) -> None:
         """A branch that leaves the requirements alone touches none.
 
@@ -240,7 +240,7 @@ class AddedRequirementsTest(unittest.TestCase):
         self.assertIsNone(
             touched_requirement_ids("develop", "missing", self.folder_str))
 
-    @covers("LLPR-00092")
+    @covers("LLPR-00053")
     def test_readme_examples_do_not_count(self) -> None:
         """The examples in the requirements README aren't requirements.
 
@@ -251,7 +251,7 @@ class AddedRequirementsTest(unittest.TestCase):
         self.commit()
         self.assertEqual(self.added(), [])
 
-    @covers("LLPR-00092")
+    @covers("LLPR-00053")
     def test_unknown_branch_gives_none(self) -> None:
         """A branch git can't find is reported, not read as no requirement.
 
@@ -293,7 +293,7 @@ class CommandTest(unittest.TestCase):
                         return_value=added_id_list or []):
             return missing_scope(command_str, self.folder_str)
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_other_commands_run(self) -> None:
         """Commands that create no pull request are never blocked.
 
@@ -309,7 +309,7 @@ class CommandTest(unittest.TestCase):
             with self.subTest(command_str=command_str):
                 self.assertEqual(self.missing(command_str, ["LLPR-00001"]), {})
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_pull_request_into_main_needs_no_section(self) -> None:
         """Every way of targeting main runs, with or without a section,
         also when requirements changed: they were reviewed on their way
@@ -335,7 +335,7 @@ class CommandTest(unittest.TestCase):
                 self.assertEqual(self.missing(command_str, ["LLPR-00001"]),
                                  {})
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_develop_branch_with_no_new_requirement_runs(self) -> None:
         """A branch that adds no requirement needs no section.
 
@@ -349,7 +349,7 @@ class CommandTest(unittest.TestCase):
             with self.subTest(command_str=command_str):
                 self.assertEqual(self.missing(command_str), {})
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_develop_branch_with_new_requirement_needs_the_section(
             self) -> None:
         """A branch that adds a requirement is blocked without the section.
@@ -365,7 +365,7 @@ class CommandTest(unittest.TestCase):
                 self.assertEqual(self.missing(command_str, ["LLFR-00001"]),
                                  DEVELOP_SCOPE_DICT)
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_develop_branch_with_new_requirement_and_section_runs(
             self) -> None:
         """A branch that adds a requirement runs with the section.
@@ -382,7 +382,7 @@ class CommandTest(unittest.TestCase):
             with self.subTest(command_str=command_str):
                 self.assertEqual(self.missing(command_str, ["LLFR-00001"]), {})
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_head_option_names_the_branch_to_compare(self) -> None:
         """The --head branch is compared, not the current checkout.
 
@@ -396,7 +396,7 @@ class CommandTest(unittest.TestCase):
         added_mock.assert_called_once_with("develop", "feature/1-x",
                                            self.folder_str)
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_other_base_branch_runs(self) -> None:
         """A pull request into another branch needs no section.
 
@@ -406,7 +406,7 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(self.missing("gh pr create --base feature/1-x --fill",
                                       ["LLFR-00001"]), {})
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_api_input_file_is_read(self) -> None:
         """The base and description of a gh api --input file are used.
 
@@ -430,9 +430,9 @@ class CommandTest(unittest.TestCase):
 
 
 class ApprovalTest(unittest.TestCase):
-    """Check the owner's approval in the section (LLPR-00032)."""
+    """Check the owner's approval in the section (LLPR-00017)."""
 
-    @covers("LLPR-00032", "LLPR-00030", "LLPR-00031", "LLPR-00029")
+    @covers("LLPR-00017", "LLPR-00016")
     def test_hlfr_pcr_and_cor_need_approval(self) -> None:
         """HLFR, HLPR, LLPR and COR changes need it; LLFR changes don't.
 
@@ -444,7 +444,7 @@ class ApprovalTest(unittest.TestCase):
                 self.assertTrue(needs_approval(["LLFR-00001", id_str]))
         self.assertFalse(needs_approval(["LLFR-00001", "LLFR-00002"]))
 
-    @covers("LLPR-00032", "LLPR-00093")
+    @covers("LLPR-00017", "LLPR-00053")
     def test_section_must_state_the_approval(self) -> None:
         """With an HLFR, HLPR, LLPR or COR change, the section names an
         approval.
@@ -464,7 +464,7 @@ class ApprovalTest(unittest.TestCase):
 
 class TutorialFilesTest(unittest.TestCase):
     """Tutorial files are like any file that holds no requirement
-    (LLPR-00093)."""
+    (LLPR-00053)."""
 
     def setUp(self) -> None:
         """Create a repository whose develop holds a requirement file.
@@ -536,7 +536,7 @@ class TutorialFilesTest(unittest.TestCase):
                 mock.patch("sys.stdout", io.StringIO()):
             return check_body_file(self.body_path_str, "develop", "HEAD")
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_tutorial_only_branch_needs_no_section(self) -> None:
         """The script, the skill and the version file change no
         requirement, so they need no section.
@@ -551,7 +551,7 @@ class TutorialFilesTest(unittest.TestCase):
         self.assertEqual(needed_scope("develop", "HEAD", self.folder_str),
                          {})
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_tutorials_and_a_requirement_need_the_section(self) -> None:
         """A tutorial change with an LLPR change still needs the section.
 
@@ -607,7 +607,7 @@ class EntryPointTest(unittest.TestCase):
                            return_value=added_id_list):
             return main()
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_hook_lets_main_pass(self) -> None:
         """A pull request into main is never blocked.
 
@@ -618,7 +618,7 @@ class EntryPointTest(unittest.TestCase):
             {"tool_input": {"command": "gh pr create --base main --fill"}})),
             (0, ""))
 
-    @covers("LLPR-00092", "LLPR-00093")
+    @covers("LLPR-00053")
     def test_hook_blocks_develop_with_code_2(self) -> None:
         """The message for develop names the requirements the branch adds.
 
@@ -634,7 +634,7 @@ class EntryPointTest(unittest.TestCase):
         self.assertIn("every requirement that this branch adds", error_str)
         self.assertIn(DEVELOP_HEADING_STR, error_str)
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_hook_lets_other_input_pass(self) -> None:
         """Other commands and input it can't read get code 0 in silence.
 
@@ -646,7 +646,7 @@ class EntryPointTest(unittest.TestCase):
             with self.subTest(stdin_str=stdin_str):
                 self.assertEqual(self.run_hook_with(stdin_str), (0, ""))
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_ci_check_for_main(self) -> None:
         """Into main, no section is needed.
 
@@ -658,7 +658,7 @@ class EntryPointTest(unittest.TestCase):
                 self.assertEqual(self.run_body_check(body_str, "main",
                                                      ["LLPR-00001"]), 0)
 
-    @covers("LLPR-00093", "LLPR-00070")
+    @covers("LLPR-00053", "LLPR-00038")
     def test_matrix_pull_request_into_main_needs_no_section(self) -> None:
         """A pull request into main passes with only its Fail* section,
         whatever its branch is named: no matrix pull request has a
@@ -671,7 +671,7 @@ class EntryPointTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         path_str = os.path.join(folder.name, "body.md")
         with open(path_str, "w", encoding="utf-8") as body_file:
-            body_file.write("## Fail* (LLPR-00085)\n- none\n")
+            body_file.write("## Fail* (LLPR-00046)\n- none\n")
         argument_list = ["check", "--body-file", path_str, "--base", "main",
                          "--head", "abc", "--head-branch",
                          "test-matrix/12-main"]
@@ -683,7 +683,7 @@ class EntryPointTest(unittest.TestCase):
         self.assertEqual(needed_scope("main", "abc", folder.name,
                                       "test-matrix/12-main"), {})
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_ci_check_for_develop(self) -> None:
         """Into develop, the section is needed when the branch adds any.
 
@@ -698,7 +698,7 @@ class EntryPointTest(unittest.TestCase):
         self.assertEqual(self.run_body_check(MAIN_BODY_STR, "develop",
                                              ["LLFR-00001"]), 1)
 
-    @covers("LLPR-00093")
+    @covers("LLPR-00053")
     def test_ci_check_fails_when_git_cannot_tell(self) -> None:
         """A git failure in CI is a failure, not a pass.
 

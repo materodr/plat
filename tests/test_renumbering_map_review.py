@@ -57,7 +57,7 @@ class RenumberingMapReviewTest(unittest.TestCase):
         self.assertTrue(row_list)
         last_list = [row[-1] for row in row_list]
         id_list = [cell_str for cell_str in last_list
-                   if cell_str != REMOVED_CELL_STR]
+                   if not cell_str.startswith("removed (")]
         # The HLPRs written for the split (#20) are new, so only the two
         # that were PCRs before appear in the table.
         expected_list = [id_str for id_str in current_ids()

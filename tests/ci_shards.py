@@ -1,5 +1,5 @@
 """Split the test suite into parallel CI shards and merge their results
-(LLPR-00063, LLPR-00064).
+(LLPR-00034).
 
 The Tests workflow runs the suite in several shard jobs at the same
 time. Each shard discovers the whole suite, computes the same
@@ -247,7 +247,7 @@ def shard_problems(result_list: list) -> list:
     Outputs: the list of problems as sentences, empty when every shard
         of 1 to N reported once, all shards discovered the same tests,
         and every discovered test was planned in exactly one shard
-        (LLPR-00064).
+        (LLPR-00034).
     """
     if not result_list:
         return ["No shard reported any result."]
@@ -318,7 +318,7 @@ def merged_statuses(result_list: list) -> list:
 
 
 def merged_environment_text(result_list: list) -> tuple:
-    """Join the environment limits of every shard (LLPR-00079).
+    """Join the environment limits of every shard (LLPR-00042).
 
     Inputs:
         result_list: the result dicts of read_results_folder.
@@ -420,7 +420,7 @@ def durations_file_text(seconds_dict: dict) -> str:
     """
     return json.dumps(
         {"comment": "Seconds of each test module in a CI run, used to "
-                    "balance the CI shards (LLPR-00063). Copy the "
+                    "balance the CI shards (LLPR-00034). Copy the "
                     "test_durations.json artifact of a recent run here "
                     "when the shards drift apart.",
          "seconds_by_module": dict(sorted(seconds_dict.items()))},

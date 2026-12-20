@@ -1,5 +1,5 @@
-"""Self-tests for tests/check_pr_ready.py (LLPR-00021, LLPR-00067,
-LLPR-00080, LLPR-00077, LLPR-00084, LLPR-00085, LLPR-00070)."""
+"""Self-tests for tests/check_pr_ready.py (LLPR-00010, LLPR-00035,
+LLPR-00042, LLPR-00041, LLPR-00045, LLPR-00046, LLPR-00038)."""
 
 import os
 import subprocess
@@ -19,7 +19,7 @@ from tests.check_pr_ready import (NO_FAIL_STAR_SECTION_STR,
                                   starts_with_fail_star_section)
 from tests.support import covers
 
-# LLPR-00070: the matrix file that the repository no longer keeps.
+# LLPR-00038: the matrix file that the repository no longer keeps.
 OLD_MATRIX_PATH_STR = "tests/test_matrix.md"
 
 ENVIRONMENT_ENTRY_STR = ("Environment, PyQt6: 2 tests shown as \"Fail* (PyQt6 "
@@ -29,7 +29,7 @@ NOT_IMPLEMENTED_ENTRY_STR = ("Not implemented, HLFR-00014: Fail* in column 4, "
                              "the implementation has not been done yet. "
                              "Waits for #190.")
 FAIL_STAR_MATRIX_STR = (
-    "# Test matrix\n\nSource hash: `abc1`\n\n## Fail* (LLPR-00085)\n\n"
+    "# Test matrix\n\nSource hash: `abc1`\n\n## Fail* (LLPR-00046)\n\n"
     f"- {ENVIRONMENT_ENTRY_STR}\n- {NOT_IMPLEMENTED_ENTRY_STR}\n\n"
     "| HLFR | LLFR | Tests (last run status) | Result |\n|---|---|---|---|\n"
     "| HLFR-00001 A | LLFR-00001 | `view.test_a` Fail* (PyQt6 missing)"
@@ -49,7 +49,7 @@ def section_body(entry_list: list, rest_str: str = "## Summary\n") -> str:
         rest_str: the text after the section.
     Outputs: the description text.
     """
-    return ("## Fail* (LLPR-00085)\n\n"
+    return ("## Fail* (LLPR-00046)\n\n"
             + "".join(f"- {entry_str}\n" for entry_str in entry_list)
             + "\n" + rest_str)
 
@@ -57,7 +57,7 @@ def section_body(entry_list: list, rest_str: str = "## Summary\n") -> str:
 class RunMatrixProblemsTest(unittest.TestCase):
     """Check how the matrix of a CI run is judged."""
 
-    @covers("LLPR-00067")
+    @covers("LLPR-00035")
     def test_matrix_with_no_failed_test_passes(self) -> None:
         """Passed tests are no problem.
 
@@ -67,7 +67,7 @@ class RunMatrixProblemsTest(unittest.TestCase):
         self.assertEqual(run_matrix_problems(PLAIN_MATRIX_STR, "develop"), [])
         self.assertEqual(run_matrix_problems(PLAIN_MATRIX_STR, "main"), [])
 
-    @covers("LLPR-00067")
+    @covers("LLPR-00035")
     def test_failed_test_fails(self) -> None:
         """A matrix with a failed test is a problem into any branch.
 
@@ -79,7 +79,7 @@ class RunMatrixProblemsTest(unittest.TestCase):
         self.assertEqual(len(run_matrix_problems(text_str, "develop")), 1)
         self.assertEqual(len(run_matrix_problems(text_str, "main")), 1)
 
-    @covers("LLPR-00080", "LLPR-00083")
+    @covers("LLPR-00042", "LLPR-00044")
     def test_fail_star_is_accepted_into_develop(self) -> None:
         """Both kinds of Fail* can go into develop.
 
@@ -89,7 +89,7 @@ class RunMatrixProblemsTest(unittest.TestCase):
         self.assertEqual(
             run_matrix_problems(FAIL_STAR_MATRIX_STR, "develop"), [])
 
-    @covers("LLPR-00084", "LLPR-00080")
+    @covers("LLPR-00045", "LLPR-00042")
     def test_no_fail_star_of_any_kind_into_main(self) -> None:
         """Into main, an environment and a not-implemented Fail* both fail.
 
@@ -105,7 +105,7 @@ class RunMatrixProblemsTest(unittest.TestCase):
 class FailStarEntryTest(unittest.TestCase):
     """Check how the Fail* entries are read and written."""
 
-    @covers("LLPR-00085")
+    @covers("LLPR-00046")
     def test_entries_are_read(self) -> None:
         """The entries of the section are read, and nothing else.
 
@@ -118,7 +118,7 @@ class FailStarEntryTest(unittest.TestCase):
         self.assertEqual(fail_star_entries(NO_FAIL_STAR_SECTION_STR),
                          ["none"])
 
-    @covers("LLPR-00081")
+    @covers("LLPR-00043")
     def test_list_is_read_without_comments(self) -> None:
         """The list gives each HLFR with its explanation.
 
@@ -130,7 +130,7 @@ class FailStarEntryTest(unittest.TestCase):
                                 "HLFR-00014 Waits for #190.\n"),
             {"HLFR-00014": "Waits for #190."})
 
-    @covers("LLPR-00077", "LLPR-00085")
+    @covers("LLPR-00041", "LLPR-00046")
     def test_entries_match_the_matrix_builder(self) -> None:
         """The check writes the same entries as the matrix builder.
 
@@ -149,7 +149,7 @@ class FailStarEntryTest(unittest.TestCase):
 class FailStarDescriptionTest(unittest.TestCase):
     """Check the Fail* section at the top of the description."""
 
-    @covers("LLPR-00085")
+    @covers("LLPR-00046")
     def test_none_section_passes(self) -> None:
         """With no Fail*, the section with "- none" passes everywhere.
 
@@ -161,7 +161,7 @@ class FailStarDescriptionTest(unittest.TestCase):
         self.assertEqual(description_problems(body_str, [], "develop"), [])
         self.assertEqual(description_problems(body_str, [], "main"), [])
 
-    @covers("LLPR-00085")
+    @covers("LLPR-00046")
     def test_section_is_always_required(self) -> None:
         """A description with no section, or not first, fails.
 
@@ -175,7 +175,7 @@ class FailStarDescriptionTest(unittest.TestCase):
                 self.assertEqual(len(problem_list), 1)
                 self.assertIn("- none", problem_list[0])
 
-    @covers("LLPR-00085")
+    @covers("LLPR-00046")
     def test_empty_section_or_none_with_entries_fails(self) -> None:
         """The section holds "none" alone, or only real entries.
 
@@ -186,7 +186,7 @@ class FailStarDescriptionTest(unittest.TestCase):
         self.assertEqual(len(description_problems(
             section_body(["none", ENVIRONMENT_ENTRY_STR]), [])), 1)
 
-    @covers("LLPR-00085", "LLPR-00077")
+    @covers("LLPR-00046", "LLPR-00041")
     def test_missing_expected_entry_fails(self) -> None:
         """Every expected entry must be in the section.
 
@@ -201,7 +201,7 @@ class FailStarDescriptionTest(unittest.TestCase):
             section_body([NOT_IMPLEMENTED_ENTRY_STR]),
             [NOT_IMPLEMENTED_ENTRY_STR]), [])
 
-    @covers("LLPR-00077")
+    @covers("LLPR-00041")
     def test_unlisted_not_implemented_entry_fails(self) -> None:
         """A not-implemented entry needs its HLFR in the list.
 
@@ -213,7 +213,7 @@ class FailStarDescriptionTest(unittest.TestCase):
         self.assertEqual(len(problem_list), 1)
         self.assertIn("not_implemented.txt", problem_list[0])
 
-    @covers("LLPR-00080", "LLPR-00085")
+    @covers("LLPR-00042", "LLPR-00046")
     def test_declared_environment_entry_into_develop_passes(self) -> None:
         """An environment entry the check doesn't know is kept into develop.
 
@@ -223,7 +223,7 @@ class FailStarDescriptionTest(unittest.TestCase):
         self.assertEqual(description_problems(
             section_body([ENVIRONMENT_ENTRY_STR]), [], "develop"), [])
 
-    @covers("LLPR-00084")
+    @covers("LLPR-00045")
     def test_any_entry_into_main_fails(self) -> None:
         """Into main, the section holds only "none".
 
@@ -235,7 +235,7 @@ class FailStarDescriptionTest(unittest.TestCase):
                 problem_list = description_problems(
                     section_body([entry_str]), [entry_str], "main")
                 self.assertEqual(len(problem_list), 1)
-                self.assertIn("LLPR-00084", problem_list[0])
+                self.assertIn("LLPR-00045", problem_list[0])
 
 
 HEAD_SHA_STR = "a" * 40
@@ -245,7 +245,7 @@ OTHER_SHA_STR = "b" * 40
 class GreenLightTest(unittest.TestCase):
     """Check the green-light record of a pull request into develop."""
 
-    @covers("LLPR-00058", "LLPR-00060")
+    @covers("LLPR-00031", "LLPR-00032")
     def test_green_light_of_the_head_passes(self) -> None:
         """The last green-light line names the head commit.
 
@@ -261,7 +261,7 @@ class GreenLightTest(unittest.TestCase):
             f"Green light: {OTHER_SHA_STR}\nGreen light: {HEAD_SHA_STR}\n",
             HEAD_SHA_STR), [])
 
-    @covers("LLPR-00055", "LLPR-00056", "LLPR-00060")
+    @covers("LLPR-00030", "LLPR-00027", "LLPR-00032")
     def test_commit_after_the_green_light_fails(self) -> None:
         """A head that isn't the green-light commit goes back.
 
@@ -271,9 +271,9 @@ class GreenLightTest(unittest.TestCase):
         problem_list = green_light_problems(
             f"Green light: {OTHER_SHA_STR}\n", HEAD_SHA_STR)
         self.assertEqual(len(problem_list), 1)
-        self.assertIn("LLPR-00055", problem_list[0])
+        self.assertIn("LLPR-00030", problem_list[0])
 
-    @covers("LLPR-00058")
+    @covers("LLPR-00031")
     def test_missing_green_light_fails(self) -> None:
         """A pull request into develop needs the green-light line.
 
@@ -285,7 +285,7 @@ class GreenLightTest(unittest.TestCase):
         self.assertEqual(len(green_light_problems(
             "Green light: abc\n", HEAD_SHA_STR)), 1)
 
-    @covers("LLPR-00060", "LLPR-00070")
+    @covers("LLPR-00032", "LLPR-00038")
     def test_only_develop_needs_a_green_light(self) -> None:
         """Releases are exempt, and so is no other branch into develop.
 
@@ -293,7 +293,7 @@ class GreenLightTest(unittest.TestCase):
         Outputs: none.
         """
         self.assertEqual(green_light_problems("", HEAD_SHA_STR, "main"), [])
-        # LLPR-00070: with no matrix pull request, a branch named
+        # LLPR-00038: with no matrix pull request, a branch named
         # test-matrix/ is like any other.
         self.assertEqual(len(green_light_problems("", HEAD_SHA_STR,
                                                   "develop")), 1)
@@ -302,7 +302,7 @@ class GreenLightTest(unittest.TestCase):
 class TargetTest(unittest.TestCase):
     """Check which commands count as creating a pull request."""
 
-    @covers("LLPR-00021")
+    @covers("LLPR-00010")
     def test_targets(self) -> None:
         """Base and head are read, and other commands give None.
 
@@ -376,7 +376,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", message_str)
 
-    @covers("LLPR-00021")
+    @covers("LLPR-00010")
     def test_code_branch_has_no_problem(self) -> None:
         """A branch that changes code is ready.
 
@@ -389,9 +389,9 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(
             branch_problems("develop", "HEAD", self.folder_str), [])
 
-    @covers("LLPR-00070")
+    @covers("LLPR-00038")
     def test_a_matrix_file_is_no_problem(self) -> None:
-        """No rule guards a matrix file any more (LLPR-00070).
+        """No rule guards a matrix file any more (LLPR-00038).
 
         Inputs: none.
         Outputs: none.
@@ -402,7 +402,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(
             branch_problems("develop", "HEAD", self.folder_str), [])
 
-    @covers("LLPR-00085", "LLPR-00077")
+    @covers("LLPR-00046", "LLPR-00041")
     def test_expected_entries_come_from_the_list_and_the_run(self) -> None:
         """The list of the head and the environment Fail* of the run.
 
@@ -417,7 +417,7 @@ class BranchProblemsTest(unittest.TestCase):
             expected_entries("HEAD", self.folder_str, FAIL_STAR_MATRIX_STR),
             [NOT_IMPLEMENTED_ENTRY_STR, ENVIRONMENT_ENTRY_STR])
 
-    @covers("LLPR-00085")
+    @covers("LLPR-00046")
     def test_hook_reads_the_description_file(self) -> None:
         """The hook finds the description in -F body=@ and --body-file.
 
@@ -434,7 +434,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(command_body("gh pr create --body 'x'",
                                       self.folder_str), "")
 
-    @covers("LLPR-00021")
+    @covers("LLPR-00010")
     def test_branch_behind_develop_is_a_problem(self) -> None:
         """A newer develop is a problem into develop, not into main.
 
@@ -454,7 +454,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(
             branch_problems("main", "feature", self.folder_str), [])
 
-    @covers("LLPR-00087")
+    @covers("LLPR-00048")
     def test_release_raises_the_version_number(self) -> None:
         """Into main, the head's number must be greater than main's.
 
@@ -471,9 +471,9 @@ class BranchProblemsTest(unittest.TestCase):
                                                self.folder_str)
                 self.assertEqual(bool(problem_list), problem_b)
                 if problem_b:
-                    self.assertIn("LLPR-00087", problem_list[0])
+                    self.assertIn("LLPR-00048", problem_list[0])
 
-    @covers("LLPR-00088")
+    @covers("LLPR-00049")
     def test_develop_branch_raises_the_version_by_0_001(self) -> None:
         """Into develop, the head holds exactly the number of develop
         plus 0.001, compared as decimals.
@@ -491,10 +491,10 @@ class BranchProblemsTest(unittest.TestCase):
                                                self.folder_str)
                 self.assertEqual(bool(problem_list), problem_b)
                 if problem_b:
-                    self.assertIn("LLPR-00088", problem_list[0])
+                    self.assertIn("LLPR-00049", problem_list[0])
                     self.assertIn("1.001", problem_list[0])
 
-    @covers("LLPR-00087", "LLPR-00088")
+    @covers("LLPR-00048", "LLPR-00049")
     def test_version_compared_with_the_base_commit(self) -> None:
         """With the base commit given, as CI gives it, the check after the
         merge still compares with the base before the merge.
@@ -517,7 +517,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(branch_problems("develop", "HEAD", self.folder_str,
                                          base_commit_str), [])
 
-    @covers("LLPR-00088", "LLPR-00021", "LLPR-00025")
+    @covers("LLPR-00049", "LLPR-00010", "LLPR-00027")
     def test_reviewer_develop_moved_after_the_branch(self) -> None:
         """When develop gets another merge after the branch set its
         number, the branch is behind and its number is no longer develop
@@ -541,14 +541,14 @@ class BranchProblemsTest(unittest.TestCase):
         self.git("update-ref", "refs/remotes/origin/develop", "HEAD")
         self.git("checkout", "-q", "feature")
         problem_list = branch_problems("develop", "HEAD", self.folder_str)
-        self.assertTrue(any("LLPR-00088" in problem_str
+        self.assertTrue(any("LLPR-00049" in problem_str
                             for problem_str in problem_list))
         # Against the older base commit the version passes, and the
-        # branch is still behind develop (LLPR-00021).
+        # branch is still behind develop (LLPR-00010).
         problem_list = branch_problems("develop", "HEAD", self.folder_str,
                                        first_commit_str)
         self.assertTrue(problem_list)
-        self.assertFalse(any("LLPR-00088" in problem_str
+        self.assertFalse(any("LLPR-00049" in problem_str
                              for problem_str in problem_list))
         subprocess.run(["git", "-C", self.folder_str, "-c", "user.name=t",
                         "-c", "user.email=t@t", "merge", "-q",
@@ -558,7 +558,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(
             branch_problems("develop", "HEAD", self.folder_str), [])
 
-    @covers("LLPR-00087", "LLPR-00089")
+    @covers("LLPR-00048", "LLPR-00050")
     def test_unreadable_or_unhealthy_version_fails_a_release(self) -> None:
         """A missing or unhealthy file, on either side, fails the release.
 
@@ -569,7 +569,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.commit("unhealthy")
         problem_list = branch_problems("main", "HEAD", self.folder_str)
         self.assertEqual(len(problem_list), 1)
-        self.assertIn("LLPR-00089", problem_list[0])
+        self.assertIn("LLPR-00050", problem_list[0])
         self.git("rm", "-q", VERSION_PATH_STR)
         self.commit("missing")
         problem_list = branch_problems("main", "HEAD", self.folder_str)
@@ -582,7 +582,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(len(problem_list), 1)
         self.assertIn("of main can't be read", problem_list[0])
 
-    @covers("LLPR-00081", "LLPR-00084")
+    @covers("LLPR-00043", "LLPR-00045")
     def test_listed_hlfr_is_a_problem_only_into_main(self) -> None:
         """An HLFR in tests/not_implemented.txt can't go into main.
 
@@ -600,7 +600,7 @@ class BranchProblemsTest(unittest.TestCase):
         self.assertEqual(len(problem_list), 1)
         self.assertIn("HLFR-00014", problem_list[0])
 
-    @covers("LLPR-00070")
+    @covers("LLPR-00038")
     def test_hash_follows_the_files(self) -> None:
         """The hash that the matrix shows changes with the files tested.
 

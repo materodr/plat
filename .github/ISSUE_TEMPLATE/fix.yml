@@ -1,5 +1,5 @@
 name: Fix
-description: Report a bug and track its fix (LLPR-00003, LLPR-00010).
+description: Report a bug and track its fix (LLPR-00002, LLPR-00006).
 title: "[Fix]: "
 labels: ["fix"]
 body:
@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Fill in the bug description, severity and reproduction steps when you open the issue.
-        Fill in the solution, testing and evidence before the pull request is merged (LLPR-00008).
+        Fill in the solution, testing and evidence before the pull request is merged (LLPR-00004).
 
   - type: textarea
     id: bug_description
@@ -21,7 +21,7 @@ body:
     id: severity
     attributes:
       label: Severity
-      description: How severe is the bug? (LLPR-00010)
+      description: How severe is the bug? (LLPR-00006)
       options:
         - low
         - medium
@@ -45,7 +45,7 @@ body:
     id: questions_and_answers
     attributes:
       label: Questions and answers
-      description: Each batch of the implementer's questions to the owner, with the neighbouring cases each one also settles, the owner's answers and the date (LLPR-00028, LLPR-00026). The reviewer reads them here (LLPR-00043).
+      description: Each batch of the implementer's questions to the owner, with the neighbouring cases each one also settles, the owner's answers and the date (LLPR-00015, LLPR-00013). The reviewer reads them here (LLPR-00025).
     validations:
       required: false
 
