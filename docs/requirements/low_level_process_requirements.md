@@ -688,17 +688,13 @@ The result of the requirements quality test (LLPR-00106) must be added to the pu
 
 ## HLPR-00016 English
 
-### LLPR-00108 Language of the requirements
-All the requirements must be written in English.
+### LLPR-00108 Language of the project texts
+Every requirement, GitHub issue, pull request and Markdown file of the project must be written in English.
 
 *Parent: HLPR-00016*
 
-### LLPR-00109 Language of issues and pull requests
-All GitHub issues and pull requests must be written in English.
+### LLPR-00109 DELETED
+DELETED
 
-*Parent: HLPR-00016*
-
-### LLPR-00110 Language of Markdown files
-All the Markdown (`.md`) files in the repository must be written in English.
-
-*Parent: HLPR-00016*
+### LLPR-00110 DELETED
+DELETED
