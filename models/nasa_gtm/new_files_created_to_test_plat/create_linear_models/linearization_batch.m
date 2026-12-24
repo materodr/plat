@@ -52,7 +52,6 @@ pitch_surface = 'stab';   % 'stab': the stabilizer trims, with the elevators at 
 model          = 'gtm_design';
 batch_folder   = fileparts(mfilename('fullpath'));
 output_folder  = fullfile(batch_folder,'linear_models');
-start_folder   = pwd;
 
 addpath(batch_folder,fileparts(batch_folder));
 if ~isfolder(output_folder), mkdir(output_folder); end
@@ -95,11 +94,9 @@ try
     end
 catch problem
     bdclose(model);
-    cd(start_folder);
     rethrow(problem);
 end
 bdclose(model);
-cd(start_folder);
 fprintf('%d of %d linear models saved in %s\n', ...
     size(grid,1)-skipped,size(grid,1),output_folder);
 

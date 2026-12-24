@@ -6,13 +6,13 @@ NASA's model is in `../GTM_DesignSim`, a link (git submodule) to [nasa/GTM_Desig
 
 ## Use
 
-Start each of these from this folder in MATLAB:
+In MATLAB, go to this folder and type any of these:
 
 - `setup_gtm`, then `example1`: opens the trimmed model and runs NASA's first example;
 - `plot_envelopes`: draws the weight and CG envelope, with the numbers of the load cases, and the altitude and speed envelope;
-- `cd create_linear_models`, then `linearization_batch`: writes one `.mat` file for each point of the grid into `linear_models`. Git ignores these files.
+- `run create_linear_models/linearization_batch`: writes one `.mat` file for each point of the grid into `linear_models`. Git ignores these files.
 
-`setup_gtm` opens a temporary copy of the model and moves MATLAB to its folder. Before you run `setup_gtm` or `linearization_batch` again, close the model with `bdclose('gtm_design')` and come back to this folder.
+`setup_gtm` opens a temporary copy of the model and adds it to MATLAB's search path. MATLAB stays in this folder, and NASA's files are not changed. Before you run `setup_gtm` or `linearization_batch` again, close the model with `bdclose('gtm_design')`.
 
 The models are valid only in flight with the landing gear up.
 

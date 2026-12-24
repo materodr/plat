@@ -13,8 +13,10 @@ function [trimcond,err,folder] = setup_gtm(target)
 % version. This function downloads that version when it is missing.
 %
 % It makes a temporary copy of NASA's folder, puts the modified model in it and
-% goes to it, so the files here and NASA's stay as they are. To keep changes
-% made to the model, save it elsewhere.
+% adds it to the search path, so the files here and NASA's stay as they are and
+% MATLAB stays in its current folder. To keep changes made to the model, save it
+% elsewhere. The files that Simulink generates go to the temporary copy for the
+% rest of the session.
 %
 % The model is open under the name gtm_design, which NASA's functions need.
 %
@@ -34,27 +36,28 @@ if bdIsLoaded(model)
 end
 
 here   = fileparts(mfilename('fullpath'));
-start  = pwd;
-folder = tempname;
+folder = [tempname '_plat_gtm'];
 fetch_nasa_model(here);
 [copied,message] = copyfile( ...
     fullfile(here,'..','GTM_DesignSim','gtm_design'),folder);
 assert(copied,'setup_gtm:copyFailed','NASA''s folder was not copied: %s',message);
 copyfile(fullfile(here,'gtm_design_plat.slx'),fullfile(folder,'gtm_design.slx'),'f');
 copyfile(fullfile(here,'linmodel.m'),fullfile(folder,'mfiles','linmodel.m'),'f');
-% The last folders added come first, so an older copy is never used
+% Take the copy of an earlier run out of the search path
+on_path = strsplit(path,pathsep);
+earlier = on_path(contains(on_path,'_plat_gtm'));
+if ~isempty(earlier), rmpath(earlier{:}); end
 addpath(here,genpath(fullfile(folder,'config')),fullfile(folder,'mfiles'), ...
-    fullfile(folder,'obj'),fullfile(folder,'libs'));
-cd(folder);
+    fullfile(folder,'obj'),fullfile(folder,'libs'),folder);
+Simulink.fileGenControl('set','CacheFolder',folder,'CodeGenFolder',folder);
 
 try
-    load_system(model);
+    load_system(fullfile(folder,[model '.slx']));
     loadmws(init_design('GTM_T2'),model);
     [trimmed,~,trimcond,err] = trimgtm(target,'elev',1);
     loadmws(trimmed,model);
 catch problem
     bdclose(model);
-    cd(start);
     rethrow(problem);
 end
 if usejava('desktop'), open_system(model); end
