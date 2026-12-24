@@ -5,7 +5,7 @@ name: Tests
 # A pull request runs every test (LLPR-00031) when it changes
 # a file of the list of LLPR-00031, and a release pull request from
 # develop into main always does. Otherwise the "changes" job decides to
-# skip the shard jobs (LLPR-00031); the "tests" job still
+# skip the tests (LLPR-00031); the "tests" job still
 # reports success, so the required check never blocks a merge. Only an
 # explicit decision "false" skips: a crash of the decision runs
 # everything. CI runs only on pull requests: the run of a pull request
@@ -15,19 +15,15 @@ name: Tests
 # several comments when it is too long for one; the matrix posted on the
 # release pull request is the record of the release (LLPR-00036).
 #
-# LLPR-00032: the tests run in parallel shard jobs, each test
-# in exactly one shard, balanced by tests/ci_test_durations.json
-# (tests/ci_shards.py). The "tests" job collects the results of every
-# shard, builds the one test matrix and is the check that the rulesets
-# require. GitHub names a matrix job "<name> (<value>)", so the shard
-# jobs have other names, and "tests" runs also when a shard fails,
-# because a job skipped by its condition would count as a success.
-# The number of shards is the length of the shard list below.
+# The "tests" job runs every test in one job and is the check that the
+# rulesets require. The suite takes about 13 s, so it isn't split; how
+# the tests are run is a choice of this workflow, not of the
+# requirements.
 on:
   pull_request:
 
 # LLPR-00051: a new commit on the branch of a pull request cancels every
-# job of the run of the earlier commit (changes, the shards and tests),
+# job of the run of the earlier commit,
 # and the green-light check sends the work back to the implementer
 # (LLPR-00027).
 concurrency:
@@ -39,8 +35,7 @@ permissions:
   pull-requests: write   # post the test matrix on pull requests
 
 jobs:
-  # LLPR-00031: decides once, for every shard,
-  # whether every test runs.
+  # LLPR-00031: decides whether every test runs.
   changes:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -69,7 +64,7 @@ jobs:
       # tests/ci_changed_files.py compares the head of the pull request
       # with its base and writes full_suite=true or false. pipefail makes
       # a crash of the script fail this step instead of hiding behind
-      # tee; the step may fail (continue-on-error), and the shards run
+      # tee; the step may fail (continue-on-error), and the tests run
       # unless the decision is exactly "false", so a crash runs every
       # test.
       - name: Decide whether every test runs
@@ -96,116 +91,14 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # LLPR-00032: one shard of the tests. Runs also when the "changes" job
-  # failed, so that a crash of the decision runs every test.
-  test-shard:
-    name: test shard ${{ matrix.shard }} of ${{ strategy.job-total }}
-    needs: changes
-    if: >-
-      ${{ !cancelled() && github.event_name == 'pull_request' &&
-      needs.changes.outputs.full_suite != 'false' }}
-    runs-on: ubuntu-latest
-    strategy:
-      # Every shard runs to its end, so that the matrix shows every
-      # failed test, not only those of the first shard that failed.
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    env:
-      QT_QPA_PLATFORM: offscreen
-    steps:
-      - uses: actions/checkout@v4
-
-      # Issue #308 of pitangas_plot: not fetch-depth 0, which fetches
-      # every branch. The whole history of the checked-out
-      # merge commit (so the head commit of the pull request too) and the
-      # base branch as origin/<base> are what tests/ci_changed_files.py,
-      # tests/check_pr_ready.py and tests/check_requirement_review.py
-      # compare.
-      - name: Fetch the history and the base branch
-        env:
-          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
-        run: |
-          git fetch --no-tags --unshallow origin \
-            "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
-
-      # Issue #274: the downloaded packages (PyQt6, ...) are cached
-      # between runs, under a key made from requirements*.txt.
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements*.txt
-
-      - name: Install system libraries for Qt
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 \
-            libfontconfig1 libdbus-1-3
-
-      # LLPR-00040: on a pull request into develop only, when PyQt6 can't
-      # be installed on the runner of this shard, the other packages are
-      # still installed and the tests of this shard that need it are
-      # shown as Fail* (--environment-limit),
-      # with a justification that names the failed install. The "tests"
-      # job carries it into the matrix. Into any other branch, and for
-      # any other failed install, the shard fails (LLPR-00043).
-      - name: Install Python packages
-        env:
-          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
-        run: |
-          python -m pip install --upgrade pip
-          if pip install -r requirements.txt; then exit 0; fi
-          if [ "$BASE_BRANCH" != "develop" ]; then
-            echo "::error title=Install failed::pip install failed, and the environment Fail* is accepted only into develop (LLPR-00043, LLPR-00040)"
-            exit 1
-          fi
-          grep -viE '^pyqt6\b' requirements.txt > requirements_core.txt
-          pip install -r requirements_core.txt
-          failed_install_str=""
-          for package_str in PyQt6; do
-            requirement_str=$(grep -iE "^$package_str\b" requirements.txt | cut -d' ' -f1)
-            pip install "$requirement_str" || failed_install_str="$failed_install_str $package_str"
-          done
-          if [ -n "$failed_install_str" ]; then
-            echo "PLAT_ENVIRONMENT_LIMIT=pip install of${failed_install_str} failed on the GitHub runner of shard ${{ matrix.shard }}." >> "$GITHUB_ENV"
-            echo "::warning title=Environment limit::pip install of${failed_install_str} failed; those tests are shown as Fail*"
-          fi
-
-      # --require-qt fails the shard instead of letting the GUI tests
-      # skip, unless the install step set PLAT_ENVIRONMENT_LIMIT
-      # (LLPR-00040). h5py isn't a library of the app yet (#12), so the
-      # HDF5 tests skip. The shard prints its 30
-      # slowest tests; the "tests" job prints those of the whole run.
-      - name: Run the tests of this shard
-        run: |
-          option_list=()
-          if [ -n "$PLAT_ENVIRONMENT_LIMIT" ]; then
-            option_list+=(--environment-limit "$PLAT_ENVIRONMENT_LIMIT")
-          fi
-          mkdir -p shard_results
-          python tests/build_test_matrix.py --require-qt \
-            --shard "${{ matrix.shard }}/${{ strategy.job-total }}" \
-            --results-output "shard_results/shard_${{ matrix.shard }}.json" \
-            "${option_list[@]}"
-
-      - name: Upload the results of this shard
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-${{ matrix.shard }}
-          path: shard_results/*.json
-          if-no-files-found: ignore
-          # #439: kept 4 days, so that the artifacts stay below the quota.
-          retention-days: 4
-
-  # LLPR-00032: the check that the rulesets require. It collects every
-  # shard, builds the one matrix, posts it, uploads the "test-matrix"
-  # artifact and runs tests/check_pr_ready.py on it. It runs whatever
-  # the shards did, unless the run is cancelled, and fails when a shard
-  # didn't succeed, except when the "changes" job decided to skip them.
+  # The check that the rulesets require. It runs every test unless the
+  # "changes" job decided to skip them (LLPR-00031), builds the matrix,
+  # posts it, uploads the "test-matrix" artifact and runs
+  # tests/check_pr_ready.py on it. It runs also when the "changes" job
+  # failed, so that a crash of the decision runs every test, and then
+  # fails at its end.
   tests:
-    needs: [changes, test-shard]
+    needs: changes
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     env:
@@ -228,18 +121,14 @@ jobs:
           git fetch --no-tags --unshallow origin \
             "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
 
-      # No pip cache here: setup-python gives every job of the run the
-      # same cache key, and the first job to finish saves its cache, so
-      # this job, which installs only pycodestyle, would hide the
-      # packages of the
-      # shards. The "changes" job doesn't cache either, for the same
-      # reason.
+      # The downloaded packages (PyQt6, ...) are cached between runs,
+      # under a key made from requirements*.txt (#274).
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
 
-      # Merging the shards needs only the standard library, so only the
-      # PEP 8 checker is installed.
       - name: Install the PEP 8 checker
         run: |
           python -m pip install --upgrade pip
@@ -249,31 +138,63 @@ jobs:
       - name: Check PEP 8
         run: python -m pycodestyle src tests
 
-      - name: Download the results of every shard
+      - name: Install system libraries for Qt
         if: env.FULL_SUITE != 'false'
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          pattern: test-results-*
-          path: shard_results
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 \
+            libfontconfig1 libdbus-1-3
 
-      # LLPR-00032: builds the matrix from every shard's
-      # results and fails when a shard reported nothing, a test ran in no
-      # shard or in two, or a test failed. On a pull request, --base and
-      # --head also fail the run when an HLFR that the branch affects has
-      # no test (LLPR-00035). It prints the 30 slowest tests of the whole
-      # run and writes the measured seconds of each module, ready to
-      # replace tests/ci_test_durations.json.
-      - name: Build the test matrix from every shard
+      # LLPR-00040: on a pull request into develop only, when PyQt6 can't
+      # be installed on the runner, the other packages are
+      # still installed and the tests that need it are
+      # shown as Fail* (--environment-limit),
+      # with a justification that names the failed install. Into any other
+      # branch, and for any other failed install, the job fails
+      # (LLPR-00043).
+      - name: Install Python packages
+        if: env.FULL_SUITE != 'false'
+        env:
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+        run: |
+          python -m pip install --upgrade pip
+          if pip install -r requirements.txt; then exit 0; fi
+          if [ "$BASE_BRANCH" != "develop" ]; then
+            echo "::error title=Install failed::pip install failed, and the environment Fail* is accepted only into develop (LLPR-00043, LLPR-00040)"
+            exit 1
+          fi
+          grep -viE '^pyqt6\b' requirements.txt > requirements_core.txt
+          pip install -r requirements_core.txt
+          failed_install_str=""
+          for package_str in PyQt6; do
+            requirement_str=$(grep -iE "^$package_str\b" requirements.txt | cut -d' ' -f1)
+            pip install "$requirement_str" || failed_install_str="$failed_install_str $package_str"
+          done
+          if [ -n "$failed_install_str" ]; then
+            echo "PLAT_ENVIRONMENT_LIMIT=pip install of${failed_install_str} failed on the GitHub runner." >> "$GITHUB_ENV"
+            echo "::warning title=Environment limit::pip install of${failed_install_str} failed; those tests are shown as Fail*"
+          fi
+
+      # LLPR-00036, LLPR-00037: runs every test and builds the matrix.
+      # --require-qt fails the run instead of letting the GUI tests skip,
+      # unless the install step set PLAT_ENVIRONMENT_LIMIT (LLPR-00040).
+      # h5py isn't a library of the app yet (#12), so the HDF5 tests
+      # skip. On a pull request, --base and --head also fail the run when
+      # an HLFR that the branch affects has no test (LLPR-00035). It
+      # prints the 30 slowest tests.
+      - name: Run every test and build the test matrix
         if: env.FULL_SUITE != 'false'
         env:
           HEAD_COMMIT: ${{ github.event.pull_request.head.sha }}
         run: |
-          mkdir -p shard_results
-          python tests/build_test_matrix.py --from-results shard_results \
+          option_list=()
+          if [ -n "$PLAT_ENVIRONMENT_LIMIT" ]; then
+            option_list+=(--environment-limit "$PLAT_ENVIRONMENT_LIMIT")
+          fi
+          python tests/build_test_matrix.py --require-qt \
             --output test_matrix_ci.md \
-            --durations-output test_durations.json \
-            --base "$BASE_BRANCH" --head "$HEAD_COMMIT"
+            --base "$BASE_BRANCH" --head "$HEAD_COMMIT" \
+            "${option_list[@]}"
 
       # LLPR-00003, LLPR-00033, LLPR-00043: the branch is up to date;
       # the matrix of this run shows no failed test; into main it shows no Fail* of
@@ -359,35 +280,16 @@ jobs:
           # #439: kept 4 days, so that the artifacts stay below the quota.
           retention-days: 4
 
-      - name: Upload the test durations
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-durations
-          path: test_durations.json
-          if-no-files-found: ignore
-          # #439: kept 4 days, so that the artifacts stay below the quota.
-          retention-days: 4
-
-      # LLPR-00032: fails "tests" when the "changes" job or a shard job
-      # didn't succeed. The shards may be skipped only when the "changes"
-      # job decided exactly "false" (LLPR-00031).
-      - name: Check that every shard succeeded
+      # LLPR-00031: fails "tests" when the "changes" job didn't
+      # succeed, after the tests ran anyway.
+      - name: Check that the changes job succeeded
         if: always()
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
-          SHARDS_RESULT: ${{ needs.test-shard.result }}
         run: |
-          echo "changes: $CHANGES_RESULT, shards: $SHARDS_RESULT, full_suite: $FULL_SUITE"
+          echo "changes: $CHANGES_RESULT, full_suite: $FULL_SUITE"
           if [ "$CHANGES_RESULT" != "success" ]; then
-            echo "::error title=Changes job failed (LLPR-00032)::the changes job ended with $CHANGES_RESULT"
-            exit 1
-          fi
-          if [ "$FULL_SUITE" = "false" ] && [ "$SHARDS_RESULT" = "skipped" ]; then
-            exit 0
-          fi
-          if [ "$SHARDS_RESULT" != "success" ]; then
-            echo "::error title=Shard failed (LLPR-00032)::the shard jobs ended with $SHARDS_RESULT"
+            echo "::error title=Changes job failed (LLPR-00031)::the changes job ended with $CHANGES_RESULT"
             exit 1
           fi
 
@@ -418,7 +320,10 @@ jobs:
         run: |
           changed=$(git diff --name-only "origin/$BASE_BRANCH...$HEAD_COMMIT" -- \
             docs/requirements tests/check_requirements.py)
-          if [ -n "$changed" ]; then
+          if [ "$BASE_BRANCH" != "develop" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Requirement checks skipped (LLPR-00045)::only pull requests into develop run them"
+          elif [ -n "$changed" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"

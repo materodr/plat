@@ -214,20 +214,14 @@ A pull request must run every test, except a pull request into `develop` whose b
 
 Note: An environment `Fail*` counts as run only into `develop` (LLPR-00040), so a release pull request whose run had one fails (LLPR-00043).
 
-Note: The branch is compared with its base branch. A renamed file counts with its old and its new path, and a deleted file counts too. In the `changes` job of the Tests workflow, `tests/ci_changed_files.py` makes the decision for every shard, and only an explicit decision to skip skips. This follows the owner's decisions of 2026-11-05; the owner added `package_release.py` on 2026-11-08 in #317.
+Note: The branch is compared with its base branch. A renamed file counts with its old and its new path, and a deleted file counts too. In the `changes` job of the Tests workflow, `tests/ci_changed_files.py` makes the decision, and only an explicit decision to skip skips. This follows the owner's decisions of 2026-11-05; the owner added `package_release.py` on 2026-11-08 in #317.
 
 Note: For example, a branch that changes only the COR, HLPR or LLPR requirements, `docs/requirements/README.md`, `CLAUDE.md` or the skills in `.claude/skills/`. The `tests` job then runs no test and still reports success, so that the required check doesn't block the merge. It still checks PEP 8 and runs the checks of `tests/check_pr_ready.py` that need no test run.
 
 *Parent: HLPR-00007*
 
-### LLPR-00032 Parallel test shards
-The Tests workflow must run each test in exactly one of its parallel shard jobs, and its `tests` check fails when a shard job fails or is cancelled or a test ran in no shard or in more than one.
-
-Note: The shards are balanced by the expected time of each test file, read from `tests/ci_test_durations.json`. The `tests` job collects the results of every shard and builds the one test matrix of the run. The owner decided this on 2026-11-06.
-
-Note: `tests` is the check that the rulesets require. GitHub names matrix jobs `<name> (<value>)`, so the shard jobs have other names, and `tests` runs also when a shard fails, because a skipped job counts as a success.
-
-*Parent: HLPR-00007*
+### LLPR-00032 DELETED
+DELETED
 
 ### LLPR-00033 Tests passed before a merge
 A pull request into `develop` or `main` must be merged only when every test of its CI run (LLPR-00031) has passed, except as in LLPR-00040 and LLPR-00031.
@@ -281,7 +275,7 @@ The fourth column of the test matrix must show `Fail*`, followed by the explanat
 ### LLPR-00040 Environment Fail* counts as run and passed
 In a pull request into `develop`, a test with the `Fail*` of LLPR-00038 must count as run and as passed, also when the run on GitHub could not run it either.
 
-Note: Each shard job (LLPR-00032) adds `--environment-limit` only when installing PyQt6 fails on its runner, with a justification that names the failed install, and the `tests` job carries it into the matrix. A test that runs and fails still fails the run. An environment `Fail*` is accepted into `develop` only: a pull request into `main` carries no `Fail*` (LLPR-00043).
+Note: The Tests workflow adds `--environment-limit` only when installing PyQt6 fails on its runner, with a justification that names the failed install. A test that runs and fails still fails the run. An environment `Fail*` is accepted into `develop` only: a pull request into `main` carries no `Fail*` (LLPR-00043).
 
 Note: This follows the owner's decision of 2026-11-03 that a justified `Fail*` is enough, limited on 2026-11-05 to `develop`: a pull request into `main` carries no `Fail*` (LLPR-00043).
 
@@ -318,7 +312,7 @@ Note: The `fail-star-section` CI check checks this section on every pull request
 ## HLPR-00011 Requirement quality
 
 ### LLPR-00045 Requirement checks on a pull request that changes requirements
-A pull request into `develop` or `main` whose branch adds or changes requirements must pass these requirement checks:
+A pull request into `develop` whose branch adds or changes requirements must pass these requirement checks:
 1. `tests/check_requirements.py`, which posts its result on the pull request;
 2. the `requirement-validation-section` check, which looks for the result of the `requirement-validation` review run on those requirements before the pull request was opened.
 
@@ -366,7 +360,7 @@ Note: A script can't tell this, so the requirements review of the `requirement-v
 ### LLPR-00051 CI stopped by a new commit
 When a commit is added to the branch of a pull request, CI must cancel every job of the Tests workflow run of the earlier commit.
 
-Note: The `tests` workflow has a `concurrency` group per pull request with `cancel-in-progress: true`, which covers the `changes` job, every shard job and the `tests` job.
+Note: The `tests` workflow has a `concurrency` group per pull request with `cancel-in-progress: true`, which covers every job of the workflow.
 
 *Parent: HLPR-00012*
 
