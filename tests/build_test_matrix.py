@@ -489,7 +489,6 @@ def build_matrix(test_status_list: list, hash_str: str = "",
         extra_text_str: the text of --environment-limit, maybe empty.
         qt_available_b: whether the runs had PyQt6; by default, whether
             this run has it.
-            that merges them (LLPR-00032), which needs no PyQt6 itself.
     Outputs: a tuple (markdown text, list of LLFR IDs without tests).
         The text holds the Fail* section (LLPR-00044) above the table
         when there is a Fail*.
