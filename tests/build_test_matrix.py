@@ -7,13 +7,6 @@ Usage:
                                       [--require-h5py]
                                       [--environment-limit [TEXT]]
                                       [--base BRANCH --head COMMIT]
-    python tests/build_test_matrix.py --shard K/N --results-output FILE
-                                      [--require-qt] [--require-h5py]
-                                      [--environment-limit [TEXT]]
-    python tests/build_test_matrix.py --from-results FOLDER
-                                      [--output PATH]
-                                      [--durations-output FILE]
-                                      [--base BRANCH --head COMMIT]
 
 The matrix has one row per HLFR with four columns:
 1. the HLFR (LLPR-00037);
@@ -53,21 +46,11 @@ table, and the script prints that section, ready to paste at the top of
 the pull request description, or the section with the single entry
 `none` when there is no Fail* (LLPR-00044).
 
-Parallel shards (LLPR-00032): with --shard K/N the script
-runs only the test modules of shard K of N (tests/ci_shards.py) and
-writes their statuses and timings to the JSON file of
---results-output, with no matrix; it exits with code 1 when one of its
-tests fails. With --from-results the script runs no test: it reads the
-shard files below FOLDER, checks that every shard reported and that
-every test ran in exactly one shard, and builds the matrix from them,
-with the same checks as a whole run. --durations-output then writes the
-measured seconds of each module, ready to replace
-tests/ci_test_durations.json. Every run prints the 30 slowest tests.
+Every run prints the 30 slowest tests.
 
-CI runs the shards and then this script with --from-results and
---output test_matrix_ci.md, and posts that file on each pull request;
-the matrix posted on the release pull request is the record of the
-release (LLPR-00036). Run locally, the script writes
+CI runs this script with --output test_matrix_ci.md, and posts that
+file on each pull request; the matrix posted on the release pull request
+is the record of the release (LLPR-00036). Run locally, the script writes
 test_matrix_local.md at the repository root by default, which git
 ignores.
 """
@@ -77,7 +60,6 @@ import os
 import re
 import subprocess
 import sys
-import time
 import unittest
 
 TESTS_FOLDER_STR = os.path.dirname(os.path.abspath(__file__))
@@ -85,7 +67,6 @@ REPOSITORY_ROOT_STR = os.path.dirname(TESTS_FOLDER_STR)
 if REPOSITORY_ROOT_STR not in sys.path:
     sys.path.insert(0, REPOSITORY_ROOT_STR)
 
-from tests import ci_shards  # noqa
 from tests.check_pr_ready import (  # noqa
     ENVIRONMENT_ENTRY_START_STR, FAIL_STAR_HEADING_STR, FAIL_STAR_STR,
     MAIN_BRANCH_STR, NO_FAIL_STAR_SECTION_STR, NOT_IMPLEMENTED_TEXT_STR,
@@ -110,6 +91,8 @@ PARENT_PATTERN_STR = r"^\*Parent: (.+)\*$"
 PASSED_STR = "passed"
 FAILED_STR = "failed"
 SKIPPED_STR = "skipped"
+# How many of the slowest tests each run prints.
+SLOWEST_COUNT_I = 30
 NOT_IMPLEMENTED_PATH_STR = os.path.join(TESTS_FOLDER_STR,
                                         "not_implemented.txt")
 NOT_IMPLEMENTED_LINE_PATTERN_STR = r"^(HLFR-\d{5})\s+(\S.*)$"
@@ -173,13 +156,8 @@ class RecordingResult(unittest.TextTestResult):
         super().__init__(*argument_tuple, **keyword_dict)
         self.status_dict = {}
         self.skip_reason_dict = {}
-        # LLPR-00032: the timings that balance the shards and the list of
-        # the slowest tests. The time between the end of one test and the
-        # end of the next goes to the module of the next one, so that the
-        # module's imports and class set-ups count too.
+        # The durations of the tests, for the list of the slowest ones.
         self.test_seconds_list = []
-        self.module_seconds_dict = {}
-        self.last_stop_s = time.perf_counter()
 
     @property
     def status_list(self) -> list:
@@ -207,21 +185,6 @@ class RecordingResult(unittest.TextTestResult):
         if previous_tuple and previous_tuple[1] == FAILED_STR:
             return
         self.status_dict[test.id()] = (requirement_list, status_str)
-
-    def stopTest(self, test) -> None:
-        """Add the time since the previous test to the test's module.
-
-        Inputs:
-            test: the finished test.
-        Outputs: none.
-        """
-        super().stopTest(test)
-        now_s = time.perf_counter()
-        module_str = ci_shards.module_of(test)
-        self.module_seconds_dict[module_str] = (
-            self.module_seconds_dict.get(module_str, 0.0)
-            + now_s - self.last_stop_s)
-        self.last_stop_s = now_s
 
     def addDuration(self, test, elapsed_s: float) -> None:
         """Keep the duration of a test (Python 3.12 and later).
@@ -525,8 +488,7 @@ def build_matrix(test_status_list: list, hash_str: str = "",
             none by default.
         extra_text_str: the text of --environment-limit, maybe empty.
         qt_available_b: whether the runs had PyQt6; by default, whether
-            this run has it. The shards of a CI run tell it to the run
-            that merges them (LLPR-00032), which needs no PyQt6 itself.
+            this run has it.
     Outputs: a tuple (markdown text, list of LLFR IDs without tests).
         The text holds the Fail* section (LLPR-00044) above the table
         when there is a Fail*.
@@ -689,100 +651,26 @@ def marked_statuses(test_result, environment_limit_b: bool) -> list:
     return test_status_list
 
 
-def run_shard(shard_str: str, results_path_str: str,
-              environment_limit_b: bool, extra_text_str: str) -> int:
-    """Run the tests of one CI shard and write its results (LLPR-00032).
+def slowest_tests_report(test_seconds_list: list,
+                         count_i: int = SLOWEST_COUNT_I) -> str:
+    """Write the list of the slowest tests, in Markdown.
 
     Inputs:
-        shard_str: the shard as K/N.
-        results_path_str: the JSON file to write.
-        environment_limit_b: True when --environment-limit was given.
-        extra_text_str: the text of --environment-limit, maybe empty.
-    Outputs: the process exit code: 0 when every test of the shard
-        passed, 1 when one failed or the arguments are wrong.
+        test_seconds_list: a list of (test ID, seconds) pairs.
+        count_i: how many to list, 30 by default.
+    Outputs: a numbered list of the slowest tests with their seconds,
+        slowest first, then by test ID.
     """
-    try:
-        shard_index_i, shard_count_i = ci_shards.parse_shard(shard_str)
-    except ValueError as error:
-        print(error, file=sys.stderr)
-        return 1
-    if not results_path_str:
-        print("--shard needs --results-output.", file=sys.stderr)
-        return 1
-    test_list = ci_shards.iterate_tests(discover_suite())
-    suite, module_list, expected_s = ci_shards.select_shard(
-        test_list, shard_index_i, shard_count_i, ci_shards.read_durations())
-    print(f"Shard {shard_index_i} of {shard_count_i}: {len(module_list)} "
-          f"modules, {suite.countTestCases()} tests, about "
-          f"{expected_s:.0f} s expected.")
-    # unittest empties a suite while it runs it, so the planned tests are
-    # listed first.
-    planned_id_list = [test.id() for test in ci_shards.iterate_tests(suite)]
-    start_s = time.perf_counter()
-    test_result = run_suite(suite)
-    run_s = time.perf_counter() - start_s
-    test_status_list = marked_statuses(test_result, environment_limit_b)
-    test_seconds_list = test_seconds_of(test_result)
-    ci_shards.write_results(results_path_str, {
-        "shard_index": shard_index_i,
-        "shard_count": shard_count_i,
-        "discovered_test_ids": [test.id() for test in test_list],
-        "planned_test_ids": planned_id_list,
-        "modules": module_list,
-        "statuses": [list(status_tuple) for status_tuple
-                     in test_status_list],
-        "environment_text": extra_text_str if environment_limit_b else None,
-        "qt_available": QT_AVAILABLE_B,
-        "module_seconds": {module_str: round(seconds_s, 3)
-                           for module_str, seconds_s in sorted(
-                               test_result.module_seconds_dict.items())},
-        "test_seconds": [[test_id_str, round(seconds_s, 3)]
-                         for test_id_str, seconds_s in test_seconds_list],
-        "expected_seconds": round(expected_s, 1),
-        "run_seconds": round(run_s, 1)})
-    print(f"Shard results written to {results_path_str} ({run_s:.0f} s).")
-    print(ci_shards.slowest_tests_report(test_seconds_list))
-    failed_b = any(status_str == FAILED_STR
-                   for _, _, status_str in test_status_list)
-    return 1 if failed_b else 0
-
-
-def read_shard_results(folder_str: str, durations_path_str: str) -> tuple:
-    """Read the results of every CI shard (LLPR-00032).
-
-    Inputs:
-        folder_str: the folder of --from-results.
-        durations_path_str: the file of --durations-output, maybe empty.
-    Outputs: the tuple (statuses, environment limited, environment text,
-        PyQt6 available, problems): the merged (test ID, requirement
-        list, status) tuples, whether a shard ran with
-        --environment-limit, their joined texts, whether every shard had
-        PyQt6, and the problems of ci_shards.shard_problems, or of a file
-        that can't be read. Prints the timing report and writes the
-        durations file.
-    """
-    try:
-        result_list = ci_shards.read_results_folder(folder_str)
-    except (OSError, ValueError) as error:
-        return [], False, "", False, [str(error)]
-    problem_list = ci_shards.shard_problems(result_list)
-    environment_limit_b, extra_text_str = (
-        ci_shards.merged_environment_text(result_list))
-    report_str = ci_shards.timing_report(result_list)
-    print(report_str)
-    summary_path_str = os.environ.get("GITHUB_STEP_SUMMARY", "")
-    if summary_path_str:
-        with open(summary_path_str, "a", encoding="utf-8") as summary_file:
-            summary_file.write(report_str + "\n")
-    if durations_path_str:
-        with open(durations_path_str, "w",
-                  encoding="utf-8") as durations_file:
-            durations_file.write(ci_shards.durations_file_text(
-                ci_shards.merged_module_seconds(result_list)))
-    qt_available_b = bool(result_list) and all(
-        content_dict.get("qt_available") for content_dict in result_list)
-    return (ci_shards.merged_statuses(result_list), environment_limit_b,
-            extra_text_str, qt_available_b, problem_list)
+    slowest_list = sorted(test_seconds_list,
+                          key=lambda pair_tuple: (-pair_tuple[1],
+                                                  pair_tuple[0]))[:count_i]
+    line_list = [f"### The {count_i} slowest tests", ""]
+    for number_i, (test_id_str, seconds_s) in enumerate(slowest_list,
+                                                        start=1):
+        line_list.append(f"{number_i}. `{test_id_str}`: {seconds_s:.2f} s")
+    if not slowest_list:
+        line_list.append("No test duration was measured.")
+    return "\n".join(line_list) + "\n"
 
 
 def main() -> int:
@@ -799,25 +687,11 @@ def main() -> int:
                         default=None, metavar="TEXT")
     parser.add_argument("--base", default="")
     parser.add_argument("--head", default="")
-    parser.add_argument("--shard", default="", metavar="K/N")
-    parser.add_argument("--results-output", default="", metavar="FILE")
-    parser.add_argument("--from-results", default="", metavar="FOLDER")
-    parser.add_argument("--durations-output", default="", metavar="FILE")
     argument_namespace = parser.parse_args()
     environment_limit_b = argument_namespace.environment_limit is not None
     extra_text_str = argument_namespace.environment_limit or ""
-    if argument_namespace.shard and argument_namespace.from_results:
-        print("Give --shard or --from-results, not both.", file=sys.stderr)
+    if not check_libraries(argument_namespace, environment_limit_b):
         return 1
-    # The --from-results run runs no test, so it needs no library.
-    if (not argument_namespace.from_results
-            and not check_libraries(argument_namespace,
-                                    environment_limit_b)):
-        return 1
-    if argument_namespace.shard:
-        return run_shard(argument_namespace.shard,
-                         argument_namespace.results_output,
-                         environment_limit_b, extra_text_str)
     try:
         explanation_dict = read_not_implemented()
     except ValueError as error:
@@ -829,24 +703,15 @@ def main() -> int:
         print("tests/not_implemented.txt lists IDs that aren't HLFRs: "
               + ", ".join(unknown_list), file=sys.stderr)
         return 1
-    problem_list = []
-    qt_available_b = None
-    if argument_namespace.from_results:
-        (test_status_list, environment_limit_b, extra_text_str,
-         qt_available_b, problem_list) = read_shard_results(
-            argument_namespace.from_results,
-            argument_namespace.durations_output)
-    else:
-        test_result = run_all_tests()
-        test_status_list = marked_statuses(test_result, environment_limit_b)
-        print(ci_shards.slowest_tests_report(test_seconds_of(test_result)))
+    test_result = run_all_tests()
+    test_status_list = marked_statuses(test_result, environment_limit_b)
+    print(slowest_tests_report(test_seconds_of(test_result)))
     try:
         hash_str = source_hash("HEAD", REPOSITORY_ROOT_STR)
     except (OSError, subprocess.CalledProcessError):
         hash_str = ""
     matrix_str, untested_list = build_matrix(
-        test_status_list, hash_str, explanation_dict, extra_text_str,
-        qt_available_b)
+        test_status_list, hash_str, explanation_dict, extra_text_str)
     with open(argument_namespace.output, "w",
               encoding="utf-8") as matrix_file:
         matrix_file.write(matrix_str)
@@ -865,13 +730,6 @@ def main() -> int:
         print("LLFRs without tests: " + ", ".join(untested_list))
     failed_b = any(status_str == FAILED_STR
                    for _, _, status_str in test_status_list)
-    # LLPR-00032: a shard that didn't report, or a test that ran in no
-    # shard or in two, fails the run.
-    for problem_str in problem_list:
-        failed_b = True
-        print(f"Shard problem (LLPR-00032): {problem_str}", file=sys.stderr)
-        if os.environ.get("GITHUB_ACTIONS"):
-            print(f"::error title=Shard problem (LLPR-00032)::{problem_str}")
     if argument_namespace.base and not affected_hlfrs_have_tests(
             test_status_list, argument_namespace.base,
             argument_namespace.head, set(explanation_dict)):
