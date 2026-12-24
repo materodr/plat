@@ -1,4 +1,4 @@
-"""Tests of the matrix comments of a pull request (LLPR-00036): the split
+"""Tests of the matrix comments of a pull request (LLPR-00035): the split
 of a long matrix, and the step of the "tests" job that posts it."""
 
 import importlib.util
@@ -54,7 +54,7 @@ def strip_part(comment_str: str) -> str:
 class SplitMatrixTest(unittest.TestCase):
     """Check the split of a matrix into comments."""
 
-    @covers("LLPR-00036")
+    @covers("LLPR-00035")
     def test_short_matrix_is_one_comment(self) -> None:
         """A matrix that fits stays one comment, with no part line.
 
@@ -69,7 +69,7 @@ class SplitMatrixTest(unittest.TestCase):
         self.assertNotIn("part 1", comment_list[0])
         self.assertTrue(comment_list[0].endswith(matrix_str))
 
-    @covers("LLPR-00036")
+    @covers("LLPR-00035")
     def test_long_matrix_is_split_and_nothing_is_lost(self) -> None:
         """Every comment fits, names its part and repeats the table
         header; together they give back the whole matrix.
@@ -95,7 +95,7 @@ class SplitMatrixTest(unittest.TestCase):
                 rebuilt_str += part_str
         self.assertEqual(rebuilt_str, matrix_str)
 
-    @covers("LLPR-00036")
+    @covers("LLPR-00035")
     def test_real_limit_fits_github(self) -> None:
         """With the default limit, each comment stays under GitHub's
         262144 characters.
@@ -167,7 +167,7 @@ class PostStepTest(unittest.TestCase):
             return [line_str for line_str in log_file.read().splitlines()
                     if "--jq" not in line_str]
 
-    @covers("LLPR-00036")
+    @covers("LLPR-00035")
     def test_first_run_posts_one_comment(self) -> None:
         """With no earlier comment, one comment is created.
 
@@ -179,7 +179,7 @@ class PostStepTest(unittest.TestCase):
         self.assertIn("issues/7/comments", call_list[0])
         self.assertIn("matrix_comment_1.md", call_list[0])
 
-    @covers("LLPR-00036")
+    @covers("LLPR-00035")
     def test_later_run_updates_and_deletes_extra_comments(self) -> None:
         """A shorter matrix updates the first comment and deletes the
         comments of the earlier run that are left over.
@@ -196,7 +196,7 @@ class PostStepTest(unittest.TestCase):
         self.assertIn("comments/12", call_list[1])
         self.assertIn("comments/13", call_list[2])
 
-    @covers("LLPR-00036")
+    @covers("LLPR-00035")
     def test_long_matrix_posts_every_part(self) -> None:
         """A matrix longer than one comment posts each part, updating
         the earlier comment first.

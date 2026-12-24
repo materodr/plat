@@ -4,17 +4,17 @@ Usage:
     python tests/ci_changed_files.py --base BRANCH --head COMMIT
         [--github-output PATH]
 
-A pull request into develop runs every test when its branch changes a
+A pull request runs every test when its branch changes a
 file of the list of LLPR-00031: a file under src/, tests/ (the sample
 files of tests/user_tests included), bin/ or .github/workflows/, a
 build script (build_executable.py, rebuild_and_launch.py,
 package_release.py), a requirements*.txt file, or the HLFR or LLFR file.
 Otherwise the tests are skipped (LLPR-00031); the requirement checks
-run when a requirement file changed (LLPR-00045). src/version_counter is
+run when a requirement file changed (LLPR-00044). src/version_counter is
 outside the list of LLPR-00031, so a branch that changes only it skips
-the tests too (LLPR-00031).
-Every pull request into main, the release pull request from develop,
-runs every test (LLPR-00031).
+the tests too (LLPR-00031). The rule is the same into develop and into
+main: a release that changes none of those files has the same code as
+the release before it, which was already tested.
 
 The script compares the head of the pull request with its base branch
 and prints its decision and the changed files. With --github-output it
@@ -41,7 +41,6 @@ if REPOSITORY_ROOT_STR not in sys.path:
 from tests.find_affected_requirements import (  # noqa
     HIGH_LEVEL_PATH_STR, LOW_LEVEL_PATH_STR, run_git)
 
-MAIN_BRANCH_STR = "main"
 # LLPR-00031: the version file, which is left out of the list.
 VERSION_PATH_STR = "src/version_counter"
 # LLPR-00031: the folders, files and file patterns whose change runs every
@@ -63,7 +62,7 @@ def path_needs_full_suite(path_str: str) -> bool:
         leaves out src/version_counter.
     """
     # LLPR-00031: every pull request into develop raises the version
-    # (LLPR-00053), so the version file isn't code.
+    # (LLPR-00052), so the version file isn't code.
     if path_str == VERSION_PATH_STR:
         return False
     return (path_str.startswith(FULL_SUITE_FOLDER_TUPLE)
@@ -72,18 +71,17 @@ def path_needs_full_suite(path_str: str) -> bool:
                    for pattern_str in FULL_SUITE_PATTERN_TUPLE))
 
 
-def needs_full_suite(changed_path_list: list, base_str: str) -> bool:
+def needs_full_suite(changed_path_list: list) -> bool:
     """Tell whether a pull request runs every test.
 
     Inputs:
         changed_path_list: the files that the branch changes, added and
             deleted files included.
-        base_str: the branch the pull request goes into.
-    Outputs: True when no file changed, and always into main
-        (LLPR-00031). Into any other branch, False when every file is
-        outside the list of LLPR-00031, and True otherwise.
+    Outputs: True when no file changed (LLPR-00031). Otherwise, False
+        when every file is outside the list of LLPR-00031, and True
+        otherwise, into develop and into main alike.
     """
-    if not changed_path_list or base_str == MAIN_BRANCH_STR:
+    if not changed_path_list:
         return True
     return any(path_needs_full_suite(path_str)
                for path_str in changed_path_list)
@@ -121,7 +119,7 @@ def branch_needs_full_suite(base_str: str, head_str: str,
         changed_path_list = changed_paths(base_str, head_str, folder_str)
     except (OSError, subprocess.CalledProcessError):
         return True
-    return needs_full_suite(changed_path_list, base_str)
+    return needs_full_suite(changed_path_list)
 
 
 def main() -> int:
@@ -142,7 +140,7 @@ def main() -> int:
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"git can't list the changed files: {error}")
         changed_path_list = []
-    full_suite_b = needs_full_suite(changed_path_list, base_str)
+    full_suite_b = needs_full_suite(changed_path_list)
     for path_str in changed_path_list:
         mark_str = "runs tests" if path_needs_full_suite(path_str) else "-"
         print(f"{mark_str:>10}  {path_str}")
@@ -151,7 +149,7 @@ def main() -> int:
     else:
         print("Result: the tests are skipped, because every changed file is "
               "outside the list of LLPR-00031. The requirement "
-              "checks run if a requirement file changed (LLPR-00045).")
+              "checks run if a requirement file changed (LLPR-00044).")
     if argument_namespace.github_output:
         with open(argument_namespace.github_output, "a",
                   encoding="utf-8") as output_file:

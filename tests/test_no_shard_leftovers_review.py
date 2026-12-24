@@ -1,6 +1,6 @@
 """Reviewer's check of #34: once the shards are gone, no code, workflow
 or test names the deleted rule of the parallel shards or the removed
-shard machinery (LLPR-00046, LLPR-00031)."""
+shard machinery (LLPR-00045, LLPR-00031)."""
 
 import os
 import re
@@ -12,7 +12,7 @@ from tests.support import covers
 
 # Built from parts, so that this file doesn't match its own patterns.
 LEFTOVER_PATTERN_STR = "|".join([
-    r"LLPR-0003" + "2", r"ci_" + "shards", r"run_" + "parallel",
+    r"ci_" + "shards", r"run_" + "parallel",
     r"ci_test_" + "durations", r"--from-" + "results", r"test-" + "shard"])
 CHECKED_FOLDER_LIST = ["src", "tests", ".github", "docs/process_images"]
 
