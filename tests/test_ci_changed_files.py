@@ -1,5 +1,5 @@
 """Self-tests for tests/ci_changed_files.py (LLPR-00031,
-LLPR-00031, LLPR-00045)."""
+LLPR-00031, LLPR-00044)."""
 
 import io
 import os
@@ -112,8 +112,7 @@ class DecisionTest(unittest.TestCase):
         """
         self.assertFalse(needs_full_suite(
             ["docs/requirements/code_and_organization.md",
-             "docs/requirements/low_level_process_requirements.md"],
-            "develop"))
+             "docs/requirements/low_level_process_requirements.md"]))
 
     @covers("LLPR-00031")
     def test_one_listed_file_runs_every_test(self) -> None:
@@ -124,30 +123,29 @@ class DecisionTest(unittest.TestCase):
         """
         self.assertTrue(needs_full_suite(
             ["CLAUDE.md",
-             "docs/requirements/low_level_functional_requirements.md"],
-            "develop"))
+             "docs/requirements/low_level_functional_requirements.md"]))
 
     @covers("LLPR-00031")
-    def test_main_always_runs_every_test(self) -> None:
-        """A pull request into main runs every test, whatever it changes.
+    def test_main_follows_the_same_list(self) -> None:
+        """A pull request into main skips the tests like one into develop
+        when it changes no file of the list, and runs them otherwise.
 
         Inputs: none.
         Outputs: none.
         """
-        self.assertTrue(needs_full_suite(["CLAUDE.md"], "main"))
+        self.assertFalse(needs_full_suite(["CLAUDE.md"]))
+        self.assertTrue(needs_full_suite(["CLAUDE.md", "src/main.py"]))
 
-    @covers("LLPR-00031", "LLPR-00036")
+    @covers("LLPR-00031", "LLPR-00035")
     def test_a_matrix_file_is_no_exception(self) -> None:
         """No matrix file is kept, so none skips the tests any more.
 
         Inputs: none.
         Outputs: none.
         """
-        # LLPR-00036: the matrix lives only in the comments of CI, so a
+        # LLPR-00035: the matrix lives only in the comments of CI, so a
         # file of that name is a file under tests/ like any other.
-        self.assertTrue(needs_full_suite(["tests/test_matrix.md"],
-                                         "develop"))
-        self.assertTrue(needs_full_suite(["tests/test_matrix.md"], "main"))
+        self.assertTrue(needs_full_suite(["tests/test_matrix.md"]))
         self.assertFalse(hasattr(ci_changed_files, "MATRIX_PATH_STR"))
         self.assertFalse(hasattr(ci_changed_files, "is_test_matrix_branch"))
 
@@ -158,7 +156,7 @@ class DecisionTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        self.assertTrue(needs_full_suite([], "develop"))
+        self.assertTrue(needs_full_suite([]))
 
 
 class VersionFileNotCodeTest(unittest.TestCase):
@@ -175,7 +173,7 @@ class VersionFileNotCodeTest(unittest.TestCase):
         for path_list in (["src/version_counter"],
                           ["CLAUDE.md", "src/version_counter"]):
             with self.subTest(path_list=path_list):
-                self.assertFalse(needs_full_suite(path_list, "develop"))
+                self.assertFalse(needs_full_suite(path_list))
 
     @covers("LLPR-00031")
     def test_code_and_version_run_every_test(self) -> None:
@@ -185,12 +183,13 @@ class VersionFileNotCodeTest(unittest.TestCase):
         Outputs: none.
         """
         self.assertTrue(needs_full_suite(
-            ["src/main.py", "src/version_counter"], "develop"))
+            ["src/main.py", "src/version_counter"]))
         self.assertTrue(path_needs_full_suite("src/version_counter.bak"))
 
     @covers("LLPR-00031")
-    def test_release_runs_every_test(self) -> None:
-        """Into main, the version file alone or with docs runs every test.
+    def test_release_of_version_and_docs_skips(self) -> None:
+        """A release that changes only the version file and documents
+        has the code of the release before it, so it skips the tests.
 
         Inputs: none.
         Outputs: none.
@@ -198,7 +197,7 @@ class VersionFileNotCodeTest(unittest.TestCase):
         for path_list in (["src/version_counter"],
                           ["CLAUDE.md", "src/version_counter"]):
             with self.subTest(path_list=path_list):
-                self.assertTrue(needs_full_suite(path_list, "main"))
+                self.assertFalse(needs_full_suite(path_list))
 
 
 class TutorialFilesTest(unittest.TestCase):
@@ -215,9 +214,8 @@ class TutorialFilesTest(unittest.TestCase):
         """
         tutorial_list = ["tutorials/tutorial_script.md",
                          ".claude/skills/tutorial-videos/SKILL.md"]
-        self.assertFalse(needs_full_suite(tutorial_list, "develop"))
-        self.assertTrue(needs_full_suite(tutorial_list + ["src/main.py"],
-                                         "develop"))
+        self.assertFalse(needs_full_suite(tutorial_list))
+        self.assertTrue(needs_full_suite(tutorial_list + ["src/main.py"]))
 
 
 class MacosFilterTest(unittest.TestCase):
@@ -330,9 +328,8 @@ class ChangedPathsTest(unittest.TestCase):
 
     @covers("LLPR-00031")
     def test_version_only_branch_writes_its_decision(self) -> None:
-        """A branch that changes only src/version_counter skips the tests
-        into develop and runs every test into main; main() writes only
-        full_suite.
+        """A branch that changes only src/version_counter skips the tests,
+        into develop and into main alike; main() writes only full_suite.
 
         Inputs: none.
         Outputs: none.
@@ -349,7 +346,7 @@ class ChangedPathsTest(unittest.TestCase):
                                                  self.folder_str))
         for base_str, expected_list in (
                 ("develop", ["full_suite=false"]),
-                ("main", ["full_suite=true"])):
+                ("main", ["full_suite=false"])):
             with self.subTest(base_str=base_str):
                 self.git("update-ref", f"refs/remotes/origin/{base_str}",
                          "HEAD~1")
@@ -371,7 +368,7 @@ class ChangedPathsTest(unittest.TestCase):
     @covers("LLPR-00031")
     def test_tutorial_branch_writes_its_decision(self) -> None:
         """A branch that changes a tutorial script and the version file
-        skips the tests into develop, and every test runs into main.
+        skips the tests, into develop and into main alike.
 
         Inputs: none.
         Outputs: none.
@@ -388,7 +385,7 @@ class ChangedPathsTest(unittest.TestCase):
         self.git("commit", "-q", "-m", "tutorials")
         for base_str, expected_list in (
                 ("develop", ["full_suite=false"]),
-                ("main", ["full_suite=true"])):
+                ("main", ["full_suite=false"])):
             with self.subTest(base_str=base_str):
                 output_path_str = os.path.join(self.folder_str, "out.txt")
                 argument_list = ["ci_changed_files.py", "--base", base_str,

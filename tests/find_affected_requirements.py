@@ -1,4 +1,4 @@
-"""Find the HLFRs that a branch affects (LLPR-00035).
+"""Find the HLFRs that a branch affects (LLPR-00034).
 
 A branch affects an HLFR when, since it left its base branch, it changes:
 - the text of the HLFR or of one of its child LLFRs;

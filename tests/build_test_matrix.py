@@ -1,6 +1,6 @@
-"""Run all tests and write the test matrix (LLPR-00036, LLPR-00037,
-LLPR-00037, LLPR-00038, LLPR-00039,
-LLPR-00040, LLPR-00041, LLPR-00042, LLPR-00043, LLPR-00044).
+"""Run all tests and write the test matrix (LLPR-00035, LLPR-00036,
+LLPR-00036, LLPR-00037, LLPR-00038,
+LLPR-00039, LLPR-00040, LLPR-00041, LLPR-00042, LLPR-00043).
 
 Usage:
     python tests/build_test_matrix.py [--output PATH] [--require-qt]
@@ -9,11 +9,11 @@ Usage:
                                       [--base BRANCH --head COMMIT]
 
 The matrix has one row per HLFR with four columns:
-1. the HLFR (LLPR-00037);
-2. its child LLFRs (LLPR-00037);
-3. the tests linked to the HLFR and their last run status (LLPR-00037);
+1. the HLFR (LLPR-00036);
+2. its child LLFRs (LLPR-00036);
+3. the tests linked to the HLFR and their last run status (LLPR-00036);
 4. "pass" when all those tests passed, "fail" when at least one failed
-   (LLPR-00037).
+   (LLPR-00036).
 
 A test is linked to an HLFR when it is tagged (tests/support.covers)
 with the HLFR itself or with one of its child LLFRs. Column 4 shows
@@ -26,31 +26,31 @@ h5py (needed by the HDF5 tests) is not installed. CI passes both, so
 those tests can't be skipped there without failing the run. With --base
 and --head, it also exits with code 1 when an HLFR that the branch
 affects has no test, or when git can't tell which HLFRs it affects
-(LLPR-00035).
+(LLPR-00034).
 
 Justified exceptions, shown as `Fail*` with their justification:
 - --environment-limit, for an environment where PyQt6 or h5py can't be
   installed: the tests skipped because one of them is missing show as
   "Fail* (PyQt6 missing)" or "Fail* (h5py missing)" in column 3
-  (LLPR-00038), and column 4 shows the missing capabilities (LLPR-00038).
-  They count as passed (LLPR-00040), so --require-qt and --require-h5py
+  (LLPR-00037), and column 4 shows the missing capabilities (LLPR-00037).
+  They count as passed (LLPR-00039), so --require-qt and --require-h5py
   don't fail the run for them. TEXT is added to the justification.
   Without the option, the two --require options fail as before.
 - tests/not_implemented.txt, one HLFR ID per line followed by the
-  explanation (LLPR-00041): column 4 of those HLFRs shows "Fail*: the
+  explanation (LLPR-00040): column 4 of those HLFRs shows "Fail*: the
   implementation has not been done yet." and the explanation, unless a
-  test failed (LLPR-00039, LLPR-00037). Into develop, such an HLFR with no
-  test doesn't fail the check of LLPR-00035 (LLPR-00042).
-Every Fail* is listed in the section "Fail* (LLPR-00044)" above the
+  test failed (LLPR-00038, LLPR-00036). Into develop, such an HLFR with no
+  test doesn't fail the check of LLPR-00034 (LLPR-00041).
+Every Fail* is listed in the section "Fail* (LLPR-00043)" above the
 table, and the script prints that section, ready to paste at the top of
 the pull request description, or the section with the single entry
-`none` when there is no Fail* (LLPR-00044).
+`none` when there is no Fail* (LLPR-00043).
 
 Every run prints the 30 slowest tests.
 
 CI runs this script with --output test_matrix_ci.md, and posts that
 file on each pull request; the matrix posted on the release pull request
-is the record of the release (LLPR-00036). Run locally, the script writes
+is the record of the release (LLPR-00035). Run locally, the script writes
 test_matrix_local.md at the repository root by default, which git
 ignores.
 """
@@ -83,7 +83,7 @@ REQUIREMENTS_PATH_TUPLE = (
     os.path.join(REQUIREMENTS_FOLDER_STR,
                  "low_level_functional_requirements.md"),
 )
-# LLPR-00036: the matrix lives in the comments of CI, never in a commit.
+# LLPR-00035: the matrix lives in the comments of CI, never in a commit.
 DEFAULT_OUTPUT_PATH_STR = os.path.join(REPOSITORY_ROOT_STR,
                                        "test_matrix_local.md")
 HEADING_PATTERN_STR = r"^### ((?:HLFR|LLFR)-\d{5}) (.+)$"
@@ -96,7 +96,7 @@ SLOWEST_COUNT_I = 30
 NOT_IMPLEMENTED_PATH_STR = os.path.join(TESTS_FOLDER_STR,
                                         "not_implemented.txt")
 NOT_IMPLEMENTED_LINE_PATTERN_STR = r"^(HLFR-\d{5})\s+(\S.*)$"
-# LLPR-00038: the skip reasons of tests/support.requires_qt and
+# LLPR-00037: the skip reasons of tests/support.requires_qt and
 # requires_h5py, and the capability each one names.
 CAPABILITY_BY_SKIP_REASON_DICT = {"PyQt6 is not installed": "PyQt6",
                                   "h5py is not installed": "h5py"}
@@ -303,7 +303,7 @@ def environment_status(capability_str: str) -> str:
 
     Inputs:
         capability_str: the missing capability, for example "PyQt6".
-    Outputs: the status, for example "Fail* (PyQt6 missing)" (LLPR-00038).
+    Outputs: the status, for example "Fail* (PyQt6 missing)" (LLPR-00037).
     """
     return f"{FAIL_STAR_STR} ({capability_str} missing)"
 
@@ -328,7 +328,7 @@ def mark_environment_limits(test_status_list: list,
         test_status_list: the tuples returned by run_all_tests.
         skip_reason_dict: the skip reason of each skipped test ID.
     Outputs: the list with the status of every test skipped because
-        PyQt6 or h5py is missing changed to its Fail* (LLPR-00038). Other
+        PyQt6 or h5py is missing changed to its Fail* (LLPR-00037). Other
         skipped tests, and tests that ran, keep their status, so a test
         that ran and failed stays failed.
     """
@@ -358,7 +358,7 @@ def not_implemented_result(explanation_str: str) -> str:
     Inputs:
         explanation_str: its explanation in tests/not_implemented.txt.
     Outputs: the value, for example "Fail*: the implementation has not
-        been done yet. Waits for #190." (LLPR-00039).
+        been done yet. Waits for #190." (LLPR-00038).
     """
     return escape_cell(f"{FAIL_STAR_STR}: {NOT_IMPLEMENTED_TEXT_STR} "
                        f"{explanation_str}")
@@ -371,10 +371,10 @@ def hlfr_result(status_list: list, explanation_str: str = None) -> str:
         status_list: the statuses of the tests linked to the HLFR.
         explanation_str: the explanation of tests/not_implemented.txt
             when the HLFR is listed there, else None.
-    Outputs: "fail" when a test failed (LLPR-00037); otherwise the Fail*
-        of an HLFR not implemented yet (LLPR-00039); otherwise the Fail*
-        that names the missing capabilities (LLPR-00038); otherwise "no
-        tests", "not run" or "pass" (LLPR-00037).
+    Outputs: "fail" when a test failed (LLPR-00036); otherwise the Fail*
+        of an HLFR not implemented yet (LLPR-00038); otherwise the Fail*
+        that names the missing capabilities (LLPR-00037); otherwise "no
+        tests", "not run" or "pass" (LLPR-00036).
     """
     if FAILED_STR in status_list:
         return "fail"
@@ -394,7 +394,7 @@ def hlfr_result(status_list: list, explanation_str: str = None) -> str:
 
 
 def read_not_implemented(path_str: str = NOT_IMPLEMENTED_PATH_STR) -> dict:
-    """Read the HLFRs that aren't implemented yet (LLPR-00041).
+    """Read the HLFRs that aren't implemented yet (LLPR-00040).
 
     Inputs:
         path_str: the list file, tests/not_implemented.txt by default.
@@ -415,7 +415,7 @@ def read_not_implemented(path_str: str = NOT_IMPLEMENTED_PATH_STR) -> dict:
             if not line_match:
                 raise ValueError(
                     f"{path_str}, line {line_number_i}: write an HLFR ID "
-                    "followed by the explanation (LLPR-00041).")
+                    "followed by the explanation (LLPR-00040).")
             if line_match.group(1) in explanation_dict:
                 raise ValueError(f"{path_str}, line {line_number_i}: "
                                  f"{line_match.group(1)} is listed twice.")
@@ -425,7 +425,7 @@ def read_not_implemented(path_str: str = NOT_IMPLEMENTED_PATH_STR) -> dict:
 
 def environment_justification(capability_str: str,
                               extra_text_str: str) -> str:
-    """Write the justification of an environment Fail* (LLPR-00038).
+    """Write the justification of an environment Fail* (LLPR-00037).
 
     Inputs:
         capability_str: the missing capability, for example "PyQt6".
@@ -442,7 +442,7 @@ def environment_justification(capability_str: str,
 
 def fail_star_section(test_status_list: list, explanation_dict: dict,
                       extra_text_str: str = "") -> str:
-    """Write the section that lists every Fail* (LLPR-00044).
+    """Write the section that lists every Fail* (LLPR-00043).
 
     Inputs:
         test_status_list: the tuples returned by run_all_tests, after
@@ -483,14 +483,14 @@ def build_matrix(test_status_list: list, hash_str: str = "",
     Inputs:
         test_status_list: the tuples returned by run_all_tests, after
             mark_environment_limits.
-        hash_str: the hash of the files tested (LLPR-00036), if known.
-        explanation_dict: the HLFRs of read_not_implemented (LLPR-00041),
+        hash_str: the hash of the files tested (LLPR-00035), if known.
+        explanation_dict: the HLFRs of read_not_implemented (LLPR-00040),
             none by default.
         extra_text_str: the text of --environment-limit, maybe empty.
         qt_available_b: whether the runs had PyQt6; by default, whether
             this run has it.
     Outputs: a tuple (markdown text, list of LLFR IDs without tests).
-        The text holds the Fail* section (LLPR-00044) above the table
+        The text holds the Fail* section (LLPR-00043) above the table
         when there is a Fail*.
     """
     explanation_dict = explanation_dict or {}
@@ -542,14 +542,14 @@ def build_matrix(test_status_list: list, hash_str: str = "",
 
 def untested_hlfrs(test_status_list: list, hlfr_id_set: set,
                    excused_id_set: set = frozenset()) -> list:
-    """Find which of the given HLFRs have no linked test (LLPR-00035).
+    """Find which of the given HLFRs have no linked test (LLPR-00034).
 
     Inputs:
         test_status_list: the tuples returned by run_all_tests.
         hlfr_id_set: the HLFR IDs to check.
         excused_id_set: the HLFR IDs that pass the check with no test,
             those of tests/not_implemented.txt in a pull request into
-            develop (LLPR-00042).
+            develop (LLPR-00041).
     Outputs: the sorted IDs of those with no test tagged with the HLFR
         or with one of its child LLFRs, apart from the excused ones.
     """
@@ -573,9 +573,9 @@ def affected_hlfrs_have_tests(test_status_list: list, base_str: str,
         base_str: the branch the pull request goes into.
         head_str: the commit of the pull request.
         not_implemented_set: the HLFR IDs of tests/not_implemented.txt.
-    Outputs: True when they all have one (LLPR-00035), counting those of
-        not_implemented_set as having one, except into main (LLPR-00042,
-        LLPR-00043).
+    Outputs: True when they all have one (LLPR-00034), counting those of
+        not_implemented_set as having one, except into main (LLPR-00041,
+        LLPR-00042).
     """
     hlfr_id_set = find_affected_hlfrs(base_str, head_str,
                                       REPOSITORY_ROOT_STR)
@@ -622,14 +622,14 @@ def check_libraries(argument_namespace, environment_limit_b: bool) -> bool:
     Inputs:
         argument_namespace: the parsed command-line arguments.
         environment_limit_b: True when --environment-limit was given.
-    Outputs: True when the run may go on (LLPR-00038).
+    Outputs: True when the run may go on (LLPR-00037).
     """
     for required_b, available_b, name_str in (
             (argument_namespace.require_qt, QT_AVAILABLE_B, "PyQt6"),
             (argument_namespace.require_h5py, H5PY_AVAILABLE_B, "h5py")):
         if required_b and not available_b and not environment_limit_b:
             print(f"{name_str} is required but not installed. If it can't "
-                  "be installed here, add --environment-limit (LLPR-00038).",
+                  "be installed here, add --environment-limit (LLPR-00037).",
                   file=sys.stderr)
             return False
     return True
@@ -642,7 +642,7 @@ def marked_statuses(test_result, environment_limit_b: bool) -> list:
         test_result: the RecordingResult of the run.
         environment_limit_b: True when --environment-limit was given.
     Outputs: the (test ID, requirement list, status) tuples, with the
-        environment Fail* (LLPR-00038) marked when the option is given.
+        environment Fail* (LLPR-00037) marked when the option is given.
     """
     test_status_list = test_result.status_list
     if environment_limit_b:
@@ -721,10 +721,10 @@ def main() -> int:
                                     extra_text_str)
     if section_str:
         print("\nThe matrix shows Fail*. Start the pull request description "
-              "with this section (LLPR-00044):\n\n" + section_str)
+              "with this section (LLPR-00043):\n\n" + section_str)
     else:
         print("\nThe matrix shows no Fail*. Start the pull request "
-              "description with this section (LLPR-00044):\n\n"
+              "description with this section (LLPR-00043):\n\n"
               + NO_FAIL_STAR_SECTION_STR)
     if untested_list:
         print("LLFRs without tests: " + ", ".join(untested_list))

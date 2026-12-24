@@ -1,6 +1,6 @@
 """Static checks of .github/workflows/tests.yml: when the tests run, the
 cancel of an earlier run, the end check of the "tests" job and the
-requirement checks (LLPR-00031, LLPR-00045, LLPR-00051, COR-00002)."""
+requirement checks (LLPR-00031, LLPR-00044, LLPR-00050, COR-00002)."""
 
 import importlib.util
 import json
@@ -95,7 +95,7 @@ class TestsJobTest(unittest.TestCase):
                       run_dict["run"])
         self.assertIn("--base", run_dict["run"])
 
-    @covers("LLPR-00040")
+    @covers("LLPR-00039")
     def test_environment_limit_only_from_a_failed_install(self) -> None:
         """--environment-limit is passed only when the install step set
         PLAT_ENVIRONMENT_LIMIT, and only into develop.
@@ -110,7 +110,7 @@ class TestsJobTest(unittest.TestCase):
         run_str = find_step(step_list, RUN_STEP_NAME_STR)["run"]
         self.assertIn('if [ -n "$PLAT_ENVIRONMENT_LIMIT" ]', run_str)
 
-    @covers("LLPR-00051")
+    @covers("LLPR-00050")
     def test_one_concurrency_group_for_every_job(self) -> None:
         """The cancel is set for the whole workflow, not per job.
 
@@ -167,8 +167,8 @@ class ChangesCheckStepTest(unittest.TestCase):
 class RequirementChecksTest(unittest.TestCase):
     """The review section, Fail* section and PEP 8 checks run on every
     pull request; the requirements quality test runs only on a pull
-    request into develop that changes the requirements (LLPR-00045,
-    LLPR-00044, COR-00002)."""
+    request into develop that changes the requirements (LLPR-00044,
+    LLPR-00043, COR-00002)."""
 
     CHECK_LIST = [
         ("requirement_review.yml", "requirement-validation-section",
@@ -177,7 +177,7 @@ class RequirementChecksTest(unittest.TestCase):
          "Check the Fail* section"),
         ("tests.yml", "tests", "Check PEP 8")]
 
-    @covers("LLPR-00045")
+    @covers("LLPR-00044")
     def test_checks_have_no_skip_condition(self) -> None:
         """Each check step has no condition.
 
@@ -191,7 +191,7 @@ class RequirementChecksTest(unittest.TestCase):
                 self.assertTrue(check_dict)
                 self.assertNotIn("if", check_dict)
 
-    @covers("LLPR-00045")
+    @covers("LLPR-00044")
     def test_quality_test_runs_only_into_develop_on_a_change(self) -> None:
         """The requirements quality job always runs, so the required check
         reports, and its test step runs only on a pull request into
