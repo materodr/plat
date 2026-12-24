@@ -1,1 +1,1 @@
-"""Model package of plat (COR-00008)."""
+"""Model package of plat (COR-00009)."""

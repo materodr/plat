@@ -1,4 +1,4 @@
-"""Self-tests for tests/find_affected_requirements.py (PCR-00059)."""
+"""Self-tests for tests/find_affected_requirements.py (LLPR-00034)."""
 
 import os
 import subprocess
@@ -33,7 +33,7 @@ SOURCE_PATH_STR = "src/model/code.py"
 class ParseChangedLinesTest(unittest.TestCase):
     """Check how the output of git diff is read."""
 
-    @covers("PCR-00059")
+    @covers("LLPR-00034")
     def test_deleted_file_adds_no_lines(self) -> None:
         """A deleted file's hunk isn't counted in the file before it.
 
@@ -106,7 +106,7 @@ class FindAffectedTest(unittest.TestCase):
         self.commit()
         return find_affected_hlfrs("develop", "HEAD", self.folder_str)
 
-    @covers("PCR-00059")
+    @covers("LLPR-00034")
     def test_changed_hlfr_counts(self) -> None:
         """Changing the text of an HLFR affects only that HLFR.
 
@@ -117,7 +117,7 @@ class FindAffectedTest(unittest.TestCase):
             "do two", "do two well"))
         self.assertEqual(self.affected(), {"HLFR-00002"})
 
-    @covers("PCR-00059")
+    @covers("LLPR-00034")
     def test_changed_llfr_affects_its_parent(self) -> None:
         """Changing the text of an LLFR affects its parent HLFR.
 
@@ -129,7 +129,7 @@ class FindAffectedTest(unittest.TestCase):
             "### LLFR-00001 Child of one\nIt must work well."))
         self.assertEqual(self.affected(), {"HLFR-00001"})
 
-    @covers("PCR-00059")
+    @covers("LLPR-00034")
     def test_changed_function_affects_the_parent_of_its_llfr(self) -> None:
         """Changing a function affects only the HLFR of the LLFR it names.
 
@@ -140,7 +140,7 @@ class FindAffectedTest(unittest.TestCase):
                         SOURCE_TEXT_STR.replace("return 2", "return 22"))
         self.assertEqual(self.affected(), {"HLFR-00002"})
 
-    @covers("PCR-00059")
+    @covers("LLPR-00034")
     def test_removed_line_counts(self) -> None:
         """Removing a line from a function also counts as changing it.
 
@@ -155,7 +155,7 @@ class FindAffectedTest(unittest.TestCase):
         self.write_file(SOURCE_PATH_STR, SOURCE_TEXT_STR)
         self.assertEqual(self.affected(), {"HLFR-00002"})
 
-    @covers("PCR-00059")
+    @covers("LLPR-00034")
     def test_other_files_do_not_count(self) -> None:
         """A change outside the requirements and src affects nothing.
 
@@ -165,7 +165,7 @@ class FindAffectedTest(unittest.TestCase):
         self.write_file("README.md", "Text.\n")
         self.assertEqual(self.affected(), set())
 
-    @covers("PCR-00059")
+    @covers("LLPR-00034")
     def test_unknown_head_gives_none(self) -> None:
         """A commit git can't find is reported, not read as no change.
 

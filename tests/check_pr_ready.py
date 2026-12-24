@@ -8,14 +8,11 @@ Usage:
         --body-file PATH
 
 The flow is: make the change, run locally the tests deemed necessary
-before each push (PCR-00082), bring the branch up to date with
-develop (PCR-00060), and open the pull request. CI is the only builder
+before each push (LLPR-00020), bring the branch up to date with
+develop (LLPR-00003), and open the pull request. CI is the only builder
 of the test matrix: it builds it on every pull request that runs the
-tests and posts it on the pull request. After a release, an agent opens
-one pull request into main and one into develop, from test matrix
-branches, that put the matrix of the release run in
-tests/test_matrix.md (PCR-00061, PCR-00085). Any other branch into
-develop leaves tests/test_matrix.md as develop has it (PCR-00081).
+tests and posts it on the pull request, where the matrix of the release
+pull request is the record of the release (LLPR-00035).
 
 --hook is the Claude Code PreToolUse hook of .claude/settings.json: it
 exits with code 2, which blocks the command, when the command creates a
@@ -23,32 +20,32 @@ pull request into develop or main from a branch that isn't ready.
 The hook also checks the Fail* section of a description given in a
 file (--body-file, -F or body=@).
 --ci-matrix is for the `tests` CI job: it checks the branch, and the
-matrix that this run built from the branch's code (PCR-00062,
-PCR-00069). With --body-file too, it checks only that the description
+matrix that this run built from the branch's code (LLPR-00032,
+LLPR-00042). With --body-file too, it checks only that the description
 lists the environment Fail* of that run, which is rare and happens only
-into develop (PCR-00072), so that editing a description almost never
+into develop (LLPR-00039), so that editing a description almost never
 needs the tests to run again. A pull request that skips the tests
-(PCR-00079, PCR-00083) has no matrix of its own, so that part is
+(LLPR-00031) has no matrix of its own, so that part is
 skipped.
 --green-light with --body-file is for the green-light CI job: into
 develop, the description must end its record of the review with a line
 `Green light: <SHA>` that names the head commit, so that any commit
-after the green light fails the check (PCR-00105, PCR-00111, PCR-00112).
+after the green light fails the check (LLPR-00030, LLPR-00022, LLPR-00023).
 --body-file alone is for the fail-star-section CI job, which runs
 without the tests and again on each edit of the description: the
 description must start with the Fail* section, with an entry for each
 HLFR of tests/not_implemented.txt and for each environment Fail* of
 the matrix that the `tests` job posted for the head commit
-(--run-matrix), or the single entry `none` (PCR-00070). It exits with
+(--run-matrix), or the single entry `none` (LLPR-00043). It exits with
 code 1 when it finds a problem.
 
 Two justified exceptions show as `Fail*` in the matrix, each with its
-justification, and are listed in the "Fail* (PCR-00070)" section:
+justification, and are listed in the "Fail* (LLPR-00043)" section:
 - a test that couldn't run because the environment lacked PyQt6 or h5py
-  (PCR-00063). It counts as passed into develop (PCR-00064);
-- an HLFR of tests/not_implemented.txt (PCR-00065, PCR-00066).
+  (LLPR-00037). It counts as passed into develop (LLPR-00039);
+- an HLFR of tests/not_implemented.txt (LLPR-00038, LLPR-00040).
 A pull request into develop may carry both; one into main carries none
-(PCR-00069).
+(LLPR-00042).
 
 It uses only the standard library, so any Python 3 can run it.
 """
@@ -70,20 +67,18 @@ if REPOSITORY_ROOT_STR not in sys.path:
 from tests.check_requirement_review import (  # noqa
     API_PULLS_PATTERN_STR, PR_CREATE_PATTERN_STR, option_value,
     read_text_file)
-from tests.ci_changed_files import (  # noqa
-    branch_needs_full_suite, is_test_matrix_branch)
+from tests.ci_changed_files import branch_needs_full_suite  # noqa
 from tests.check_version_file import (  # noqa
     VERSION_PATH_STR, version_content_problem, version_value)
 from tests.find_affected_requirements import run_git  # noqa
 
-MATRIX_PATH_STR = "tests/test_matrix.md"
 NOT_IMPLEMENTED_LIST_PATH_STR = "tests/not_implemented.txt"
 MAIN_BRANCH_STR = "main"
 DEVELOP_BRANCH_STR = "develop"
 FAILED_CELL_PATTERN_STR = r"` failed\b"
-# PCR-00063 to PCR-00070: the justified exceptions to the test rules.
+# LLPR-00037 to LLPR-00043: the justified exceptions to the test rules.
 FAIL_STAR_STR = "Fail*"
-FAIL_STAR_HEADING_STR = "Fail* (PCR-00070)"
+FAIL_STAR_HEADING_STR = "Fail* (LLPR-00043)"
 NO_FAIL_STAR_ENTRY_STR = "none"
 HEADING_LINE_PATTERN_STR = r"^#{1,6}[ \t]+(.*?)[ \t#]*$"
 ENVIRONMENT_ENTRY_START_STR = "Environment, "
@@ -91,7 +86,7 @@ NOT_IMPLEMENTED_ENTRY_START_STR = "Not implemented, "
 NOT_IMPLEMENTED_TEXT_STR = "the implementation has not been done yet."
 LISTED_LINE_PATTERN_STR = r"^\s*(HLFR-\d{5})\b\s*(.*?)\s*$"
 NO_FAIL_STAR_SECTION_STR = f"## {FAIL_STAR_HEADING_STR}\n\n- none\n"
-# PCR-00111, PCR-00112: the line of the description that records the
+# LLPR-00022, LLPR-00023: the line of the description that records the
 # commit the reviewer gave its green light to.
 GREEN_LIGHT_PATTERN_STR = r"^Green light:\s*`?([0-9a-f]{40})`?\s*$"
 
@@ -100,7 +95,7 @@ def listed_explanations(list_text_str: str) -> dict:
     """Read the HLFRs of a tests/not_implemented.txt text.
 
     Inputs:
-        list_text_str: the text of the list (PCR-00066).
+        list_text_str: the text of the list (LLPR-00040).
     Outputs: a dict from each HLFR ID that starts a line that is
         neither blank nor a comment to the explanation after it, in the
         order of the lines.
@@ -117,7 +112,7 @@ def listed_hlfr_ids(list_text_str: str) -> list:
     """Read the HLFR IDs of a tests/not_implemented.txt text.
 
     Inputs:
-        list_text_str: the text of the list (PCR-00066).
+        list_text_str: the text of the list (LLPR-00040).
     Outputs: the HLFR IDs that start its lines that are neither blank
         nor comments, in their order.
     """
@@ -128,10 +123,10 @@ def not_implemented_entry(hlfr_id_str: str, explanation_str: str) -> str:
     """Write the Fail* entry of an HLFR that isn't implemented yet.
 
     Inputs:
-        hlfr_id_str: the HLFR ID (PCR-00065).
+        hlfr_id_str: the HLFR ID (LLPR-00038).
         explanation_str: its explanation in tests/not_implemented.txt.
     Outputs: the text of the entry, without its "- ", as
-        tests/build_test_matrix.py writes it (PCR-00070).
+        tests/build_test_matrix.py writes it (LLPR-00043).
     """
     return (f"{NOT_IMPLEMENTED_ENTRY_START_STR}{hlfr_id_str}: "
             f"{FAIL_STAR_STR} in column 4, {NOT_IMPLEMENTED_TEXT_STR} "
@@ -143,7 +138,7 @@ def not_implemented_entries(explanation_dict: dict) -> list:
 
     Inputs:
         explanation_dict: the HLFRs of listed_explanations.
-    Outputs: the entry texts, sorted by HLFR ID (PCR-00065, PCR-00070).
+    Outputs: the entry texts, sorted by HLFR ID (LLPR-00038, LLPR-00043).
     """
     return [not_implemented_entry(hlfr_id_str, explanation_dict[hlfr_id_str])
             for hlfr_id_str in sorted(explanation_dict)]
@@ -158,7 +153,7 @@ def fail_star_entries(text_str: str) -> list:
     Outputs: the list of the entries of the first section headed
         FAIL_STAR_HEADING_STR, each one the text of a "- " line without
         its "- " and its surrounding spaces, in their order. It is empty
-        when there is no such section (PCR-00070).
+        when there is no such section (LLPR-00043).
     """
     entry_list = []
     in_section_b = False
@@ -184,7 +179,7 @@ def starts_with_fail_star_section(body_str: str) -> bool:
     Inputs:
         body_str: the text of the pull request description.
     Outputs: True when its first line that isn't blank is a heading with
-        the text FAIL_STAR_HEADING_STR (PCR-00070).
+        the text FAIL_STAR_HEADING_STR (LLPR-00043).
     """
     for line_str in body_str.splitlines():
         if not line_str.strip():
@@ -206,13 +201,13 @@ def description_problems(body_str: str, expected_entry_list: list,
             built by CI.
         base_str: the branch the pull request goes into.
     Outputs: a list of problem texts, empty when the description starts
-        with the Fail* section (PCR-00070), the section holds every
+        with the Fail* section (LLPR-00043), the section holds every
         expected entry, or only the entry `none` when none is expected,
-        and, into main, no Fail* at all (PCR-00069).
+        and, into main, no Fail* at all (LLPR-00042).
     """
     if not starts_with_fail_star_section(body_str):
         return [f"The description must start with the section \"## "
-                f"{FAIL_STAR_HEADING_STR}\" (PCR-00070). With no Fail*, "
+                f"{FAIL_STAR_HEADING_STR}\" (LLPR-00043). With no Fail*, "
                 f"write it with the single entry \"- "
                 f"{NO_FAIL_STAR_ENTRY_STR}\":\n\n{NO_FAIL_STAR_SECTION_STR}"]
     body_entry_list = fail_star_entries(body_str)
@@ -223,34 +218,33 @@ def description_problems(body_str: str, expected_entry_list: list,
         problem_list.append(
             f"The section \"## {FAIL_STAR_HEADING_STR}\" has no entry. "
             f"With no Fail*, write \"- {NO_FAIL_STAR_ENTRY_STR}\" "
-            "(PCR-00070).")
+            "(LLPR-00043).")
     if exception_list and len(exception_list) < len(body_entry_list):
         problem_list.append(
             f"The section \"## {FAIL_STAR_HEADING_STR}\" holds \"- "
             f"{NO_FAIL_STAR_ENTRY_STR}\" and other entries; keep only one "
-            "of the two (PCR-00070).")
+            "of the two (LLPR-00043).")
     problem_list.extend(
         f"The section \"## {FAIL_STAR_HEADING_STR}\" of the description "
-        f"is missing this Fail*: \"- {entry_str}\" (PCR-00070)."
+        f"is missing this Fail*: \"- {entry_str}\" (LLPR-00043)."
         for entry_str in expected_entry_list
         if entry_str not in body_entry_list)
     problem_list.extend(
         f"The section \"## {FAIL_STAR_HEADING_STR}\" lists an HLFR that "
         f"isn't in {NOT_IMPLEMENTED_LIST_PATH_STR}: \"- {entry_str}\" "
-        "(PCR-00065)."
+        "(LLPR-00038)."
         for entry_str in exception_list
         if entry_str.startswith(NOT_IMPLEMENTED_ENTRY_START_STR)
         and entry_str not in expected_entry_list)
     if base_str == MAIN_BRANCH_STR and exception_list:
         problem_list.append(
             "A pull request into main can't carry a Fail* of any kind "
-            f"(PCR-00069), but its section lists {len(exception_list)}.")
+            f"(LLPR-00042), but its section lists {len(exception_list)}.")
     return problem_list
 
 
 def green_light_problems(body_str: str, head_sha_str: str,
-                         base_str: str = DEVELOP_BRANCH_STR,
-                         head_branch_str: str = "") -> list:
+                         base_str: str = DEVELOP_BRANCH_STR) -> list:
     """Check that a pull request's head is the commit of its green light.
 
     Inputs:
@@ -258,31 +252,28 @@ def green_light_problems(body_str: str, head_sha_str: str,
         head_sha_str: the full SHA of the head commit of the pull
             request.
         base_str: the branch the pull request goes into.
-        head_branch_str: the name of the branch of the pull request.
     Outputs: a list of problem texts, empty into a branch other than
-        develop, for a test matrix branch (PCR-00087), or when the last
+        develop, or when the last
         line `Green light: <SHA>` of the description names the head
-        commit (PCR-00105, PCR-00111, PCR-00112).
+        commit (LLPR-00030, LLPR-00022, LLPR-00023).
     """
-    if base_str != DEVELOP_BRANCH_STR or is_test_matrix_branch(
-            head_branch_str):
+    if base_str != DEVELOP_BRANCH_STR:
         return []
     sha_list = re.findall(GREEN_LIGHT_PATTERN_STR, body_str, re.MULTILINE)
     if not sha_list:
         return ["The description has no line `Green light: <commit SHA>`: "
                 "the reviewer records its green light there, with the head "
-                "commit it approved (PCR-00111)."]
+                "commit it approved (LLPR-00022)."]
     if sha_list[-1] != head_sha_str:
         return [f"The branch changed after the green light of commit "
                 f"{sha_list[-1]}: the head is now {head_sha_str}. After the "
-                "green light nobody changes the branch (PCR-00105), so the "
-                "work goes back to the implementer's loop (PCR-00106, "
-                "PCR-00110)."]
+                "green light nobody changes the branch (LLPR-00030), so the "
+                "work goes back to the implementer's loop (LLPR-00027)."]
     return []
 
 
 def source_hash(head_str: str, folder_str: str) -> str:
-    """Compute the hash of a commit's files, without the matrix itself.
+    """Compute the hash of a commit's files.
 
     Inputs:
         head_str: the branch or commit.
@@ -292,9 +283,8 @@ def source_hash(head_str: str, folder_str: str) -> str:
         OSError or subprocess.CalledProcessError when git fails.
     """
     listing_str = run_git(folder_str, "ls-tree", "-r", head_str)
-    kept_line_list = [line_str for line_str in listing_str.splitlines()
-                      if not line_str.endswith("\t" + MATRIX_PATH_STR)]
-    return hashlib.sha256("\n".join(kept_line_list).encode()).hexdigest()
+    return hashlib.sha256(
+        "\n".join(listing_str.splitlines()).encode()).hexdigest()
 
 
 def run_matrix_problems(matrix_str: str,
@@ -302,32 +292,32 @@ def run_matrix_problems(matrix_str: str,
     """Check the matrix that the CI run built from the branch's code.
 
     Inputs:
-        matrix_str: the text of the matrix of the run (PCR-00061).
+        matrix_str: the text of the matrix of the run (LLPR-00035).
         base_str: the branch the pull request goes into.
     Outputs: a list of problem texts, empty when no test failed
-        (PCR-00062) and, into main, the matrix shows no Fail* of any
-        kind (PCR-00069). A test shown as Fail* for an environment limit
-        isn't a failed test into develop (PCR-00064).
+        (LLPR-00032) and, into main, the matrix shows no Fail* of any
+        kind (LLPR-00042). A test shown as Fail* for an environment limit
+        isn't a failed test into develop (LLPR-00039).
     """
     problem_list = []
     if re.search(FAILED_CELL_PATTERN_STR, matrix_str):
         problem_list.append("The test matrix of this run shows failed tests "
-                            "(PCR-00062).")
+                            "(LLPR-00032).")
     if base_str == MAIN_BRANCH_STR:
         problem_list.extend(
             "The test matrix of this run shows a Fail*, which can't go "
-            f"into main (PCR-00069): \"{entry_str}\"."
+            f"into main (LLPR-00042): \"{entry_str}\"."
             for entry_str in fail_star_entries(matrix_str))
     return problem_list
 
 
-# PCR-00135: the step that each pull request into develop adds.
+# LLPR-00052: the step that each pull request into develop adds.
 DEVELOP_VERSION_STEP_STR = "0.001"
 
 
 def read_version(folder_str: str, commit_str: str, side_str: str,
                  rule_str: str) -> tuple:
-    """Read the version file of a commit (PCR-00132).
+    """Read the version file of a commit (LLPR-00053).
 
     Inputs:
         folder_str: a folder of the git checkout.
@@ -347,13 +337,12 @@ def read_version(folder_str: str, commit_str: str, side_str: str,
                       f"({rule_str}).")
     problem_str = version_content_problem(content_bytes)
     if problem_str:
-        return (None, f"{VERSION_PATH_STR} of {side_str} fails PCR-00132: "
+        return (None, f"{VERSION_PATH_STR} of {side_str} fails LLPR-00053: "
                       f"{problem_str} ({rule_str})")
     return (version_value(content_bytes), "")
 
 
 def version_problems(base_str: str, head_str: str, folder_str: str,
-                     head_branch_str: str = "",
                      base_commit_str: str = "") -> list:
     """Check the version number of a branch against its base.
 
@@ -361,26 +350,21 @@ def version_problems(base_str: str, head_str: str, folder_str: str,
         base_str: the branch the pull request goes into.
         head_str: the branch or commit of the pull request.
         folder_str: a folder of the git checkout.
-        head_branch_str: the name of the branch, to tell a test matrix
-            branch (PCR-00002).
         base_commit_str: the commit of the base that the pull request
             was opened against, as GitHub gives it; origin/<base_str>
             when empty.
     Outputs: a list of problem texts. Into main, the head holds a greater
-        number (PCR-00133); into develop, the number of develop plus
-        0.001 (PCR-00135); a test matrix branch keeps the number
-        (PCR-00136).
+        number (LLPR-00051); into develop, the number of develop plus
+        0.001 (LLPR-00052).
     """
-    # PCR-00133, PCR-00135: against the base the pull request was opened
+    # LLPR-00051, LLPR-00052: against the base the pull request was opened
     # against, so a check that runs after the merge, when the base
     # already holds the head's number, still compares with the old one.
     base_ref_str = base_commit_str or f"origin/{base_str}"
-    if is_test_matrix_branch(head_branch_str):
-        rule_str = "PCR-00136"
-    elif base_str == MAIN_BRANCH_STR:
-        rule_str = "PCR-00133"
+    if base_str == MAIN_BRANCH_STR:
+        rule_str = "LLPR-00051"
     else:
-        rule_str = "PCR-00135"
+        rule_str = "LLPR-00052"
     head_value, problem_str = read_version(folder_str, head_str,
                                            "the head", rule_str)
     if problem_str:
@@ -389,29 +373,22 @@ def version_problems(base_str: str, head_str: str, folder_str: str,
                                            base_str, rule_str)
     if problem_str:
         return [problem_str]
-    if rule_str == "PCR-00136":
-        if head_value == base_value:
-            return []
-        return [f"A test matrix branch leaves {VERSION_PATH_STR} "
-                f"unchanged (PCR-00136), but it holds {head_value} and "
-                f"{base_str} holds {base_value}."]
-    if rule_str == "PCR-00133":
+    if rule_str == "LLPR-00051":
         if head_value > base_value:
             return []
         return [f"The version number of the head, {head_value}, isn't "
                 f"greater than that of {base_str}, {base_value} "
-                "(PCR-00133)."]
+                "(LLPR-00051)."]
     expected_value = base_value + decimal.Decimal(DEVELOP_VERSION_STEP_STR)
     if head_value == expected_value:
         return []
     return [f"The version number of the head, {head_value}, isn't the "
             f"number of {base_str}, {base_value}, plus "
-            f"{DEVELOP_VERSION_STEP_STR} (PCR-00135). Set "
+            f"{DEVELOP_VERSION_STEP_STR} (LLPR-00052). Set "
             f"{VERSION_PATH_STR} to {expected_value} and commit."]
 
 
 def branch_problems(base_str: str, head_str: str, folder_str: str,
-                    head_branch_str: str = "",
                     base_commit_str: str = "") -> list:
     """Check a branch that is about to go into a base branch.
 
@@ -419,8 +396,6 @@ def branch_problems(base_str: str, head_str: str, folder_str: str,
         base_str: the branch the pull request goes into.
         head_str: the branch or commit of the pull request.
         folder_str: a folder of the git checkout.
-        head_branch_str: the name of the branch of the pull request, if
-            known, to tell a test matrix branch (PCR-00002).
         base_commit_str: the commit of the base that the pull request
             was opened against, or empty for origin/<base_str>.
     Outputs: a list of problem texts. Raises OSError or
@@ -434,46 +409,14 @@ def branch_problems(base_str: str, head_str: str, folder_str: str,
         except subprocess.CalledProcessError:
             problem_list.append(
                 f"The branch doesn't contain the latest {base_str} "
-                "(PCR-00060). Update it and run the tests again.")
-        changed_path_list = run_git(
-            folder_str, "diff", "--name-only", "--no-renames",
-            f"origin/{base_str}...{head_str}").split()
-        if is_test_matrix_branch(head_branch_str):
-            # PCR-00085: the matrix pull request into develop changes
-            # only the matrix.
-            if any(path_str != MATRIX_PATH_STR
-                   for path_str in changed_path_list):
-                problem_list.append(
-                    f"A test matrix branch changes only {MATRIX_PATH_STR} "
-                    "(PCR-00085), but this one changes other files too.")
-        elif MATRIX_PATH_STR in changed_path_list:
-            # PCR-00081: only the matrix pull requests change the matrix.
-            problem_list.append(
-                f"The branch changes {MATRIX_PATH_STR}, which only the "
-                "matrix pull requests of a release change (PCR-00061, "
-                "PCR-00081, PCR-00085). Put it back as develop has it: "
-                f"`git checkout origin/develop -- {MATRIX_PATH_STR}`, then "
-                "commit.")
-    if base_str == MAIN_BRANCH_STR and is_test_matrix_branch(
-            head_branch_str):
-        # PCR-00061: the matrix pull request into main changes only the
-        # matrix.
-        main_path_list = run_git(
-            folder_str, "diff", "--name-only", "--no-renames",
-            f"origin/{base_str}...{head_str}").split()
-        if any(path_str != MATRIX_PATH_STR for path_str in main_path_list):
-            problem_list.append(
-                f"A test matrix branch changes only {MATRIX_PATH_STR} "
-                "(PCR-00061), but this one changes other files too.")
+                "(LLPR-00003). Update it and run the tests again.")
     if base_str in (MAIN_BRANCH_STR, DEVELOP_BRANCH_STR):
-        # PCR-00133: a release raises the version number; PCR-00135:
-        # each pull request into develop raises it by 0.001; PCR-00136:
-        # a test matrix branch keeps it.
+        # LLPR-00051: a release raises the version number; LLPR-00052:
+        # each pull request into develop raises it by 0.001.
         problem_list.extend(version_problems(
-            base_str, head_str, folder_str, head_branch_str,
-            base_commit_str))
+            base_str, head_str, folder_str, base_commit_str))
     if base_str == MAIN_BRANCH_STR:
-        # PCR-00069: the list itself, so that no HLFR that isn't
+        # LLPR-00042: the list itself, so that no HLFR that isn't
         # implemented yet goes into main.
         try:
             list_text_str = run_git(
@@ -485,7 +428,7 @@ def branch_problems(base_str: str, head_str: str, folder_str: str,
         if listed_id_list:
             problem_list.append(
                 f"{NOT_IMPLEMENTED_LIST_PATH_STR} lists HLFRs that aren't "
-                "implemented yet, which can't go into main (PCR-00069): "
+                "implemented yet, which can't go into main (LLPR-00042): "
                 + ", ".join(listed_id_list) + ".")
     return problem_list
 
@@ -545,8 +488,8 @@ def expected_entries(head_str: str, folder_str: str,
         run_matrix_str: the matrix that the `tests` job built for that
             commit, or an empty text when it isn't known.
     Outputs: the entries of the HLFRs of tests/not_implemented.txt of the
-        head (PCR-00065), then the environment entries of the run's
-        matrix (PCR-00063) (PCR-00070). Raises OSError when git can't
+        head (LLPR-00038), then the environment entries of the run's
+        matrix (LLPR-00037) (LLPR-00043). Raises OSError when git can't
         run.
     """
     try:
@@ -580,13 +523,10 @@ def run_hook() -> int:
     folder_str = hook_dict.get("cwd") or os.getcwd()
     base_str, head_str = target_tuple
     try:
-        head_branch_str = (head_str if head_str != "HEAD" else run_git(
-            folder_str, "rev-parse", "--abbrev-ref", "HEAD").strip())
-        problem_list = branch_problems(base_str, head_str, folder_str,
-                                       head_branch_str)
+        problem_list = branch_problems(base_str, head_str, folder_str)
         body_str = command_body(command_str, folder_str)
         if body_str:
-            # PCR-00070: the environment Fail* comes later, from CI.
+            # LLPR-00043: the environment Fail* comes later, from CI.
             problem_list.extend(description_problems(
                 body_str, expected_entries(head_str, folder_str), base_str))
     except (OSError, subprocess.CalledProcessError):
@@ -614,8 +554,7 @@ def print_result(problem_list: list, pass_text_str: str) -> int:
 
 
 def check_in_ci(base_str: str, head_str: str, matrix_path_str: str,
-                body_path_str: str = "", head_branch_str: str = "",
-                base_commit_str: str = "") -> int:
+                body_path_str: str = "", base_commit_str: str = "") -> int:
     """Check a pull request's branch and the matrix of its CI run.
 
     Inputs:
@@ -624,28 +563,24 @@ def check_in_ci(base_str: str, head_str: str, matrix_path_str: str,
         matrix_path_str: the matrix that the CI run built.
         body_path_str: the saved description, or empty to skip that
             part.
-        head_branch_str: the name of the branch of the pull request.
         base_commit_str: the commit of the base that the pull request
-            was opened against (PCR-00133, PCR-00135).
+            was opened against (LLPR-00051, LLPR-00052).
     Outputs: the process exit code, 0 when there is no problem. When
-        the pull request skips the tests (PCR-00079, PCR-00083), there is
+        the pull request skips the tests (LLPR-00031), there is
         no matrix of the run to check, and the branch is still checked.
         Of the description, only the environment Fail* of this run is
-        checked here (PCR-00070); the fail-star-section job checks the
+        checked here (LLPR-00043); the fail-star-section job checks the
         rest.
     """
     try:
         problem_list = branch_problems(base_str, head_str,
-                                       REPOSITORY_ROOT_STR, head_branch_str,
-                                       base_commit_str)
+                                       REPOSITORY_ROOT_STR, base_commit_str)
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"Result: fail, git can't read the branch: {error}")
         return 1
-    if not branch_needs_full_suite(base_str, head_str, REPOSITORY_ROOT_STR,
-                                   head_branch_str):
-        print("The tests of this pull request are skipped (PCR-00079, "
-              "PCR-00083), or only the version file test runs (PCR-00131, "
-              "PCR-00137), so there is no matrix of this run to check.")
+    if not branch_needs_full_suite(base_str, head_str, REPOSITORY_ROOT_STR):
+        print("The tests of this pull request are skipped (LLPR-00031), so "
+              "there is no matrix of this run to check.")
         return print_result(problem_list, "the branch is ready.")
     if not os.path.exists(matrix_path_str):
         problem_list.append(f"This run built no test matrix at "
@@ -663,7 +598,7 @@ def check_in_ci(base_str: str, head_str: str, matrix_path_str: str,
         problem_list.extend(
             f"This run has an environment Fail* that the section \"## "
             f"{FAIL_STAR_HEADING_STR}\" of the description doesn't list: "
-            f"\"- {entry_str}\" (PCR-00070). Add it, then run this job "
+            f"\"- {entry_str}\" (LLPR-00043). Add it, then run this job "
             "again." for entry_str in environment_entry_list
             if entry_str not in body_entry_list)
     return print_result(problem_list,
@@ -683,8 +618,8 @@ def check_description(base_str: str, head_str: str, body_path_str: str,
     Outputs: the process exit code, 0 when the description starts with
         the Fail* section and the section lists every HLFR of the
         branch's tests/not_implemented.txt and every environment Fail* of
-        the posted matrix, or only `none` (PCR-00070), with no Fail* into
-        main (PCR-00069).
+        the posted matrix, or only `none` (LLPR-00043), with no Fail* into
+        main (LLPR-00042).
     """
     run_matrix_str = (read_text_file(run_matrix_path_str, "")
                       if run_matrix_path_str else "")
@@ -716,7 +651,6 @@ def main() -> int:
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--ci-matrix", default="")
     parser.add_argument("--body-file", default="")
-    parser.add_argument("--head-branch", default="")
     parser.add_argument("--run-matrix", default="")
     parser.add_argument("--green-light", action="store_true")
     parser.add_argument("--base-commit", default="")
@@ -727,14 +661,12 @@ def main() -> int:
         with open(argument_namespace.body_file, encoding="utf-8") as body_file:
             body_str = body_file.read()
         return print_result(green_light_problems(
-            body_str, argument_namespace.head, argument_namespace.base,
-            argument_namespace.head_branch),
+            body_str, argument_namespace.head, argument_namespace.base),
             "the head is the commit of the green light.")
     if argument_namespace.ci_matrix:
         return check_in_ci(argument_namespace.base, argument_namespace.head,
                            argument_namespace.ci_matrix,
                            argument_namespace.body_file,
-                           argument_namespace.head_branch,
                            argument_namespace.base_commit)
     if argument_namespace.body_file:
         return check_description(argument_namespace.base,
@@ -745,7 +677,6 @@ def main() -> int:
         problem_list = branch_problems(argument_namespace.base,
                                        argument_namespace.head,
                                        REPOSITORY_ROOT_STR,
-                                       argument_namespace.head_branch,
                                        argument_namespace.base_commit)
     except (OSError, subprocess.CalledProcessError) as error:
         print(f"Result: fail, git can't read the branch: {error}")

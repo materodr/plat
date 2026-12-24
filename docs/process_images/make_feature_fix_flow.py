@@ -1,14 +1,13 @@
 """Draw the feature and fix flow of plat as an SVG image.
 
 Usage:
-    python docs/process/make_feature_fix_flow.py
+    python docs/process_images/make_feature_fix_flow.py
 
-The script writes docs/process/feature_fix_flow.svg, the flow of
-docs/process/feature_fix_flow.md, with a fixed, aligned layout: one main
-column of steps, the return rails on its right and a legend on its left.
-docs/process/feature_fix_flow.png is a render of that SVG at twice its
-size. When a step of the flow changes, change STEP_LIST and the other
-tables below, run the script and render the PNG again (PCR-00114).
+The script writes docs/process_images/feature_fix_flow.svg with a fixed,
+aligned layout: one main column of steps, the return rails on its right
+and a legend on its left. docs/process_images/feature_fix_flow.png is a
+render of that SVG at twice its size. To change a step, change STEP_LIST
+and the other tables below, run the script and render the PNG again.
 
 It uses only the standard library.
 """
@@ -37,8 +36,8 @@ STEP_LIST = [
     ("1", "owner", "box", ["1. Feature or Fix issue, from its template",
                            "Fix: bug description, severity, steps to "
                            "reproduce"]),
-    ("2", "owner", "box", ["2. Owner approves HLFR, PCR and COR texts, if "
-                           "any", "edge cases listed · direct link"]),
+    ("2", "owner", "box", ["2. Owner approves HLFR, HLPR, LLPR, COR texts, if "
+                           "any", "edge cases listed"]),
     ("3", "impl", "box", ["3. Branch feature/<n>-… or fix/<n>-… from "
                           "develop", "own worktree"]),
     ("4", "owner", "box", ["4. FIRST QUESTION BATCH to the owner",
@@ -69,12 +68,9 @@ STEP_LIST = [
     ("13", "rev", "box", ["13. Push once, then open the PR into develop",
                           "Fail* section (or 'none') · Req. validation",
                           "Closes #n · Green light: <SHA>"]),
-    ("14", "ci", "dec", ["14. CI: full suite once, in parallel shards",
-                         "collected by 'tests' + requirement checks",
-                         "(docs-only PR: suite skipped)",
-                         "(version-only PR: version test only)",
-                         "(tutorial-only PR: no requirement or PEP 8 "
-                         "checks)"]),
+    ("14", "ci", "dec", ["14. CI: full suite once",
+                         "in the 'tests' job + requirement checks",
+                         "(docs-only PR: suite skipped)"]),
     ("18", "rev", "box", ["18. Issue sections filled",
                           "Feature: How · Tests used · Evidence  |  Fix: "
                           "Solution · How tested · Evidence"]),

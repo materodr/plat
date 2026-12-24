@@ -1,8 +1,8 @@
-"""Find the HLFRs that a branch affects (PCR-00059).
+"""Find the HLFRs that a branch affects (LLPR-00034).
 
 A branch affects an HLFR when, since it left its base branch, it changes:
 - the text of the HLFR or of one of its child LLFRs;
-- a function in src whose lines name one of its child LLFRs (COR-00010).
+- a function in src whose lines name one of its child LLFRs (COR-00011).
 
 The files are read at the head commit, because the line numbers of the
 diff refer to it. Changes in src outside a function don't count, because

@@ -1,5 +1,5 @@
 name: Feature
-description: Propose a new feature and track its implementation (PCR-00008, PCR-00009).
+description: Propose a new feature and track its implementation (LLPR-00006, LLPR-00010).
 title: "[Feature]: "
 labels: ["feature"]
 body:
@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Fill in the feature description, need and urgency when you open the issue.
-        Fill in the implementation, tests and evidence before the pull request is merged (PCR-00014).
+        Fill in the implementation, tests and evidence before the pull request is merged (LLPR-00008).
 
   - type: textarea
     id: feature_description
@@ -29,7 +29,7 @@ body:
     id: urgency
     attributes:
       label: Urgency
-      description: How urgent is the implementation? (PCR-00009)
+      description: How urgent is the implementation? (LLPR-00010)
       options:
         - low
         - medium
@@ -41,7 +41,7 @@ body:
     id: questions_and_answers
     attributes:
       label: Questions and answers
-      description: Each batch of the implementer's questions to the owner, with the neighbouring cases each one also settles, the owner's answers and the date (PCR-00103, PCR-00074). The reviewer reads them here (PCR-00104).
+      description: Each batch of the implementer's questions to the owner, with the neighbouring cases each one also settles, the owner's answers and the date (LLPR-00015, LLPR-00013). The reviewer reads them here (LLPR-00024).
     validations:
       required: false
 

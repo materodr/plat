@@ -1,0 +1,3 @@
+[submodule "models/nasa_gtm/GTM_DesignSim"]
+	path = models/nasa_gtm/GTM_DesignSim
+	url = https://github.com/nasa/GTM_DesignSim.git

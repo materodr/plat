@@ -220,16 +220,28 @@ __marimo__/
 .streamlit/secrets.toml
 .DS_Store
 
-# Standalone executables built from src (COR-00007, COR-00021)
+# Standalone executables built from src (COR-00007, COR-00008)
 bin/*
 !bin/.gitkeep
 
 # Big sample files written by earlier builds; the build now writes them
-# into bin/user_tests/big, which bin/* ignores (COR-00025, COR-00021)
+# into bin/user_tests/big, which bin/* ignores (COR-00008)
 tests/user_tests/big/
 
 # Test matrix built by CI
 test_matrix_ci.md
 
-# Test matrix built locally (PCR-00081: only CI writes tests/test_matrix.md)
+# Test matrix built locally (LLPR-00035: the matrix lives only in CI comments)
 test_matrix_local.md
+
+# MATLAB data files, such as the linear models that linearization_batch.m
+# writes
+*.mat
+
+# Files that MATLAB and Simulink generate when a model is simulated or
+# edited
+slprj/
+*.slxc
+*.autosave
+*.asv
+*.mex*
