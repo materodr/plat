@@ -63,15 +63,26 @@ end
 
 function fetch_nasa_model(here)
 % Download NASA's model at the version that plat uses, when the submodule is
-% missing or at another version.
-nasa = fullfile(here,'..','GTM_DesignSim');
+% missing or at another version. Stops when that version can't be put in place.
+nasa    = fullfile(here,'..','GTM_DesignSim');
+present = @() isfile(fullfile(nasa,'gtm_design','setup.m'));
 [failed,status] = system(sprintf('git -C "%s" submodule status -- "%s"',here,nasa));
-if ~failed && ~startsWith(status,' ')
+if failed
+    if present()
+        warning('setup_gtm:versionNotChecked', ...
+            'The version of NASA''s model was not checked, because git failed:\n%s',status);
+    end
+elseif ~startsWith(status,' ')   % a space means: at the version of plat
     disp('Getting NASA''s GTM from GitHub...');
-    [~,message] = system(sprintf('git -C "%s" submodule update --init -- "%s"',here,nasa));
+    [failed,message] = system(sprintf( ...
+        'git -C "%s" submodule update --init -- "%s"',here,nasa));
+    if failed && present()
+        error('setup_gtm:wrongVersion', ...
+            'NASA''s model is not at the version that plat uses, and git could not change it:\n%s',message);
+    end
     disp(message);
 end
-if ~isfile(fullfile(nasa,'gtm_design','setup.m'))
+if ~present()
     error('setup_gtm:noModel',['NASA''s model is missing. In the plat folder, run:\n' ...
         '  git submodule update --init']);
 end
