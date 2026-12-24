@@ -1,6 +1,6 @@
 """Reviewer's check of #34: once the shards are gone, no code, workflow
-or test names the deleted LLPR-00032 or the removed shard machinery
-(LLPR-00046, LLPR-00031)."""
+or test names the deleted rule of the parallel shards or the removed
+shard machinery (LLPR-00046, LLPR-00031)."""
 
 import os
 import re
