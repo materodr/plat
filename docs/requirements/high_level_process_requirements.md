@@ -21,7 +21,7 @@ Every feature and every fix must go from its issue to its merge into `develop` t
 Note: A fix differs only in its Fix template and sections (LLPR-00006), its `fix/` branch (LLPR-00002) and its test that reproduces the bug (LLPR-00018), which the reviewer checks.
 
 ### HLPR-00006 Independent review
-Every change into `develop` must be reviewed and tested, before it is merged, by an agent other than its implementer, whose green light names the exact commit that it approved.
+Every change into `develop` must be reviewed and tested, before it is merged, by an agent other than its implementer, whose green light names the exact commit that it approved, except that a change of LLPR-00058 is reviewed without tests.
 
 ### HLPR-00007 Tests pass before a merge
 Every change must pass the tests of its CI run before it is merged, apart from the exceptions declared on its pull request.

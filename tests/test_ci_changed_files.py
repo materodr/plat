@@ -200,6 +200,28 @@ class VersionFileNotCodeTest(unittest.TestCase):
                 self.assertFalse(needs_full_suite(path_list))
 
 
+class ModelFilesTest(unittest.TestCase):
+    """A branch that changes only files under models/ runs no test."""
+
+    @covers("LLPR-00058")
+    def test_model_files_skip_the_tests(self) -> None:
+        """Files under models/, alone or with the version file, skip the
+        tests, also when their names look like those of the list of
+        LLPR-00031; with a file of that list, every test runs.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        model_list = ["models/nasa_gtm/setup_gtm.m",
+                      "models/nasa_gtm/gtm_design_plat.slx",
+                      "models/src/main.py", "models/tests/test_model.m",
+                      "models/requirements.txt"]
+        self.assertFalse(needs_full_suite(model_list))
+        self.assertFalse(needs_full_suite(
+            model_list + ["src/version_counter"]))
+        self.assertTrue(needs_full_suite(model_list + ["src/main.py"]))
+
+
 class TutorialFilesTest(unittest.TestCase):
     """Tutorial files are files outside the list of LLPR-00031."""
 

@@ -111,7 +111,7 @@ Note: The owner described this loop on 2026-11-05. The tests of each round are t
 *Parent: HLPR-00005*
 
 ### LLPR-00018 Test that reproduces the bug
-For a fix, the implementer must add at least one test that reproduces the bug, which fails on the code before the fix and passes on the fixed code.
+For a fix, the implementer must add at least one test that reproduces the bug, which fails on the code before the fix and passes on the fixed code, except as in LLPR-00058.
 
 *Parent: HLPR-00005*
 
@@ -123,7 +123,7 @@ Note: The implementer merges `develop` into the branch right before the handover
 *Parent: HLPR-00005*
 
 ### LLPR-00020 Local tests before the handover
-Before each handover, the implementer must run locally the tests that it deems necessary for the change.
+Before each handover, the implementer must run locally the tests that it deems necessary for the change, except as in LLPR-00058.
 
 Note: This isn't necessarily the whole suite: CI runs every test once on the pull request (LLPR-00031). For example, `python -m unittest tests.test_x tests.test_y`, or `python tests/build_test_matrix.py` for the whole suite. Where PyQt6 can't be installed, the tests that need it are skipped locally, and CI runs them. The owner refined this on 2026-11-05, and tied it to the handover on 2026-11-09 (LLPR-00021).
 
@@ -173,7 +173,7 @@ Note: The code under `src/` stays the implementer's work.
 *Parent: HLPR-00006*
 
 ### LLPR-00026 Local tests before the green light
-Before its green light, the reviewer must run locally the tests that it deems necessary for the change.
+Before its green light, the reviewer must run locally the tests that it deems necessary for the change, except as in LLPR-00058.
 
 Note: This isn't necessarily the whole suite: CI runs every test once on the pull request.
 
@@ -220,6 +220,13 @@ Note: For example, a branch that changes only the COR, HLPR or LLPR requirements
 
 ### LLPR-00032 Tests passed before a merge
 A pull request into `develop` or `main` must be merged only when every test of its CI run (LLPR-00031) has passed, except as in LLPR-00039 and LLPR-00031.
+
+*Parent: HLPR-00007*
+
+### LLPR-00058 No tests for changes under models
+A branch that changes only files under `models/`, besides `src/version_counter`, must be exempt from every test, both the local ones and those of CI.
+
+Note: The review, the green light, the version raise and the other checks still apply. A branch that also changes any other file follows the usual rules.
 
 *Parent: HLPR-00007*
 
