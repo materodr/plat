@@ -328,9 +328,8 @@ class ChangedPathsTest(unittest.TestCase):
 
     @covers("LLPR-00031")
     def test_version_only_branch_writes_its_decision(self) -> None:
-        """A branch that changes only src/version_counter skips the tests
-        into develop and runs every test into main; main() writes only
-        full_suite.
+        """A branch that changes only src/version_counter skips the tests,
+        into develop and into main alike; main() writes only full_suite.
 
         Inputs: none.
         Outputs: none.
