@@ -235,15 +235,13 @@ test_matrix_ci.md
 test_matrix_local.md
 
 # MATLAB data files, such as the linear models that linearization_batch.m
-# writes, except the aerodynamic data that NASA's GTM needs to run
+# writes
 *.mat
-!models/nasa_gtm/GTM_DesignSim-master/gtm_design/config/T2_polynomial_aerodatabase.mat
 
 # Files that MATLAB and Simulink generate when a model is simulated or
-# edited, except the compiled files that NASA ships with the GTM
+# edited
 slprj/
 *.slxc
 *.autosave
 *.asv
 *.mex*
-!models/nasa_gtm/GTM_DesignSim-master/**/*.mex*
