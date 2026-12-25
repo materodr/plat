@@ -319,6 +319,8 @@ class EnvelopeFilterFileTest(unittest.TestCase):
                                     ["flap1", 1.0, 0.0]]},
                 {"configurations": [["configuration", "flap"],
                                     ["flap0", 0.0], ["lost", 1.0]]},
+                {"configurations": [["configuration", "flap"],
+                                    ["flap0", 0.0], ["flap0", 1.0]]},
                 {"flap1": [["Mach", 1.0, 2.0]]},
                 {"flap1": [["Alt", 1.0]]},
                 {"flap1": [["Alt", math.nan, 2.0]]},

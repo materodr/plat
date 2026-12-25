@@ -159,6 +159,9 @@ def read_envelope_filter(path_str: str) -> tuple:
             raise FileProblem("Its matrix configurations has values that "
                               "aren't numbers.")
         name_dict[tuple(map(rounded, value_list))] = name
+    # LLFR-00116: each configuration has a matrix of its own.
+    if len(set(name_dict.values())) != len(name_dict):
+        raise FileProblem("Some of its configurations have the same name.")
     # The number is checked before the combinations are formed, because a
     # small file could form more of them than the memory holds.
     if (len(name_dict) != len(row_list) - 1

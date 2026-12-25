@@ -110,6 +110,7 @@ class LastFoldersTest(unittest.TestCase):
         """
         from PyQt6.QtWidgets import QFileDialog, QMessageBox
         new_str = self.folder("new")
+        models_str = self.folder("new/models")
         found_str = os.path.join(new_str, "Index_a.mat")
         answer_dict = {"index": (found_str, ""), "envelope filter": ("", "")}
         call_list = []
@@ -133,14 +134,17 @@ class LastFoldersTest(unittest.TestCase):
                     else box.buttons()[1]), \
                 mock.patch.object(QFileDialog, "getOpenFileName", find), \
                 mock.patch.object(QFileDialog, "getExistingDirectory",
-                                  return_value="") as folder_dialog:
+                                  return_value=models_str) as folder_dialog:
             for kind_str, name_str in (("index", "Index_a.mat"),
                                        ("envelope filter", "EnvFilter_a")):
                 self.dialogs.ask_moved_path(f"/lost/{name_str}", kind_str)
             self.dialogs.ask_moved_path("/lost/models", "folder")
+            kind_str = "envelope filter"
+            self.dialogs.ask_moved_path("/lost/EnvFilter_b.mat", kind_str)
         self.assertEqual(call_list, [
             ("", "Indexes (Index_*.mat)"),
-            (new_str, "Envelope filters (EnvFilter_*.mat)")])
+            (new_str, "Envelope filters (EnvFilter_*.mat)"),
+            (models_str, "Envelope filters (EnvFilter_*.mat)")])
         self.assertEqual(folder_dialog.call_args.args[2], new_str)
 
     @covers("LLFR-00147", "LLFR-00150", "LLFR-00186")

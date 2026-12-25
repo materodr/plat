@@ -157,14 +157,15 @@ class FileDialogs:
         if kind_str == FOLDER_KIND_STR:
             found_str = QFileDialog.getExistingDirectory(
                 self.parent_widget, title_str, start_str)
+            folder_str = found_str
         else:
             # LLFR-00182, LLFR-00183: only files of the same kind.
             found_str = QFileDialog.getOpenFileName(
                 self.parent_widget, title_str, start_str,
                 INDEX_FILTER_STR if kind_str == INDEX_KIND_STR
                 else ENVELOPE_FILTER_STR)[0]
-        # The other lost files are probably beside this one.
-        remember_folder(MOVED_OPERATION_STR, os.path.dirname(found_str))
+            folder_str = os.path.dirname(found_str)
+        remember_folder(MOVED_OPERATION_STR, folder_str)
         return found_str
 
     def confirm(self, title_str: str, question_str: str,

@@ -218,6 +218,8 @@ class ModelIndexTest(unittest.TestCase):
                 ([title_list, ["a", 0.5, 9.0]], (0.5, 9.0)),
                 ([title_list, ["b", 0.5, 9.0]], (1.0, 2.0)),
                 ([title_list, ["a", "x", 9.0]], (1.0, 2.0)),
+                ([["x", "y", "z"], ["a", 0.5, 9.0]], (1.0, 2.0)),
+                ([title_list, ["a", 5.0, -5.0]], (1.0, 2.0)),
                 ([["variable"], ["a"]], (1.0, 2.0)),
                 ([[], []], (1.0, 2.0))):
             write_cells(path_str, {"index": row_list, "ranges": range_list})

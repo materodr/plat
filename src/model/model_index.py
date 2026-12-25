@@ -203,15 +203,19 @@ def read_ranges(row_list: list, variable_list: list) -> dict:
     Outputs: a dict for ModelIndex, or None when the matrix is missing,
         as in older files, or isn't complete.
     """
-    # LLFR-00185: a matrix that isn't complete counts as missing.
-    if any(len(value_list) != len(RANGE_TITLE_TUPLE)
-           for value_list in row_list):
+    # LLFR-00185: a matrix that isn't as it should counts as missing.
+    if (not row_list or tuple(row_list[0]) != RANGE_TITLE_TUPLE
+            or any(len(value_list) != len(RANGE_TITLE_TUPLE)
+                   for value_list in row_list)):
         return None
     range_dict = {value_list[0]: tuple(value_list[1:])
                   for value_list in row_list[1:]}
     is_complete_b = list(range_dict) == variable_list and all(
         isinstance(value, float) and math.isfinite(value)
         for range_tuple in range_dict.values() for value in range_tuple)
+    is_complete_b = is_complete_b and all(
+        minimum_f <= maximum_f
+        for minimum_f, maximum_f in range_dict.values())
     return range_dict if is_complete_b else None
 
 
