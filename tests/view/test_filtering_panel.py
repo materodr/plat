@@ -249,11 +249,13 @@ class FilteringPanelTest(unittest.TestCase):
 
     @covers("LLFR-00176", "LLFR-00177")
     def test_the_icons_of_the_choices(self) -> None:
-        """The icons of the top panel, names in the tips and clear texts.
+        """Icons without the pencil, names in the tips and clear texts.
 
         Inputs: none.
         Outputs: none.
         """
+        from PyQt6.QtGui import QIcon
+        from view.icons import IconEngine
         panel = self.panel
         self.assertEqual(
             [label.full_text_str for label in (
@@ -264,26 +266,16 @@ class FilteringPanelTest(unittest.TestCase):
         self.assertIn("Choose an index first",
                       panel.envelope_button.toolTip())
         self.choose_all()
-        top_panel = self.window.top_panel
-
-        def image(button):
-            """Draw the icon of a button.
-
-            Inputs:
-                button: the button.
-            Outputs: the icon as an image.
-            """
-            return button.icon().pixmap(24).toImage()
-
-        for button, top_button, name_str in (
-                (panel.folder_button, top_panel.open_button, "Model folder"),
-                (panel.index_button, top_panel.index_button, "Index"),
-                (panel.envelope_button, top_panel.envelope_filter_button,
+        for button, icon_str, name_str in (
+                (panel.folder_button, "open", "Model folder"),
+                (panel.index_button, "index", "Index"),
+                (panel.envelope_button, "envelope_filter",
                  "Envelope filter")):
             self.assertEqual(button.text(), "")
             self.assertIn(name_str, button.toolTip())
             self.assertNotIn("first", button.toolTip())
-            self.assertEqual(image(button), image(top_button))
+            self.assertEqual(button.icon().pixmap(24).toImage(),
+                             QIcon(IconEngine(icon_str)).pixmap(24).toImage())
 
     @covers("LLFR-00167")
     def test_a_second_click_replaces_the_window(self) -> None:

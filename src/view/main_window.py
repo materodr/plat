@@ -58,6 +58,8 @@ class MainWindow(QMainWindow):
         window_layout.addWidget(self.top_panel)
         window_layout.addWidget(self.side_splitter, 1)
         self.setCentralWidget(central_widget)
+        # LLFR-00190: without this, Qt gives the focus to the first button.
+        self.setFocus()
 
     def closeEvent(self, event: QCloseEvent) -> None:
         """Close the window unless the user cancels (LLFR-00011).

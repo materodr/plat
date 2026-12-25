@@ -62,7 +62,7 @@ class FilteringPanel(SidePanel):
         self.shown_name_dict = {}
         self.panel_layout.setSpacing(theme.BLOCK_SPACING_I)
         self.number_button_dict = {}
-        # LLFR-00176: the icons of the top panel, with names in the tips.
+        # LLFR-00176: icons without the pencil, with names in the tips.
         self.folder_button = small_icon_button(
             "open", "Model folder",
             "Choose the folder of the plant linear models",

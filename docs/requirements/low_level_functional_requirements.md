@@ -26,6 +26,13 @@ While the mouse is over the border between the filtering panel and the analysis 
 
 *Parent: HLFR-00001*
 
+### LLFR-00190 No focused button at the start
+The main window, the index creation window and the envelope filter creation window must open without the keyboard focus on any of their buttons.
+
+Note: The button with the focus has a blue border, which shows the last button that the user clicked or reached with the Tab key.
+
+*Parent: HLFR-00001, HLFR-00007, HLFR-00019*
+
 ### LLFR-00003 Empty analysis panel
 The analysis panel must show only its title.
 
@@ -45,6 +52,18 @@ The second group of the top panel must hold the buttons "Index", "Envelope filte
 
 ### LLFR-00138 Icons of the top panel
 Each button of the top panel must show an icon in place of its name.
+
+*Parent: HLFR-00002*
+
+### LLFR-00188 Pencil of the creation buttons
+The icons of the "Index", "Envelope filter" and "Criteria table" buttons of the top panel must be a list, a funnel and a table, each with a pencil in its bottom right corner that is blue while the button is enabled.
+
+Note: The pencil means to create or edit a file. The buttons that load a file have the icons without it (LLFR-00176, LLFR-00178).
+
+*Parent: HLFR-00002*
+
+### LLFR-00189 Size of the top panel buttons
+Each button of the top panel must have sides 6 pixels longer, and an icon 4 pixels larger, than those of the icon buttons of the filtering panel.
 
 *Parent: HLFR-00002*
 
@@ -299,7 +318,7 @@ The envelope filter creation window must list, as available variables, the varia
 *Parent: HLFR-00024*
 
 ### LLFR-00178 Icon of the index choice
-The button of the envelope filter creation window that chooses the index must show only the icon of the index button of the top panel, with its name in a tip.
+The button of the envelope filter creation window that chooses the index must show only the icon of a list, with its name in a tip.
 
 *Parent: HLFR-00024*
 
@@ -634,7 +653,7 @@ The filtering panel must have a button that opens a dialog in which the user cho
 *Parent: HLFR-00046*
 
 ### LLFR-00176 Icons of the choices
-The buttons of the filtering panel that choose the model folder, the index and the envelope filter must show only the icons of the open, index and envelope filter buttons of the top panel, in this order, with their names in tips.
+The buttons of the filtering panel that choose the model folder, the index and the envelope filter must show only the icons of an open folder, a list and a funnel, in this order, with their names in tips.
 
 *Parent: HLFR-00046, HLFR-00048, HLFR-00055*
 

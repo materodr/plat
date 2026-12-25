@@ -33,13 +33,13 @@ class TopPanel(QFrame):
         self.open_button = IconButton("open", "Open", "Open saved choices")
         # LLFR-00005: the creation buttons, in this order.
         self.index_button = IconButton(
-            "index", "Index", "Create an index of plant linear models")
+            "create_index", "Index", "Create an index of plant linear models")
         self.envelope_filter_button = IconButton(
-            "envelope_filter", "Envelope filter",
+            "create_filter", "Envelope filter",
             "Create or edit an envelope filter")
         # LLFR-00094: the criteria table isn't available yet.
         self.criteria_table_button = IconButton(
-            "criteria_table", "Criteria table", NOT_AVAILABLE_TEXT_STR)
+            "create_criteria", "Criteria table", NOT_AVAILABLE_TEXT_STR)
         self.criteria_table_button.setEnabled(False)
 
         panel_layout = QHBoxLayout(self)

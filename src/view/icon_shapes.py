@@ -11,6 +11,14 @@ a circle, ("R", x, y, width, height, radius) a rounded rectangle and
 ICON_GRID_F = 24.0
 ICON_STROKE_WIDTH_F = 1.75
 
+# LLFR-00188: the pencil of the icons that create or edit a file, drawn in
+# a color of its own.
+PENCIL_ICON_TUPLE = ("create_index", "create_filter", "create_criteria")
+PENCIL_SHAPE_TUPLE = (
+    ("M", 13.0, 21.5), ("L", 13.75, 18.25), ("L", 19.0, 13.0),
+    ("Q", 20.25, 12.0, 21.5, 13.25), ("Q", 22.5, 14.5, 21.5, 15.5),
+    ("L", 16.25, 20.75), ("Z",))
+
 ICON_SHAPE_DICT = {
     # A sheet with a folded corner and a plus.
     "new": (
@@ -50,12 +58,24 @@ ICON_SHAPE_DICT = {
         (("M", 3.5, 4.5), ("L", 20.5, 4.5), ("L", 14.25, 12.25),
          ("L", 14.25, 20.5), ("L", 9.75, 17.5), ("L", 9.75, 12.25),
          ("Z",)),),
-    # A table with a check mark.
-    "criteria_table": (
-        (("R", 3.5, 4.0, 17.0, 16.0, 2.0),),
-        (("M", 3.5, 9.0), ("L", 20.5, 9.0)),
-        (("M", 9.0, 9.0), ("L", 9.0, 20.0)),
-        (("M", 11.75, 14.75), ("L", 13.75, 16.75), ("L", 17.5, 12.25))),
+    # LLFR-00188: a list, a funnel and a table that leave the bottom right
+    # corner to the pencil.
+    "create_index": (
+        (("O", 3.75, 5.0, 0.75),), (("O", 3.75, 11.0, 0.75),),
+        (("O", 3.75, 17.0, 0.75),),
+        (("M", 8.0, 5.0), ("L", 20.5, 5.0)),
+        (("M", 8.0, 11.0), ("L", 14.5, 11.0)),
+        (("M", 8.0, 17.0), ("L", 10.5, 17.0))),
+    "create_filter": (
+        (("M", 12.5, 12.0), ("L", 12.5, 10.5), ("L", 18.5, 3.5),
+         ("L", 2.5, 3.5), ("L", 8.5, 10.5), ("L", 8.5, 15.5),
+         ("L", 10.5, 17.0)),),
+    "create_criteria": (
+        (("M", 10.5, 19.5), ("L", 5.0, 19.5), ("Q", 3.0, 19.5, 3.0, 17.5),
+         ("L", 3.0, 5.5), ("Q", 3.0, 3.5, 5.0, 3.5), ("L", 18.5, 3.5),
+         ("Q", 20.5, 3.5, 20.5, 5.5), ("L", 20.5, 10.0)),
+        (("M", 3.0, 8.5), ("L", 20.5, 8.5)),
+        (("M", 8.5, 8.5), ("L", 8.5, 19.5))),
     # A plus and a minus.
     "add": (
         (("M", 12.0, 5.0), ("L", 12.0, 19.0)),

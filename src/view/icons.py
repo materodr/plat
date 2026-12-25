@@ -10,7 +10,8 @@ from PyQt6.QtGui import (
 
 from view import theme
 from view.icon_shapes import (
-    ICON_GRID_F, ICON_SHAPE_DICT, ICON_STROKE_WIDTH_F)
+    ICON_GRID_F, ICON_SHAPE_DICT, ICON_STROKE_WIDTH_F, PENCIL_ICON_TUPLE,
+    PENCIL_SHAPE_TUPLE)
 
 
 def painter_path(command_tuple: tuple) -> QPainterPath:
@@ -68,21 +69,30 @@ class IconEngine(QIconEngine):
         Outputs: none.
         """
         color_str = theme.TEXT_COLOR_STR
+        pencil_color_str = theme.LINK_COLOR_STR
         if mode == QIcon.Mode.Disabled:
             color_str = theme.DISABLED_TEXT_COLOR_STR
+            pencil_color_str = color_str
         elif state == QIcon.State.On:
             color_str = theme.SURFACE_COLOR_STR
+            pencil_color_str = theme.ACTIVE_PENCIL_COLOR_STR
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.translate(QPointF(rect.topLeft()))
         painter.scale(rect.width() / ICON_GRID_F,
                       rect.height() / ICON_GRID_F)
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(
+        pen = QPen(
             QColor(color_str), ICON_STROKE_WIDTH_F, Qt.PenStyle.SolidLine,
-            Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
         for command_tuple in ICON_SHAPE_DICT[self.name_str]:
             painter.drawPath(painter_path(command_tuple))
+        # LLFR-00188: the pencil that means to create or edit.
+        if self.name_str in PENCIL_ICON_TUPLE:
+            pen.setColor(QColor(pencil_color_str))
+            painter.setPen(pen)
+            painter.drawPath(painter_path(PENCIL_SHAPE_TUPLE))
         painter.restore()
 
     def pixmap(self, size: QSize, mode: QIcon.Mode,
