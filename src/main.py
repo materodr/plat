@@ -5,6 +5,7 @@ import sys
 from PyQt6.QtWidgets import QApplication
 
 from controller.session_controller import SessionController
+from view import theme
 from view.main_window import MainWindow
 from view.session_dialogs import SessionDialogs
 
@@ -36,6 +37,7 @@ def main() -> int:
     """
     application = QApplication(sys.argv)
     application.setApplicationName("plat")
+    theme.apply_light_palette(application)
     window_tuple = build_app()
     window_tuple[0].show()
     return application.exec()

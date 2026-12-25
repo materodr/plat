@@ -2,6 +2,7 @@
 
 import json
 import os
+import stat
 import tempfile
 import unittest
 from unittest import mock
@@ -16,7 +17,8 @@ from model.session_file import (
 FULL_CHOICE = FilterChoice("/models", "/files/Index_a.mat",
                            "/files/EnvFilter_a.mat",
                            ("flap0_slat0", "flap10_slat20"))
-FULL_SESSION = Session(FULL_CHOICE, (FULL_CHOICE, FilterChoice("/ção")))
+FULL_SESSION = Session(FULL_CHOICE, (FULL_CHOICE, FilterChoice("/ção"),
+                                     FilterChoice("/m\udcff")))
 
 
 class SessionFileTest(unittest.TestCase):
@@ -59,7 +61,40 @@ class SessionFileTest(unittest.TestCase):
             "index_file": "/files/Index_a.mat",
             "envelope_filter_file": "/files/EnvFilter_a.mat",
             "ticked_configurations": ["flap0_slat0", "flap10_slat20"]})
-        self.assertEqual(len(content_dict["filter_batch"]), 2)
+        self.assertEqual(len(content_dict["filter_batch"]), 3)
+
+    @covers("LLFR-00007")
+    @unittest.skipIf(os.name == "nt", "Windows has no such permissions")
+    def test_the_file_has_the_usual_permissions(self) -> None:
+        """A new file follows the umask and an old one keeps its mode.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        plain_path_str = os.path.join(self.folder_str, "plain")
+        with open(plain_path_str, "w", encoding="utf-8"):
+            pass
+        write_session(self.path_str, FULL_SESSION)
+        self.assertEqual(os.stat(self.path_str).st_mode,
+                         os.stat(plain_path_str).st_mode)
+        os.chmod(self.path_str, 0o664)
+        write_session(self.path_str, Session())
+        self.assertEqual(stat.S_IMODE(os.stat(self.path_str).st_mode), 0o664)
+
+    @covers("LLFR-00007")
+    @unittest.skipIf(os.name == "nt", "Windows restricts links")
+    def test_a_link_still_points_to_its_file(self) -> None:
+        """Saving through a link changes the file that it points to.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_session(self.path_str, Session())
+        link_path_str = os.path.join(self.folder_str, "link.plat")
+        os.symlink(self.path_str, link_path_str)
+        write_session(link_path_str, FULL_SESSION)
+        self.assertTrue(os.path.islink(link_path_str))
+        self.assertEqual(read_session(self.path_str), FULL_SESSION)
 
     @covers("LLFR-00007")
     def test_a_failed_save_keeps_the_old_file(self) -> None:

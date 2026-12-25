@@ -170,6 +170,28 @@ class SessionDialogsTest(unittest.TestCase):
                 self.assertEqual(self.dialogs.ask_unsaved_changes(),
                                  answer_str)
 
+    @covers("LLFR-00007", "LLFR-00008")
+    def test_the_light_palette_replaces_a_dark_one(self) -> None:
+        """Texts stay readable when the system has a dark theme.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtGui import QColor, QPalette
+        from view import theme
+        old_palette = self.application.palette()
+        self.addCleanup(self.application.setPalette, old_palette)
+        self.application.setPalette(QPalette(QColor("#202020")))
+        theme.apply_light_palette(self.application)
+        palette = self.application.palette()
+        roles = QPalette.ColorRole
+        for background, text in ((roles.Window, roles.WindowText),
+                                 (roles.Base, roles.Text),
+                                 (roles.Button, roles.ButtonText),
+                                 (roles.ToolTipBase, roles.ToolTipText)):
+            self.assertGreater(palette.color(background).lightness(), 200)
+            self.assertLess(palette.color(text).lightness(), 100)
+
     @covers("LLFR-00135")
     def test_a_file_problem_names_the_file_and_the_reason(self) -> None:
         """The message holds the name of the file and the reason.

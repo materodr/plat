@@ -4,6 +4,9 @@ The look follows that of pitangas_plot: white panels on a light, cool
 grey, with dark ink for the text.
 """
 
+from PyQt6.QtGui import QColor, QPalette
+from PyQt6.QtWidgets import QApplication
+
 WINDOW_COLOR_STR = "#eceff2"
 SURFACE_COLOR_STR = "#ffffff"
 TEXT_COLOR_STR = "#24303b"
@@ -27,6 +30,41 @@ PANEL_PADDING_I = 14
 PANEL_MINIMUM_WIDTH_I = 300
 BUTTON_SPACING_I = 6
 GROUP_SPACING_I = 28
+
+
+def apply_light_palette(application: QApplication) -> None:
+    """Give every window and dialog the light colors of the app.
+
+    Without it, a dark theme of the system would leave dark text on a
+    dark background in the file dialogs that Qt draws (LLFR-00007,
+    LLFR-00008).
+
+    Inputs:
+        application: the QApplication.
+    Outputs: none.
+    """
+    roles = QPalette.ColorRole
+    color_dict = {
+        roles.Window: WINDOW_COLOR_STR,
+        roles.Base: SURFACE_COLOR_STR,
+        roles.AlternateBase: BUTTON_COLOR_STR,
+        roles.Button: BUTTON_COLOR_STR,
+        roles.ToolTipBase: SURFACE_COLOR_STR,
+        roles.Text: TEXT_COLOR_STR,
+        roles.WindowText: TEXT_COLOR_STR,
+        roles.ButtonText: TEXT_COLOR_STR,
+        roles.ToolTipText: TEXT_COLOR_STR,
+        roles.PlaceholderText: DISABLED_TEXT_COLOR_STR,
+        roles.Highlight: FOCUS_COLOR_STR,
+        roles.HighlightedText: SURFACE_COLOR_STR,
+    }
+    palette = QPalette(QColor(BUTTON_COLOR_STR), QColor(WINDOW_COLOR_STR))
+    for role, color_str in color_dict.items():
+        palette.setColor(role, QColor(color_str))
+    for role in (roles.Text, roles.WindowText, roles.ButtonText):
+        palette.setColor(QPalette.ColorGroup.Disabled, role,
+                         QColor(DISABLED_TEXT_COLOR_STR))
+    application.setPalette(palette)
 
 
 def style_sheet() -> str:

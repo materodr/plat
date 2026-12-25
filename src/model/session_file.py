@@ -7,7 +7,8 @@ user interface code (COR-00009).
 
 import json
 import os
-import tempfile
+import shutil
+import uuid
 
 from model.session import FilterChoice, Session
 
@@ -30,7 +31,8 @@ def write_session(path_str: str, session: Session) -> None:
     """Write a session file.
 
     The text goes first to a temporary file of the same folder, so that a
-    failure in the middle leaves an existing session file as it was.
+    failure in the middle leaves an existing session file as it was. The
+    file keeps its permissions, and a link keeps pointing to its file.
 
     Inputs:
         path_str: the path of the session file.
@@ -45,17 +47,22 @@ def write_session(path_str: str, session: Session) -> None:
         "filter_batch": [choice_to_dict(choice)
                          for choice in session.filter_batch_tuple],
     }
-    text_str = json.dumps(content_dict, indent=2, ensure_ascii=False)
-    folder_str = os.path.dirname(os.path.abspath(path_str))
-    descriptor_i, temporary_path_str = tempfile.mkstemp(
-        dir=folder_str, prefix=".plat_session_")
-    try:
-        with open(descriptor_i, "w", encoding="utf-8") as session_file:
+    # JSON escapes what isn't ASCII, so any path can be written.
+    text_str = json.dumps(content_dict, indent=2)
+    real_path_str = os.path.realpath(path_str)
+    temporary_path_str = os.path.join(
+        os.path.dirname(real_path_str), f".plat_session_{uuid.uuid4().hex}")
+    with open(temporary_path_str, "x", encoding="utf-8") as session_file:
+        try:
             session_file.write(text_str + "\n")
-        os.replace(temporary_path_str, path_str)
-    except BaseException:
-        os.unlink(temporary_path_str)
-        raise
+            session_file.close()
+            if os.path.exists(real_path_str):
+                shutil.copymode(real_path_str, temporary_path_str)
+            os.replace(temporary_path_str, real_path_str)
+        except BaseException:
+            session_file.close()
+            os.unlink(temporary_path_str)
+            raise
 
 
 def read_session(path_str: str) -> Session:
