@@ -87,124 +87,136 @@ The envelope filter creation must list the variables of the index file that the 
 ### HLFR-00025 Configuration variables
 The envelope filter creation must let the user choose the variables that define the aircraft configuration.
 
-### HLFR-00026 Flight envelope variables
+### HLFR-00026 Configuration breakpoints
+The envelope filter creation must let the user set the breakpoints of each configuration variable.
+
+### HLFR-00027 Breakpoint autofill
+The envelope filter creation must let the user fill the breakpoints of a configuration variable automatically with its different values in the chosen index.
+
+### HLFR-00028 Flight envelope variables
 The envelope filter creation must let the user choose the variables that define the flight envelope.
 
-### HLFR-00027 Configuration combinations
-The envelope filter creation must form the aircraft configurations from all the combinations of the values that the configuration variables have in the index.
+### HLFR-00029 Configuration combinations
+The envelope filter creation must form the aircraft configurations from all the combinations of the breakpoints of the configuration variables.
 
-### HLFR-00028 Configuration menu
+### HLFR-00030 Configuration menu
 The envelope filter creation must let the user choose the configuration to edit from a drop-down menu of all the combinations.
 
-### HLFR-00029 Envelope limits
+### HLFR-00031 Envelope limits
 The envelope filter creation must let the user set, for each configuration, a "greater than or equal to" value and a "less than or equal to" value for each flight envelope variable, as a number, `Inf` or `-Inf`.
 
-### HLFR-00030 Configuration variable change
+### HLFR-00032 Configuration variable change
 The envelope filter creation must ask for confirmation before a change of the configuration variables clears the limits.
 
-### HLFR-00031 Pass all
+### HLFR-00033 Pass all
 The envelope filter creation must let the user pass all the models of a configuration, which fills its limits with `-Inf` and `Inf`.
 
-### HLFR-00032 Block all
+### HLFR-00034 Block all
 The envelope filter creation must let the user block all the models of a configuration, which fills its limits with `Inf` and `-Inf`.
 
-### HLFR-00033 Row skip
+### HLFR-00035 Row skip
 The envelope filter creation must let the user turn off the filter of one flight envelope variable in one configuration.
 
-### HLFR-00034 Limit copy
+### HLFR-00036 Limit copy
 The envelope filter creation must let the user copy the limits of one configuration to others.
 
-### HLFR-00035 Rounding
+### HLFR-00037 Rounding
 The envelope filter creation must round every limit and configuration value to three decimals.
 
-### HLFR-00036 Rounding notice
+### HLFR-00038 Rounding notice
 The envelope filter creation window must tell the user that values are rounded to three decimals.
 
-### HLFR-00037 Save filter
+### HLFR-00039 Save filter
 The envelope filter creation window must let the user save the envelope filter to a file.
 
-### HLFR-00038 Complete limits
+### HLFR-00040 Complete limits
 The app must save an envelope filter only when every limit of every configuration is filled.
 
-### HLFR-00039 Limit order
+### HLFR-00041 Limit order
 The app must save an envelope filter only when each "greater than or equal to" value is lower than its "less than or equal to" value, except for the pair `Inf` and `-Inf` of a blocked configuration.
 
-### HLFR-00040 Envelope filter file
+### HLFR-00042 Envelope filter file
 The envelope filter file must be a `.mat` file that holds one cell matrix for each aircraft configuration, named after that configuration.
 
-### HLFR-00041 Envelope table
+### HLFR-00043 Envelope table
 Each cell matrix of a configuration must hold the flight envelope variables in its first column, the "greater than or equal to" values in its second and the "less than or equal to" values in its third.
 
-### HLFR-00042 Envelope filter file name
+### HLFR-00044 Envelope filter file name
 The name of an envelope filter file must be `EnvFilter_` followed by the name that the user chooses.
 
 ## Criteria table creation
 
-### HLFR-00043 Criteria table placeholder
+### HLFR-00045 Criteria table placeholder
 The criteria table creation button must be shown disabled.
 
 ## Filtering panel
 
-### HLFR-00044 Model folder
+### HLFR-00046 Model folder
 The filtering panel must let the user choose the folder of the plant linear models.
 
-### HLFR-00045 Model count
+### HLFR-00047 Model count
 The filtering panel must show the number of plant linear models in the chosen folder and all its subfolders.
 
-### HLFR-00046 Index choice
+### HLFR-00048 Index choice
 The filtering panel must let the user choose the index file that maps the models of the folder.
 
-### HLFR-00047 Models in the index and the folder
+### HLFR-00049 Models in the index and the folder
 The filtering panel must show the number of models that are in both the chosen index and the chosen folder.
 
-### HLFR-00048 Models missing from the folder
+### HLFR-00050 Models missing from the folder
 The filtering panel must show the number of models that are in the chosen index but not in the chosen folder.
 
-### HLFR-00049 Models missing from the index
+### HLFR-00051 Models missing from the index
 The filtering panel must show the number of models that are in the chosen folder but not in the chosen index.
 
-### HLFR-00050 Model lists
-A click on the number of models in the folder, in both the index and the folder, missing from the folder, missing from the index or passing the filters must open a window that lists those models.
+### HLFR-00052 Model lists
+A click on the number of models in the folder, in both the index and the folder, missing from the folder, missing from the index, passing the envelope filter or passing the configuration filter must open a window that lists those models.
 
-### HLFR-00051 Model list paths
+### HLFR-00053 Model list paths
 The model list window must show the file name of each model and, for the models in the chosen folder, the path relative to that folder.
 
-### HLFR-00052 Model list search
+### HLFR-00054 Model list search
 The model list window must let the user search its models by typing, with tolerance for small typing errors.
 
-### HLFR-00053 Envelope filter choice
+### HLFR-00055 Envelope filter choice
 The filtering panel must let the user choose an envelope filter file to apply to the models.
 
-### HLFR-00054 Envelope check
+### HLFR-00056 Envelope check
 The envelope filter must pass only the models whose values are within the limits of their aircraft configuration.
 
-### HLFR-00055 Configuration tick boxes
+### HLFR-00057 Envelope count
+The filtering panel must show the number of models in both the chosen folder and the chosen index that pass the envelope filter.
+
+### HLFR-00058 Configuration tick boxes
 The filtering panel must show one tick box for each aircraft configuration of the chosen envelope filter.
 
-### HLFR-00056 Configuration filter
+### HLFR-00059 Configuration filter
 The configuration filter must pass only the models whose aircraft configuration is ticked.
 
-### HLFR-00057 Filtered count
-The filtering panel must show the number of models that pass the active filters.
+### HLFR-00060 Filtered count
+The filtering panel must show the number of models in both the chosen folder and the chosen index that pass the envelope filter and the configuration filter.
 
-### HLFR-00058 Filtering names
+### HLFR-00061 Order of the numbers
+The filtering panel must show the numbers of models in this order: in the folder, in both the folder and the index, passing the envelope filter, and passing the configuration filter.
+
+### HLFR-00062 Filtering names
 The filtering panel must show the names of the chosen model folder, index file and envelope filter file.
 
 ## Filter batch
 
-### HLFR-00059 Add to filter batch
+### HLFR-00063 Add to filter batch
 The filtering panel must let the user add its current choices to the filter batch as one element.
 
-### HLFR-00060 Filter batch list
+### HLFR-00064 Filter batch list
 The filtering panel must list the elements of the filter batch at its end.
 
-### HLFR-00061 Save filter batch
+### HLFR-00065 Save filter batch
 The filtering panel must let the user save the filter batch to its own file.
 
-### HLFR-00062 Open filter batch
+### HLFR-00066 Open filter batch
 The filtering panel must let the user open a saved filter batch file.
 
 ## Errors
 
-### HLFR-00063 Problem messages
+### HLFR-00067 Problem messages
 The app must tell the user which file caused a problem and why.
