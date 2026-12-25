@@ -22,6 +22,8 @@ DISABLED_BORDER_COLOR_STR = "#dfe4e9"
 FOCUS_COLOR_STR = "#4b7aa8"
 SELECTED_COLOR_STR = "#d3e2f1"
 LINK_COLOR_STR = "#2f6395"
+# The pencil of an icon on the dark background of an active button.
+ACTIVE_PENCIL_COLOR_STR = "#8fbdea"
 DIVIDER_COLOR_STR = FOCUS_COLOR_STR
 HINT_COLOR_STR = "#5d6975"
 
@@ -37,6 +39,9 @@ BLOCK_SPACING_I = 5
 LINE_MARGIN_I = 2
 PANEL_MINIMUM_WIDTH_I = 300
 GROUP_SPACING_I = 16
+# LLFR-00189: the joined buttons are bigger than the other icon buttons.
+JOINED_BUTTON_SIZE_I = 36
+JOINED_ICON_SIZE_I = 24
 ICON_BUTTON_SIZE_I = 30
 ICON_SIZE_I = 20
 SMALL_ICON_SIZE_I = 16

@@ -205,6 +205,8 @@ class IndexWindow(QWidget, FileDialogs):
         window_layout.setColumnStretch(2, 1)
         window_layout.setRowMinimumHeight(5, 44)
         self.start_button.hide()  # LLFR-00022
+        # LLFR-00190: without this, Qt gives the focus to the first button.
+        self.setFocus()
 
     def ask_seed_model(self) -> str:
         """Ask for the seed model (LLFR-00015).

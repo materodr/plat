@@ -165,6 +165,8 @@ class EnvelopeWindow(QWidget, FileDialogs):
         window_layout.setSpacing(theme.PANEL_SPACING_I)
         window_layout.addLayout(self.create_file_row())
         window_layout.addLayout(body_layout, 1)
+        # LLFR-00190: without this, Qt gives the focus to the first button.
+        self.setFocus()
 
     # The parts of the window
 
@@ -216,7 +218,7 @@ class EnvelopeWindow(QWidget, FileDialogs):
         Outputs: the panel.
         """
         panel = SidePanel("window_panel", "Variables of the index")
-        # LLFR-00178: the icon of the index in the top panel.
+        # LLFR-00178: the icon of a list, without the pencil.
         self.index_button = small_icon_button(
             "index", "Index", "Choose the index that gives the variables",
             lambda: self.act(self.controller.choose_index))

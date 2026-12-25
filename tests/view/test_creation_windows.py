@@ -40,6 +40,36 @@ class CreationWindowTest(unittest.TestCase):
 
 
 @requires_qt
+class FocusTest(CreationWindowTest):
+    """See which widget has the keyboard focus."""
+
+    @covers("LLFR-00190")
+    def test_no_button_has_the_focus_at_the_start(self) -> None:
+        """A click gives it to a button, but the opening doesn't.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtTest import QTest
+        self.app.open_index_window()
+        self.app.open_envelope_window()
+        for window in (self.app.main_window, self.app.index_window,
+                       self.app.envelope_window):
+            self.addCleanup(window.close)
+            window.activateWindow()
+            self.application.processEvents()
+            self.assertIs(window.focusWidget(), window)
+        window = self.app.main_window
+        window.activateWindow()
+        button = window.filtering_panel.folder_button
+        with mock.patch.object(self.app.filtering_controller,
+                               "choose_folder"):
+            QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+        self.assertIs(window.focusWidget(), button)
+
+
+@requires_qt
 class ClosingTest(CreationWindowTest):
     """Close the app with an envelope filter that isn't saved."""
 

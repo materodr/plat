@@ -152,6 +152,73 @@ class MainWindowTest(unittest.TestCase):
             self.assertFalse(button.icon().isNull())
             self.assertIn(button.accessibleName(), button.toolTip())
 
+    @covers("LLFR-00145", "LLFR-00189")
+    def test_the_top_panel_has_bigger_buttons(self) -> None:
+        """36 pixels with icons of 24, and 30 with 20 in the filtering panel.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from view.envelope_window import EnvelopeWindow
+        envelope_window = EnvelopeWindow(None)
+        self.addCleanup(envelope_window.close_without_question)
+        top_panel = self.window.top_panel
+        filtering_panel = self.window.filtering_panel
+        for button, size_i, icon_size_i in (
+                (top_panel.new_button, 36, 24),
+                (top_panel.criteria_table_button, 36, 24),
+                (envelope_window.save_button, 36, 24),
+                (filtering_panel.folder_button, 30, 20),
+                (filtering_panel.add_button, 30, 20),
+                (envelope_window.index_button, 30, 20)):
+            self.assertEqual((button.width(), button.height()),
+                             (size_i, size_i))
+            self.assertEqual(button.iconSize().width(), icon_size_i)
+
+    @covers("LLFR-00188")
+    def test_the_pencil_of_the_creation_buttons(self) -> None:
+        """Only these icons have it, blue unless the button is disabled.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtGui import QIcon
+
+        def blue_places(button, mode, state) -> list:
+            """Find the blue pixels of an icon.
+
+            Inputs:
+                button: the button.
+                mode, state: those of the icon of Qt.
+            Outputs: a list with the x and y of each, from 0 to 47.
+            """
+            image = button.icon().pixmap(48, mode, state).toImage()
+            ratio_f = image.width() / 48
+            place_list = []
+            for x_i in range(48):
+                for y_i in range(48):
+                    color = image.pixelColor(int(x_i * ratio_f),
+                                             int(y_i * ratio_f))
+                    if (color.alpha() > 200
+                            and color.blue() - color.red() > 60):
+                        place_list.append((x_i, y_i))
+            return place_list
+
+        panel = self.window.top_panel
+        modes, states = QIcon.Mode, QIcon.State
+        for button in (panel.index_button, panel.envelope_filter_button,
+                       panel.criteria_table_button):
+            for state in (states.Off, states.On):
+                place_list = blue_places(button, modes.Normal, state)
+                self.assertGreater(len(place_list), 20)
+                self.assertGreater(min(map(min, place_list)), 21)
+            self.assertEqual(
+                blue_places(button, modes.Disabled, states.Off), [])
+        for button in (panel.new_button, panel.save_button,
+                       panel.open_button):
+            self.assertEqual(
+                blue_places(button, modes.Normal, states.Off), [])
+
     @covers("LLFR-00141")
     def test_a_button_is_active_while_it_works(self) -> None:
         """Active while the function runs or the window is open.

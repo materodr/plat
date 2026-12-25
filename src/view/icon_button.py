@@ -35,13 +35,22 @@ class IconButton(QPushButton):
         self.setAccessibleName(name_str)
         self.show_detail(detail_str)
         self.setCheckable(True)
-        self.setIconSize(QSize(theme.ICON_SIZE_I, theme.ICON_SIZE_I))
-        self.setFixedSize(theme.ICON_BUTTON_SIZE_I, theme.ICON_BUTTON_SIZE_I)
+        self.set_size(theme.JOINED_BUTTON_SIZE_I, theme.JOINED_ICON_SIZE_I)
         # The user sees the active color also when the function is fast.
         self.active_timer = QTimer(self)
         self.active_timer.setSingleShot(True)
         self.active_timer.setInterval(theme.ACTIVE_TIME_MS_I)
         self.active_timer.timeout.connect(self.show_state)
+
+    def set_size(self, button_size_i: int, icon_size_i: int) -> None:
+        """Set the sizes of the button and of its icon (LLFR-00189).
+
+        Inputs:
+            button_size_i, icon_size_i: the sides, in pixels.
+        Outputs: none.
+        """
+        self.setFixedSize(button_size_i, button_size_i)
+        self.setIconSize(QSize(icon_size_i, icon_size_i))
 
     def show_detail(self, detail_str: str) -> None:
         """Set the tip: the name and a text below it (LLFR-00139).
@@ -134,6 +143,7 @@ def small_icon_button(icon_name_str: str, name_str: str, detail_str: str,
     Outputs: the button, which never stays active.
     """
     button = IconButton(icon_name_str, name_str, detail_str)
+    button.set_size(theme.ICON_BUTTON_SIZE_I, theme.ICON_SIZE_I)
     button.setCheckable(False)
     button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
     button.setAutoDefault(False)
