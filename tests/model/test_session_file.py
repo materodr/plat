@@ -1,0 +1,144 @@
+"""Tests of the session and its file (HLFR-00004, HLFR-00005)."""
+
+import json
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+from tests.support import covers
+
+from model.session import (
+    FilterChoice, Session, missing_paths, with_new_paths)
+from model.session_file import (
+    SessionFileError, read_session, write_session)
+
+FULL_CHOICE = FilterChoice("/models", "/files/Index_a.mat",
+                           "/files/EnvFilter_a.mat",
+                           ("flap0_slat0", "flap10_slat20"))
+FULL_SESSION = Session(FULL_CHOICE, (FULL_CHOICE, FilterChoice("/ção")))
+
+
+class SessionFileTest(unittest.TestCase):
+    """Check what a session file holds and which files are refused."""
+
+    def setUp(self) -> None:
+        """Make a temporary folder.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder_str = folder.name
+        self.path_str = os.path.join(folder.name, "a.plat")
+
+    @covers("LLFR-00007", "LLFR-00008")
+    def test_a_session_comes_back_as_it_was_saved(self) -> None:
+        """Paths, ticks and batch survive a save and an opening.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for session in (FULL_SESSION, Session()):
+            write_session(self.path_str, session)
+            self.assertEqual(read_session(self.path_str), session)
+
+    @covers("LLFR-00007")
+    def test_the_file_holds_the_five_contents(self) -> None:
+        """The file holds the three paths, the ticks and the batch.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_session(self.path_str, FULL_SESSION)
+        with open(self.path_str, encoding="utf-8") as session_file:
+            content_dict = json.load(session_file)
+        self.assertEqual(content_dict["choices"], {
+            "model_folder": "/models",
+            "index_file": "/files/Index_a.mat",
+            "envelope_filter_file": "/files/EnvFilter_a.mat",
+            "ticked_configurations": ["flap0_slat0", "flap10_slat20"]})
+        self.assertEqual(len(content_dict["filter_batch"]), 2)
+
+    @covers("LLFR-00007")
+    def test_a_failed_save_keeps_the_old_file(self) -> None:
+        """An error in the middle of a save leaves the old file whole.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_session(self.path_str, FULL_SESSION)
+        with mock.patch("model.session_file.os.replace",
+                        side_effect=OSError("disk")):
+            with self.assertRaises(OSError):
+                write_session(self.path_str, Session())
+        self.assertEqual(read_session(self.path_str), FULL_SESSION)
+        self.assertEqual(os.listdir(self.folder_str), ["a.plat"])
+
+    @covers("LLFR-00008")
+    def test_files_that_are_not_sessions_are_refused(self) -> None:
+        """Other texts and damaged sessions raise SessionFileError.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_session(self.path_str, FULL_SESSION)
+        with open(self.path_str, encoding="utf-8") as session_file:
+            good_dict = json.load(session_file)
+        bad_text_list = [
+            "", "hello", "[]", "{}",
+            json.dumps({**good_dict, "version": 2}),
+            json.dumps({**good_dict, "choices": None}),
+            json.dumps({**good_dict, "filter_batch": None}),
+            json.dumps({**good_dict, "filter_batch": [{}]}),
+            json.dumps({**good_dict, "choices": {
+                **good_dict["choices"], "index_file": 3}}),
+            json.dumps({**good_dict, "choices": {
+                **good_dict["choices"], "ticked_configurations": [1]}})]
+        for text_str in bad_text_list:
+            with self.subTest(text=text_str[:60]):
+                with open(self.path_str, "w", encoding="utf-8") as bad_file:
+                    bad_file.write(text_str)
+                with self.assertRaises(SessionFileError):
+                    read_session(self.path_str)
+
+
+class MissingPathsTest(unittest.TestCase):
+    """Check how the moved files of a session are found and replaced."""
+
+    @covers("LLFR-00009")
+    def test_missing_paths_are_listed_once_and_replaced(self) -> None:
+        """Only missing paths are listed, and replaced wherever used.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        with tempfile.TemporaryDirectory() as folder_str:
+            present = FilterChoice(folder_path_str=folder_str)
+            lost = FilterChoice("/lost/models", "/lost/Index_a.mat")
+            session = Session(lost, (present, lost))
+            self.assertEqual(missing_paths(session),
+                             [("/lost/models", True),
+                              ("/lost/Index_a.mat", False)])
+            found = with_new_paths(session, {
+                ("/lost/models", True): folder_str,
+                ("/lost/Index_a.mat", False): "/new/Index_a.mat"})
+            new_choice = FilterChoice(folder_str, "/new/Index_a.mat")
+            self.assertEqual(found,
+                             Session(new_choice, (present, new_choice)))
+
+    @covers("LLFR-00009")
+    def test_a_file_in_place_of_a_folder_is_missing(self) -> None:
+        """A model folder that is now a file counts as missing.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        session = Session(FilterChoice(folder_path_str=__file__))
+        self.assertEqual(missing_paths(session), [(__file__, True)])
+        self.assertEqual(missing_paths(Session()), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

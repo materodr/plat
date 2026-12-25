@@ -5,11 +5,6 @@
 # request into develop may affect them with no test (LLPR-00041). A pull
 # request from develop to main must list none (LLPR-00042). Remove an HLFR
 # from this list when its implementation is done (LLPR-00040).
-HLFR-00001 The requirement was written on 2026-12-25; its code is still to be written.
-HLFR-00002 The requirement was written on 2026-12-25; its code is still to be written.
-HLFR-00003 The requirement was written on 2026-12-25; its code is still to be written.
-HLFR-00004 The requirement was written on 2026-12-25; its code is still to be written.
-HLFR-00005 The requirement was written on 2026-12-25; its code is still to be written.
 HLFR-00006 The requirement was written on 2026-12-25; its code is still to be written.
 HLFR-00007 The requirement was written on 2026-12-25; its code is still to be written.
 HLFR-00008 The requirement was written on 2026-12-25; its code is still to be written.
@@ -49,7 +44,6 @@ HLFR-00041 The requirement was written on 2026-12-25; its code is still to be wr
 HLFR-00042 The requirement was written on 2026-12-25; its code is still to be written.
 HLFR-00043 The requirement was written on 2026-12-25; its code is still to be written.
 HLFR-00044 The requirement was written on 2026-12-25; its code is still to be written.
-HLFR-00045 The requirement was written on 2026-12-25; its code is still to be written.
 HLFR-00046 The requirement was written on 2026-12-25; its code is still to be written.
 HLFR-00047 The requirement was written on 2026-12-25; its code is still to be written.
 HLFR-00048 The requirement was written on 2026-12-25; its code is still to be written.
