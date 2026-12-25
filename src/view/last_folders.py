@@ -1,0 +1,64 @@
+"""The last folder of each kind of file dialog, kept between launches.
+
+The folders are in the settings that the operating system keeps for the
+app and its user. An operation is named by the title of its dialog.
+"""
+
+import os
+
+from PyQt6.QtCore import QSettings
+
+APP_NAME_STR = "plat"
+FOLDER_GROUP_STR = "last_folders/"
+# LLFR-00149: the last folder of all the operations together.
+ANY_OPERATION_STR = "any"
+
+
+def open_settings() -> QSettings:
+    """Return the settings of the app (LLFR-00148).
+
+    Inputs: none.
+    Outputs: the settings. Tests replace this function, so they never
+        change those of the user.
+    """
+    return QSettings(APP_NAME_STR, APP_NAME_STR)
+
+
+def own_last_folder(operation_str: str) -> str:
+    """Return the last folder of one operation (LLFR-00147).
+
+    Inputs:
+        operation_str: the title of the dialog.
+    Outputs: the folder, or "" when there is none or it no longer exists.
+    """
+    folder_str = open_settings().value(FOLDER_GROUP_STR + operation_str)
+    if isinstance(folder_str, str) and os.path.isdir(folder_str):
+        return folder_str
+    return ""
+
+
+def last_folder(operation_str: str) -> str:
+    """Return the folder in which a dialog starts (LLFR-00149).
+
+    Inputs:
+        operation_str: the title of the dialog.
+    Outputs: the last folder of the operation or, without one, of any
+        operation; "" when there is none.
+    """
+    return (own_last_folder(operation_str)
+            or own_last_folder(ANY_OPERATION_STR))
+
+
+def remember_folder(operation_str: str, folder_str: str) -> None:
+    """Keep the folder that the user chose (LLFR-00147, LLFR-00148).
+
+    Inputs:
+        operation_str: the title of the dialog.
+        folder_str: the folder, or "" when the user cancelled.
+    Outputs: none.
+    """
+    if folder_str:
+        settings = open_settings()
+        for name_str in (operation_str, ANY_OPERATION_STR):
+            settings.setValue(FOLDER_GROUP_STR + name_str, folder_str)
+        settings.sync()

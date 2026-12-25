@@ -9,10 +9,11 @@ from unittest import mock
 
 from tests.support import covers
 
+from model.files import FileProblem
 from model.session import (
     FilterChoice, Session, missing_paths, with_new_paths)
 from model.session_file import (
-    SessionFileError, read_session, write_session)
+    read_filter_batch, read_session, write_filter_batch, write_session)
 
 FULL_CHOICE = FilterChoice("/models", "/files/Index_a.mat",
                            "/files/EnvFilter_a.mat",
@@ -63,6 +64,23 @@ class SessionFileTest(unittest.TestCase):
             "ticked_configurations": ["flap0_slat0", "flap10_slat20"]})
         self.assertEqual(len(content_dict["filter_batch"]), 3)
 
+    @covers("LLFR-00129", "LLFR-00133", "LLFR-00134")
+    def test_a_filter_batch_file_keeps_its_order(self) -> None:
+        """The elements come back whole, and a session isn't a batch.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        batch_tuple = (FilterChoice("/b", "/i", "/f", ("flap0",)),
+                       FilterChoice("/a"), FilterChoice("/b"))
+        write_filter_batch(self.path_str, batch_tuple)
+        self.assertEqual(read_filter_batch(self.path_str), batch_tuple)
+        with self.assertRaises(FileProblem):
+            read_session(self.path_str)
+        write_session(self.path_str, FULL_SESSION)
+        with self.assertRaises(FileProblem):
+            read_filter_batch(self.path_str)
+
     @covers("LLFR-00007")
     @unittest.skipIf(os.name == "nt", "Windows has no such permissions")
     def test_the_file_has_the_usual_permissions(self) -> None:
@@ -104,7 +122,7 @@ class SessionFileTest(unittest.TestCase):
         Outputs: none.
         """
         write_session(self.path_str, FULL_SESSION)
-        with mock.patch("model.session_file.os.replace",
+        with mock.patch("model.files.os.replace",
                         side_effect=OSError("disk")):
             with self.assertRaises(OSError):
                 write_session(self.path_str, Session())
@@ -113,7 +131,7 @@ class SessionFileTest(unittest.TestCase):
 
     @covers("LLFR-00008")
     def test_files_that_are_not_sessions_are_refused(self) -> None:
-        """Other texts and damaged sessions raise SessionFileError.
+        """Other texts and damaged sessions raise FileProblem.
 
         Inputs: none.
         Outputs: none.
@@ -135,7 +153,7 @@ class SessionFileTest(unittest.TestCase):
             with self.subTest(text=text_str[:60]):
                 with open(self.path_str, "w", encoding="utf-8") as bad_file:
                     bad_file.write(text_str)
-                with self.assertRaises(SessionFileError):
+                with self.assertRaises(FileProblem):
                     read_session(self.path_str)
 
 
@@ -154,11 +172,11 @@ class MissingPathsTest(unittest.TestCase):
             lost = FilterChoice("/lost/models", "/lost/Index_a.mat")
             session = Session(lost, (present, lost))
             self.assertEqual(missing_paths(session),
-                             [("/lost/models", True),
-                              ("/lost/Index_a.mat", False)])
+                             [("/lost/models", "folder"),
+                              ("/lost/Index_a.mat", "index")])
             found = with_new_paths(session, {
-                ("/lost/models", True): folder_str,
-                ("/lost/Index_a.mat", False): "/new/Index_a.mat"})
+                ("/lost/models", "folder"): folder_str,
+                ("/lost/Index_a.mat", "index"): "/new/Index_a.mat"})
             new_choice = FilterChoice(folder_str, "/new/Index_a.mat")
             self.assertEqual(found,
                              Session(new_choice, (present, new_choice)))
@@ -171,7 +189,7 @@ class MissingPathsTest(unittest.TestCase):
         Outputs: none.
         """
         session = Session(FilterChoice(folder_path_str=__file__))
-        self.assertEqual(missing_paths(session), [(__file__, True)])
+        self.assertEqual(missing_paths(session), [(__file__, "folder")])
         self.assertEqual(missing_paths(Session()), [])
 
 

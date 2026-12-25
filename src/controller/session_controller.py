@@ -5,11 +5,10 @@ user decides. It never imports Qt (COR-00010): the view is any object
 with the functions that SessionController lists.
 """
 
-import os
-
+from model.files import FileProblem, reason_of
+from model.filtering import FilterData, load_choice
 from model.session import Session, missing_paths, with_new_paths
-from model.session_file import (
-    SessionFileError, read_session, write_session)
+from model.session_file import read_session, write_session
 
 # The answers to the question about unsaved changes (LLFR-00011).
 SAVE_ANSWER_STR = "save"
@@ -25,12 +24,17 @@ class SessionController:
             ask_unsaved_changes() -> one of the three answers above;
             ask_session_to_save(path_str) -> the path chosen, or "";
             ask_session_to_open() -> the path chosen, or "";
-            ask_moved_path(path_str, is_folder_b) -> the new path, or "";
+            ask_moved_path(path_str, kind_str) -> the new path, or "";
             show_file_problem(path_str, reason_str) -> none.
 
     Attributes:
         session: the current session; the panels change it with
             change_session.
+        filter_data: what the files of its choices hold.
+        saved_batch_tuple: the filter batch as it was last saved or
+            opened, in a session file or in a filter batch file.
+        session_listener: a function without inputs, called after each
+            change of the session.
         reference_session: the session that was last saved or opened, or
             the empty one.
         session_path_str: the path of the file of that session, or "".
@@ -47,16 +51,27 @@ class SessionController:
         self.session = Session()
         self.reference_session = Session()
         self.session_path_str = ""
+        self.filter_data = FilterData()
+        self.saved_batch_tuple = ()
+        self.session_listener = None
 
-    def change_session(self, session: Session) -> None:
+    def change_session(self, session: Session,
+                       filter_data: FilterData = None) -> None:
         """Take the session that results from a choice of the user.
 
         Inputs:
             session: the new session.
+            filter_data: what its files hold, or None when they are the
+                same as before.
         Outputs: none. The change is unsaved until the user saves it
             (LLFR-00011).
         """
         self.session = session
+        if filter_data is not None:
+            self.filter_data = filter_data
+        # LLFR-00125: the panel shows the new numbers.
+        if self.session_listener is not None:
+            self.session_listener()
 
     def has_unsaved_changes(self) -> bool:
         """Tell whether the session has changes that aren't saved.
@@ -74,7 +89,7 @@ class SessionController:
         Outputs: none. Nothing changes when the user cancels.
         """
         if self.may_leave_session():
-            self.use_session(Session(), Session(), "")
+            self.use_session(Session(), Session(), "", FilterData())
 
     def save_session(self) -> bool:
         """Save the session in the file that the user chooses.
@@ -92,7 +107,8 @@ class SessionController:
         except OSError as error:
             self.view.show_file_problem(path_str, reason_of(error))
             return False
-        self.use_session(self.session, self.session, path_str)
+        self.use_session(self.session, self.session, path_str,
+                         self.filter_data)
         return True
 
     def open_session(self) -> None:
@@ -110,19 +126,36 @@ class SessionController:
             return
         try:
             saved_session = read_session(path_str)
-        except (OSError, UnicodeDecodeError, SessionFileError) as error:
+        except (OSError, FileProblem) as error:
             self.view.show_file_problem(path_str, reason_of(error))
             return
-        # LLFR-00009: the user says where each missing path is now.
+        session = self.find_moved_files(saved_session)
+        if session is None:
+            return
+        # LLFR-00135: a file that can't be used leaves the choices.
+        usable_choice, filter_data, problem_list = load_choice(
+            session.choice)
+        session = Session(usable_choice, session.filter_batch_tuple)
+        # LLFR-00011: new paths make the session differ from its file.
+        self.use_session(session, saved_session, path_str, filter_data)
+        for problem_tuple in problem_list:
+            self.view.show_file_problem(*problem_tuple)
+
+    def find_moved_files(self, session: Session):
+        """Ask where the missing files of a session are (LLFR-00009).
+
+        Inputs:
+            session: the session that a file holds.
+        Outputs: the session with the new paths, or None when the user
+            doesn't say where one of them is (LLFR-00010).
+        """
         new_path_dict = {}
-        for missing_tuple in missing_paths(saved_session):
+        for missing_tuple in missing_paths(session):
             new_path_str = self.view.ask_moved_path(*missing_tuple)
             if not new_path_str:
-                return
+                return None
             new_path_dict[missing_tuple] = new_path_str
-        # LLFR-00011: new paths make the session differ from its file.
-        self.use_session(with_new_paths(saved_session, new_path_dict),
-                         saved_session, path_str)
+        return with_new_paths(session, new_path_dict)
 
     def may_leave_session(self) -> bool:
         """Ask before unsaved changes are lost (LLFR-00011).
@@ -142,7 +175,7 @@ class SessionController:
         return answer_str == DISCARD_ANSWER_STR
 
     def use_session(self, session: Session, reference_session: Session,
-                    path_str: str) -> None:
+                    path_str: str, filter_data: FilterData) -> None:
         """Set the current session and what it is compared with.
 
         Inputs:
@@ -150,22 +183,11 @@ class SessionController:
             reference_session: what the file holds, or the empty session
                 (LLFR-00011).
             path_str: the path of the file, or "".
+            filter_data: what the files of the choices hold.
         Outputs: none.
         """
-        self.session = session
         self.reference_session = reference_session
         self.session_path_str = path_str
-
-
-def reason_of(error: Exception) -> str:
-    """Say in words why a session file can't be used (LLFR-00008).
-
-    Inputs:
-        error: what reading or writing the file raised.
-    Outputs: a sentence for the user.
-    """
-    if isinstance(error, UnicodeDecodeError):
-        return "It isn't a plat session file."
-    if isinstance(error, OSError):
-        return f"{error.strerror or os.strerror(error.errno or 0)}."
-    return str(error)
+        # LLFR-00012: a session file also saves the filter batch.
+        self.saved_batch_tuple = reference_session.filter_batch_tuple
+        self.change_session(session, filter_data)

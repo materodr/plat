@@ -10,9 +10,11 @@
   installed.
 """
 
+import atexit
 import importlib.util
 import os
 import sys
+import tempfile
 import time
 import unittest
 
@@ -65,7 +67,24 @@ def get_qt_application():
     application = QApplication.instance()
     if application is None:
         application = QApplication([])
+        isolate_settings()
     return application
+
+
+def isolate_settings() -> None:
+    """Keep the settings of the user away from the tests.
+
+    Inputs: none.
+    Outputs: none. The app then keeps its last folders (LLFR-00148) in a
+        file that is deleted when the tests end.
+    """
+    from PyQt6.QtCore import QSettings
+    from view import last_folders
+    folder = tempfile.TemporaryDirectory()
+    atexit.register(folder.cleanup)
+    settings_str = os.path.join(folder.name, "settings.ini")
+    last_folders.open_settings = lambda: QSettings(
+        settings_str, QSettings.Format.IniFormat)
 
 
 def wait_until(predicate, timeout_ms_i: int) -> bool:

@@ -2,10 +2,12 @@
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QCloseEvent
-from PyQt6.QtWidgets import QMainWindow, QSplitter, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 
 from view import theme
-from view.side_panels import AnalysisPanel, FilteringPanel
+from view.filtering_panel import FilteringPanel
+from view.panel_splitter import PanelSplitter
+from view.side_panels import AnalysisPanel
 from view.top_panel import TopPanel
 
 
@@ -30,19 +32,24 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("plat")
         self.setStyleSheet(theme.style_sheet())
         self.resize(theme.WINDOW_WIDTH_I, theme.WINDOW_HEIGHT_I)
-        self.setMinimumSize(theme.WINDOW_MINIMUM_WIDTH_I,
-                            theme.WINDOW_MINIMUM_HEIGHT_I)
+        # LLFR-00137: the least height is what the panels need, so their
+        # parts never overlap.
+        self.setMinimumWidth(theme.WINDOW_MINIMUM_WIDTH_I)
         self.top_panel = TopPanel()
         self.filtering_panel = FilteringPanel()
         self.analysis_panel = AnalysisPanel()
         # LLFR-00002: the filtering panel on the left and the analysis
         # panel on the right, sharing the space below the top panel.
-        self.side_splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.side_splitter = PanelSplitter(Qt.Orientation.Horizontal)
         self.side_splitter.setHandleWidth(theme.PANEL_SPACING_I)
         self.side_splitter.setChildrenCollapsible(False)
         self.side_splitter.addWidget(self.filtering_panel)
         self.side_splitter.addWidget(self.analysis_panel)
-        self.side_splitter.setSizes([theme.WINDOW_WIDTH_I // 2] * 2)
+        # LLFR-00170: Qt shares the width in proportion to these sizes.
+        width_i = theme.WINDOW_WIDTH_I - 2 * theme.WINDOW_MARGIN_I
+        filtering_width_i = width_i * theme.FILTERING_WIDTH_PERCENT_I // 100
+        self.side_splitter.setSizes([filtering_width_i,
+                                     width_i - filtering_width_i])
         # LLFR-00001: the top panel, across the window, above them.
         central_widget = QWidget()
         window_layout = QVBoxLayout(central_widget)
