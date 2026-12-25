@@ -40,6 +40,38 @@ class CreationWindowTest(unittest.TestCase):
 
 
 @requires_qt
+class ClosingTest(CreationWindowTest):
+    """Close the app with an envelope filter that isn't saved."""
+
+    @covers("LLFR-00011", "LLFR-00013")
+    def test_the_filter_is_asked_about_once(self) -> None:
+        """A cancel keeps both windows, and a second question never comes.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.app.open_envelope_window()
+        window = self.app.envelope_window
+        self.addCleanup(window.close_without_question)
+        window.controller.add_configuration_variables(["flap"])
+        window.ask_unsaved_filter = mock.Mock(return_value="discard")
+        leave_session = mock.Mock(return_value=False)
+        self.app.session_controller.may_leave_session = leave_session
+        self.assertFalse(self.app.main_window.close())
+        self.assertTrue(window.isVisible())
+        self.assertEqual(
+            list(window.controller.envelope_filter.breakpoint_dict),
+            ["flap"])
+        leave_session.return_value = True
+        window.ask_unsaved_filter = mock.Mock(
+            side_effect=["discard", "cancel"])
+        self.assertTrue(self.app.main_window.close())
+        self.application.processEvents()
+        self.assertFalse(window.isVisible())
+        window.ask_unsaved_filter.assert_called_once()
+
+
+@requires_qt
 class IndexWindowTest(CreationWindowTest):
     """Use the index creation window."""
 
@@ -383,7 +415,7 @@ class EnvelopeWindowTest(CreationWindowTest):
                 self.window.copy_button.click()
             self.assertEqual(texts(), expected_list)
 
-    @covers("LLFR-00155", "LLFR-00157", "LLFR-00158",
+    @covers("LLFR-00155", "LLFR-00187", "LLFR-00158",
             "LLFR-00173")
     def test_the_tab_key_and_the_look_of_the_table(self) -> None:
         """Tab goes right and then to the next row, past the tick box.

@@ -232,7 +232,12 @@ The cell in the first row and first column of the index must hold the text `mode
 ### LLFR-00154 Ranges of the index
 The index file must also hold a cell matrix named `ranges`, with the texts `variable`, `minimum` and `maximum` in its first row and, in each other row, a variable with its minimum and its maximum.
 
-Note: An older index file without this matrix is still accepted, and the app then finds the two values among those of the models.
+*Parent: HLFR-00070*
+
+### LLFR-00185 Index file without its ranges
+When the `ranges` matrix of an index file is missing or isn't as in LLFR-00154, the app must take the minimum and the maximum of each variable from the values of the models in that file.
+
+Note: For example, an index file made before this matrix was added.
 
 *Parent: HLFR-00070*
 
@@ -331,7 +336,7 @@ The window must show for each configuration variable a list of breakpoints to wh
 ### LLFR-00144 Icons to add, remove and autofill
 Every button that adds, removes or autofills must show the icon of its function.
 
-*Parent: HLFR-00025, HLFR-00026, HLFR-00027, HLFR-00028, HLFR-00063*
+*Parent: HLFR-00025, HLFR-00026, HLFR-00027, HLFR-00028, HLFR-00063, HLFR-00068*
 
 ### LLFR-00052 Breakpoint that isn't a number
 When the user types a breakpoint that isn't a finite number, the window must refuse it with a message that says why.
@@ -430,7 +435,7 @@ The limits table must show, for the configuration chosen in the menu, one row fo
 *Parent: HLFR-00031*
 
 ### LLFR-00152 Values of a variable in the index
-While the mouse is over a row of the limits table, the window must show a tip with the minimum and the maximum that the `ranges` matrix of the chosen index (LLFR-00154) holds for its variable, rounded to three decimals.
+While the mouse is over a row of the limits table, the window must show a tip with the minimum and the maximum of its variable in the chosen index (LLFR-00154, LLFR-00185), rounded to three decimals.
 
 *Parent: HLFR-00031*
 
@@ -445,7 +450,12 @@ The limits table must leave an empty space between its header and its first text
 *Parent: HLFR-00031*
 
 ### LLFR-00155 Tab key in the limits table
-When the user presses the Tab key in a text box of the limits table, the window must go to the text box at its right or, from the right one, to the left text box of the next row.
+When the user presses the Tab key in a text box of the limits table, the window must go to the text box at its right or, from the right one, to the left text box of the next row, except as in LLFR-00187.
+
+*Parent: HLFR-00031*
+
+### LLFR-00187 Tab key in the last text box
+When the user presses the Tab key in the right text box of the last row of the limits table, the window must go to the button that passes all the models (LLFR-00073).
 
 *Parent: HLFR-00031*
 
@@ -862,8 +872,13 @@ The app must align the bottom of the name of a chosen file or folder with the bo
 
 *Parent: HLFR-00062, HLFR-00008, HLFR-00021, HLFR-00024*
 
-### LLFR-00169 Size of the configurations box
-The box that holds the tick boxes must have the width of the filter batch list and a height of at most 110 pixels.
+### LLFR-00169 Width of the configurations box
+The box that holds the tick boxes must have the width of the filter batch list.
+
+*Parent: HLFR-00058*
+
+### LLFR-00184 Height of the configurations box
+The box that holds the tick boxes must have a height of at most 110 pixels.
 
 *Parent: HLFR-00058*
 
@@ -946,7 +961,12 @@ When a file causes a problem, the message of the app must hold the name of the f
 ### LLFR-00147 Last folder of each operation
 A dialog that opens a file, chooses a folder or saves a new file must start in the folder that the user last chose in the same operation.
 
-Note: The same button or the same kind of file is the same operation. A file that was already saved is proposed in its own folder.
+Note: The same button or the same kind of file is the same operation, and so is the search for all the moved files (LLFR-00009).
+
+*Parent: HLFR-00069*
+
+### LLFR-00186 Folder of a file that was already saved
+The dialog that saves a session, a filter batch or an envelope filter that already has a file must start in the folder of that file.
 
 *Parent: HLFR-00069*
 

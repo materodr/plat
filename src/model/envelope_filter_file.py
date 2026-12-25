@@ -159,16 +159,19 @@ def read_envelope_filter(path_str: str) -> tuple:
             raise FileProblem("Its matrix configurations has values that "
                               "aren't numbers.")
         name_dict[tuple(map(rounded, value_list))] = name
+    # The number is checked before the combinations are formed, because a
+    # small file could form more of them than the memory holds.
+    if (len(name_dict) != len(row_list) - 1
+            or len(name_dict) != math.prod(
+                len(set(column_tuple)) for column_tuple in zip(*name_dict))):
+        raise FileProblem("Its matrix configurations doesn't have each "
+                          "combination of the values once.")
     envelope_filter = EnvelopeFilter()
     envelope_filter.set_configuration_variables(variable_list)
     for column_i, variable_str in enumerate(variable_list):
         envelope_filter.set_breakpoints(variable_str, [
             configuration_tuple[column_i]
             for configuration_tuple in name_dict])
-    if (len(name_dict) != len(row_list) - 1
-            or len(name_dict) != len(envelope_filter.limit_dict)):
-        raise FileProblem("Its matrix configurations doesn't have each "
-                          "combination of the values once.")
     limit_dict = {configuration_tuple: read_limits(content_dict, name_str)
                   for configuration_tuple, name_str in name_dict.items()}
     envelope_list = list(next(iter(limit_dict.values())))

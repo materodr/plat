@@ -48,4 +48,4 @@ def number_text(value_f) -> str:
         return ""
     if math.isinf(value_f):
         return "Inf" if value_f > 0 else "-Inf"
-    return f"{value_f:.{DECIMALS_I}f}".rstrip("0").rstrip(".")
+    return f"{rounded(value_f):.{DECIMALS_I}f}".rstrip("0").rstrip(".")

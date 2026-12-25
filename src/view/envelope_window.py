@@ -146,6 +146,7 @@ class EnvelopeWindow(QWidget, FileDialogs):
         """
         QWidget.__init__(self, parent_widget, Qt.WindowType.Window)
         self.parent_widget = self
+        self.may_leave_b = False
         self.controller = None
         self.shown_configuration_list = []
         self.setObjectName("creation_window")
@@ -458,10 +459,19 @@ class EnvelopeWindow(QWidget, FileDialogs):
             event: the event of Qt, ignored to keep the window open.
         Outputs: none.
         """
-        if self.may_close():
+        if self.may_leave_b or self.may_close():
             event.accept()
         else:
             event.ignore()
+
+    def close_without_question(self) -> None:
+        """Close the window after the user answered (LLFR-00013).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.may_leave_b = True
+        self.close()
 
     def may_close(self) -> bool:
         """Ask before unsaved changes are lost (LLFR-00013).

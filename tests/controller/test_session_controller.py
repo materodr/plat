@@ -143,7 +143,7 @@ class SessionControllerTest(unittest.TestCase):
         self.view.ask_moved_path.return_value = folder_str
         self.controller.open_session()
         self.view.ask_moved_path.assert_called_once_with("/lost/models",
-                                                         True)
+                                                         "folder")
         self.assertEqual(self.controller.session, self.session)
         self.assertTrue(self.controller.has_unsaved_changes())
 

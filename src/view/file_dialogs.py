@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
 
 from model.envelope_filter_file import ENVELOPE_PREFIX_STR
 from model.model_index import INDEX_PREFIX_STR
+from model.session import FOLDER_KIND_STR, INDEX_KIND_STR
 from view import theme
 from view.last_folders import last_folder, remember_folder
 
@@ -15,6 +16,8 @@ MAT_FILTER_STR = "MATLAB data (*.mat)"
 # LLFR-00182, LLFR-00183: only the files that the app names this way.
 INDEX_FILTER_STR = f"Indexes ({INDEX_PREFIX_STR}*.mat)"
 ENVELOPE_FILTER_STR = f"Envelope filters ({ENVELOPE_PREFIX_STR}*.mat)"
+# LLFR-00147: the search for moved files is one operation.
+MOVED_OPERATION_STR = "Moved files"
 # A longer message is shown in a box that scrolls.
 MESSAGE_LINES_I = 12
 
@@ -127,15 +130,14 @@ class FileDialogs:
         remember_folder(title_str, folder_str)
         return folder_str
 
-    def ask_moved_path(self, path_str: str, is_folder_b: bool) -> str:
+    def ask_moved_path(self, path_str: str, kind_str: str) -> str:
         """Ask where a missing file or folder is now (LLFR-00009).
 
         Inputs:
             path_str: the path that doesn't exist.
-            is_folder_b: True when it is a folder.
+            kind_str: one of the kinds of model.session.
         Outputs: the new path, or "" when the user cancels.
         """
-        kind_str = "folder" if is_folder_b else "file"
         message_box = QMessageBox(self.parent_widget)
         message_box.setIcon(QMessageBox.Icon.Warning)
         message_box.setWindowTitle(f"Missing {kind_str}")
@@ -151,11 +153,19 @@ class FileDialogs:
         if message_box.clickedButton() is not choose_button:
             return ""
         title_str = f"Where is \"{os.path.basename(path_str)}\"?"
-        if is_folder_b:
-            return QFileDialog.getExistingDirectory(
-                self.parent_widget, title_str, last_folder(title_str))
-        return QFileDialog.getOpenFileName(
-            self.parent_widget, title_str, last_folder(title_str))[0]
+        start_str = last_folder(MOVED_OPERATION_STR)
+        if kind_str == FOLDER_KIND_STR:
+            found_str = QFileDialog.getExistingDirectory(
+                self.parent_widget, title_str, start_str)
+        else:
+            # LLFR-00182, LLFR-00183: only files of the same kind.
+            found_str = QFileDialog.getOpenFileName(
+                self.parent_widget, title_str, start_str,
+                INDEX_FILTER_STR if kind_str == INDEX_KIND_STR
+                else ENVELOPE_FILTER_STR)[0]
+        # The other lost files are probably beside this one.
+        remember_folder(MOVED_OPERATION_STR, os.path.dirname(found_str))
+        return found_str
 
     def confirm(self, title_str: str, question_str: str,
                 button_str: str) -> bool:

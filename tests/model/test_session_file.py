@@ -172,11 +172,11 @@ class MissingPathsTest(unittest.TestCase):
             lost = FilterChoice("/lost/models", "/lost/Index_a.mat")
             session = Session(lost, (present, lost))
             self.assertEqual(missing_paths(session),
-                             [("/lost/models", True),
-                              ("/lost/Index_a.mat", False)])
+                             [("/lost/models", "folder"),
+                              ("/lost/Index_a.mat", "index")])
             found = with_new_paths(session, {
-                ("/lost/models", True): folder_str,
-                ("/lost/Index_a.mat", False): "/new/Index_a.mat"})
+                ("/lost/models", "folder"): folder_str,
+                ("/lost/Index_a.mat", "index"): "/new/Index_a.mat"})
             new_choice = FilterChoice(folder_str, "/new/Index_a.mat")
             self.assertEqual(found,
                              Session(new_choice, (present, new_choice)))
@@ -189,7 +189,7 @@ class MissingPathsTest(unittest.TestCase):
         Outputs: none.
         """
         session = Session(FilterChoice(folder_path_str=__file__))
-        self.assertEqual(missing_paths(session), [(__file__, True)])
+        self.assertEqual(missing_paths(session), [(__file__, "folder")])
         self.assertEqual(missing_paths(Session()), [])
 
 

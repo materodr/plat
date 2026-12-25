@@ -184,6 +184,40 @@ class EnvelopeControllerTest(unittest.TestCase):
         self.assertFalse(self.controller.add_breakpoint("flap", "2000"))
         self.assertIn("2001", self.view.show_problem.call_args.args[1])
 
+    @covers("LLFR-00136")
+    def test_a_variable_without_breakpoints_hides_no_number(self) -> None:
+        """Removing it, or an index without it, can't pass the limit.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.add_configuration_variables(["Mach", "flap", "slat"])
+        for name_str in ("flap", "slat"):
+            self.assertTrue(self.controller.change_breakpoints(
+                name_str, [float(value_i) for value_i in range(50)]))
+        old_filter = self.controller.envelope_filter.copy()
+        self.controller.remove_configuration_variables(["Mach"])
+        self.assertIn("2500", self.view.show_problem.call_args.args[1])
+        old_index = self.controller.index
+        self.choose_index("Index_b.mat", ["flap", "slat"])
+        self.assertIs(self.controller.index, old_index)
+        self.view.confirm.assert_not_called()
+        self.assertEqual(self.controller.envelope_filter, old_filter)
+
+    @covers("LLFR-00136")
+    def test_a_file_with_too_many_configurations(self) -> None:
+        """The window doesn't open it.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.view.ask_filter_to_edit.return_value = write_sample_filter(
+            os.path.join(self.root_str, "EnvFilter_big.mat"),
+            [float(value_i) for value_i in range(2001)])
+        self.controller.open_filter()
+        self.assertIn("2001", self.view.show_problem.call_args.args[1])
+        self.assertEqual(self.controller.envelope_filter, EnvelopeFilter())
+
     @covers("LLFR-00071", "LLFR-00072")
     def test_other_configuration_variables_clear_the_limits(self) -> None:
         """The user confirms first, and is asked only with limits.

@@ -101,7 +101,49 @@ class LastFoldersTest(unittest.TestCase):
             self.dialogs.ask_open_paths("Files", "(*.mat)")
         self.assertEqual(dialog.call_args.args[2], seeds_str)
 
-    @covers("LLFR-00147", "LLFR-00150")
+    @covers("LLFR-00009", "LLFR-00147", "LLFR-00182", "LLFR-00183")
+    def test_the_moved_files(self) -> None:
+        """The next search starts beside the file that was found.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtWidgets import QFileDialog, QMessageBox
+        new_str = self.folder("new")
+        found_str = os.path.join(new_str, "Index_a.mat")
+        answer_dict = {"index": (found_str, ""), "envelope filter": ("", "")}
+        call_list = []
+
+        def find(*argument_tuple) -> tuple:
+            """Note the arguments of the dialog and answer it.
+
+            Inputs:
+                argument_tuple: those of getOpenFileName.
+            Outputs: the path and the filter.
+            """
+            call_list.append(argument_tuple[2:])
+            return answer_dict[kind_str]
+
+        with mock.patch.object(QMessageBox, "exec"), \
+                mock.patch.object(
+                    QMessageBox, "clickedButton",
+                    lambda box: box.buttons()[0]
+                    if box.buttonRole(box.buttons()[0])
+                    == QMessageBox.ButtonRole.AcceptRole
+                    else box.buttons()[1]), \
+                mock.patch.object(QFileDialog, "getOpenFileName", find), \
+                mock.patch.object(QFileDialog, "getExistingDirectory",
+                                  return_value="") as folder_dialog:
+            for kind_str, name_str in (("index", "Index_a.mat"),
+                                       ("envelope filter", "EnvFilter_a")):
+                self.dialogs.ask_moved_path(f"/lost/{name_str}", kind_str)
+            self.dialogs.ask_moved_path("/lost/models", "folder")
+        self.assertEqual(call_list, [
+            ("", "Indexes (Index_*.mat)"),
+            (new_str, "Envelope filters (EnvFilter_*.mat)")])
+        self.assertEqual(folder_dialog.call_args.args[2], new_str)
+
+    @covers("LLFR-00147", "LLFR-00150", "LLFR-00186")
     def test_the_save_dialogs(self) -> None:
         """A new file goes to the last folder, a saved one to its own.
 

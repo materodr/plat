@@ -8,6 +8,7 @@ from unittest import mock
 from tests.mat_samples import write_cells, write_model
 from tests.support import covers
 
+from controller import index_controller
 from controller.index_controller import IndexController
 from model.model_index import read_index
 
@@ -173,6 +174,24 @@ class IndexControllerTest(unittest.TestCase):
             self.view.show_index_result.call_args.args)
         self.assertEqual((path_str, count_i, len(warning_list)), ("", 0, 2))
         self.assertFalse(os.path.exists(self.index_str))
+
+    @covers("LLFR-00038")
+    def test_another_form_of_the_same_path_asks_nothing(self) -> None:
+        """Windows can write the same folder with other separators.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        ask_replacement = mock.Mock(return_value=False)
+        chosen_str = os.path.join(self.root_str, "Index_b.mat")
+        with open(chosen_str, "wb"):
+            pass
+        other_str = f"{self.root_str}//Index_b.mat"
+        with mock.patch("controller.index_controller.path_with_prefix",
+                        return_value=other_str):
+            self.assertEqual(index_controller.ask_prefixed_path(
+                chosen_str, "Index_", ask_replacement), other_str)
+        ask_replacement.assert_not_called()
 
 
 if __name__ == "__main__":

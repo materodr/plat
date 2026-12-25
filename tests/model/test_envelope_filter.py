@@ -4,6 +4,7 @@ import math
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from tests.mat_samples import sample_filter, write_cells
 from tests.support import covers
@@ -327,6 +328,32 @@ class EnvelopeFilterFileTest(unittest.TestCase):
                 write_cells(self.path_str, {**good_dict, **change_dict})
                 with self.assertRaises(FileProblem):
                     read_envelope_filter(self.path_str)
+
+    @covers("LLFR-00116")
+    def test_a_file_never_forms_more_combinations_than_rows(self) -> None:
+        """A list of only some combinations is refused at once.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        row_list = [[f"x{row_i}"] + [float(row_i)] * 4
+                    for row_i in range(116)]
+        write_cells(self.path_str, {"configurations": [
+            ["configuration", "a", "b", "c", "d"], *row_list]})
+        with mock.patch.object(EnvelopeFilter, "set_breakpoints") as change:
+            with self.assertRaises(FileProblem):
+                read_envelope_filter(self.path_str)
+        change.assert_not_called()
+
+    @covers("LLFR-00067")
+    def test_no_number_is_shown_as_minus_zero(self) -> None:
+        """A small negative value rounds to 0.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.assertEqual(number_text(-0.0004), "0")
+        self.assertEqual(number_text(-0.0006), "-0.001")
 
 
 if __name__ == "__main__":

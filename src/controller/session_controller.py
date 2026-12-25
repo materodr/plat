@@ -24,7 +24,7 @@ class SessionController:
             ask_unsaved_changes() -> one of the three answers above;
             ask_session_to_save(path_str) -> the path chosen, or "";
             ask_session_to_open() -> the path chosen, or "";
-            ask_moved_path(path_str, is_folder_b) -> the new path, or "";
+            ask_moved_path(path_str, kind_str) -> the new path, or "";
             show_file_problem(path_str, reason_str) -> none.
 
     Attributes:

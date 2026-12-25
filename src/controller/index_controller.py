@@ -185,7 +185,9 @@ def ask_prefixed_path(chosen_path_str: str, prefix_str: str,
     if not chosen_path_str:
         return ""
     path_str = path_with_prefix(chosen_path_str, prefix_str)
-    if (path_str != chosen_path_str and os.path.exists(path_str)
+    # Only the names: Windows can write the same folder in two ways.
+    if (os.path.basename(path_str) != os.path.basename(chosen_path_str)
+            and os.path.exists(path_str)
             and not ask_replacement(path_str)):
         return ""
     return path_str

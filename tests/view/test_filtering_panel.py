@@ -219,7 +219,8 @@ class FilteringPanelTest(unittest.TestCase):
                                  button.geometry().bottom())
                 self.assertGreater(number_button.x(), button.x())
 
-    @covers("LLFR-00168", "LLFR-00169", "LLFR-00172")
+    @covers("LLFR-00168", "LLFR-00169", "LLFR-00172",
+            "LLFR-00184")
     def test_the_names_the_small_box_and_the_icons(self) -> None:
         """Names end with their buttons, and the box stays low.
 

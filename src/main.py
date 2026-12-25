@@ -95,7 +95,13 @@ class App:
                 and self.envelope_window.isVisible()
                 and not self.envelope_window.may_close()):
             return False
-        return self.session_controller.may_leave_session()
+        if not self.session_controller.may_leave_session():
+            return False
+        # Qt closes the other windows after the main one. The filter was
+        # already asked about, so its window closes without a question.
+        if self.envelope_window is not None:
+            self.envelope_window.close_without_question()
+        return True
 
 
 def show_window(window) -> None:

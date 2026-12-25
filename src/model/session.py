@@ -48,23 +48,32 @@ class Session:
     filter_batch_tuple: tuple = ()
 
 
+# What a path of a choice leads to, as the user reads it (LLFR-00009).
+FOLDER_KIND_STR = "folder"
+INDEX_KIND_STR = "index"
+ENVELOPE_KIND_STR = "envelope filter"
+
+
 def missing_paths(session: Session) -> list:
     """List the files and folders of a session that don't exist.
 
     Inputs:
         session: the session to check.
-    Outputs: a list of tuples (path, True when it is a folder), each
-        path once, in the order in which the session holds them.
+    Outputs: a list of tuples (path, FOLDER_KIND_STR, INDEX_KIND_STR or
+        ENVELOPE_KIND_STR), each once, in the order in which the session
+        holds them.
     """
     # LLFR-00009: the paths of the choices and of the filter batch.
     missing_list = []
     for choice in (session.choice, *session.filter_batch_tuple):
-        for path_str, is_folder_b in (
-                (choice.folder_path_str, True),
-                (choice.index_path_str, False),
-                (choice.envelope_filter_path_str, False)):
-            exists = os.path.isdir if is_folder_b else os.path.isfile
-            entry_tuple = (path_str, is_folder_b)
+        for path_str, kind_str in (
+                (choice.folder_path_str, FOLDER_KIND_STR),
+                (choice.index_path_str, INDEX_KIND_STR),
+                (choice.envelope_filter_path_str,
+                 ENVELOPE_KIND_STR)):
+            exists = (os.path.isdir if kind_str == FOLDER_KIND_STR
+                      else os.path.isfile)
+            entry_tuple = (path_str, kind_str)
             if (path_str and not exists(path_str)
                     and entry_tuple not in missing_list):
                 missing_list.append(entry_tuple)
@@ -89,11 +98,13 @@ def with_new_paths(session: Session, new_path_dict: dict) -> Session:
         return dataclasses.replace(
             choice,
             folder_path_str=new_path_dict.get(
-                (choice.folder_path_str, True), choice.folder_path_str),
+                (choice.folder_path_str, FOLDER_KIND_STR),
+                choice.folder_path_str),
             index_path_str=new_path_dict.get(
-                (choice.index_path_str, False), choice.index_path_str),
+                (choice.index_path_str, INDEX_KIND_STR),
+                choice.index_path_str),
             envelope_filter_path_str=new_path_dict.get(
-                (choice.envelope_filter_path_str, False),
+                (choice.envelope_filter_path_str, ENVELOPE_KIND_STR),
                 choice.envelope_filter_path_str))
 
     # LLFR-00009: the same new path is used wherever the old one was.

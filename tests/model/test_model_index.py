@@ -200,7 +200,7 @@ class ModelIndexTest(unittest.TestCase):
                                    "w": [-0.0001]})
         self.assertEqual(index.distinct_values("a"), [0.0, 10.0])
 
-    @covers("LLFR-00152", "LLFR-00154")
+    @covers("LLFR-00152", "LLFR-00154", "LLFR-00185")
     def test_the_range_of_a_variable(self) -> None:
         """It comes from the file or, in an older file, from the models.
 
@@ -217,7 +217,9 @@ class ModelIndexTest(unittest.TestCase):
         for range_list, expected_tuple in (
                 ([title_list, ["a", 0.5, 9.0]], (0.5, 9.0)),
                 ([title_list, ["b", 0.5, 9.0]], (1.0, 2.0)),
-                ([title_list, ["a", "x", 9.0]], (1.0, 2.0))):
+                ([title_list, ["a", "x", 9.0]], (1.0, 2.0)),
+                ([["variable"], ["a"]], (1.0, 2.0)),
+                ([[], []], (1.0, 2.0))):
             write_cells(path_str, {"index": row_list, "ranges": range_list})
             self.assertEqual(read_index(path_str).value_range("a"),
                              expected_tuple)

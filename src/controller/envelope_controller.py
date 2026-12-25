@@ -145,6 +145,8 @@ class EnvelopeController:
         except (OSError, FileProblem) as error:
             self.view.show_file_problem(path_str, reason_of(error))
             return
+        if not self.accepts_breakpoints(envelope_filter.breakpoint_dict):
+            return
         # LLFR-00048: the chosen index may lack a variable of this filter.
         missing_list = self.missing_variables(envelope_filter)
         self.use_filter(envelope_filter, path_str)
@@ -227,6 +229,11 @@ class EnvelopeController:
             when the index is refused.
         """
         breakpoint_dict = self.envelope_filter.breakpoint_dict
+        if not self.accepts_breakpoints(
+                {name_str: value_list
+                 for name_str, value_list in breakpoint_dict.items()
+                 if name_str not in name_list}):
+            return False
         question_str = ("The index doesn't have these variables of the "
                         f"envelope filter: {', '.join(name_list)}.\n\nRemove "
                         "them from the filter, or refuse the index?")
@@ -279,6 +286,12 @@ class EnvelopeController:
             changes when the user doesn't confirm (LLFR-00072).
         """
         if name_list == list(self.envelope_filter.breakpoint_dict):
+            return
+        # LLFR-00136: a variable without breakpoints hides the number.
+        breakpoint_dict = self.envelope_filter.breakpoint_dict
+        if not self.accepts_breakpoints(
+                {name_str: breakpoint_dict.get(name_str, [])
+                 for name_str in name_list}):
             return
         changed_filter = self.envelope_filter.copy()
         changed_filter.set_configuration_variables(name_list)
@@ -408,19 +421,31 @@ class EnvelopeController:
         Outputs: True when they changed, False when they would form too
             many configurations (LLFR-00136).
         """
-        count_i = math.prod(
-            len(set(value_list)) if other_str == name_str else len(other_list)
-            for other_str, other_list
-            in self.envelope_filter.breakpoint_dict.items())
-        if count_i > MAXIMUM_CONFIGURATIONS_I:
-            self.view.show_problem(
-                "Too many configurations", f"These breakpoints of {name_str} "
-                f"would form {count_i} configurations. The most is "
-                f"{MAXIMUM_CONFIGURATIONS_I}.")
+        if not self.accepts_breakpoints(
+                {**self.envelope_filter.breakpoint_dict,
+                 name_str: set(value_list)}):
             return False
         self.envelope_filter.set_breakpoints(name_str, value_list)
         self.refresh()
         return True
+
+    def accepts_breakpoints(self, breakpoint_dict: dict) -> bool:
+        """Refuse breakpoints that form too many configurations.
+
+        Inputs:
+            breakpoint_dict: from each configuration variable to its
+                different breakpoints.
+        Outputs: False, after a message with the number, when they are
+            more than the most (LLFR-00136).
+        """
+        count_i = math.prod(map(len, breakpoint_dict.values()))
+        if count_i <= MAXIMUM_CONFIGURATIONS_I:
+            return True
+        self.view.show_problem(
+            "Too many configurations", "The breakpoints of "
+            f"{', '.join(breakpoint_dict)} would form {count_i} "
+            f"configurations. The most is {MAXIMUM_CONFIGURATIONS_I}.")
+        return False
 
     # The limits
 
