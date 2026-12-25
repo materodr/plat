@@ -56,7 +56,10 @@ The index must hold only the models that have every variable of the seed model.
 The index must hold only the first of the models that share a file name.
 
 ### HLFR-00016 Index file
-The index file must be a `.mat` file with one cell matrix that holds the variable names in its first row, the model file names in its first column and the values in the other cells.
+The index file must be a `.mat` file with a cell matrix that holds the variable names in its first row, the model file names in its first column and the values in the other cells.
+
+### HLFR-00070 Index ranges
+The index file must also hold a cell matrix with the minimum and the maximum value of each variable.
 
 ### HLFR-00017 Index file name
 The name of an index file must be `Index_` followed by the name that the user chooses.
@@ -118,7 +121,7 @@ The envelope filter creation must let the user block all the models of a configu
 The envelope filter creation must let the user turn off the filter of one flight envelope variable in one configuration.
 
 ### HLFR-00036 Limit copy
-The envelope filter creation must let the user copy the limits of one configuration to others.
+The envelope filter creation must let the user copy to a configuration the limits of another one.
 
 ### HLFR-00037 Rounding
 The envelope filter creation must round every limit and configuration value to three decimals.
@@ -164,19 +167,22 @@ The filtering panel must let the user choose the index file that maps the models
 The filtering panel must show the number of models that are in both the chosen index and the chosen folder.
 
 ### HLFR-00050 Models missing from the folder
-The filtering panel must show the number of models that are in the chosen index but not in the chosen folder.
+The app must show, in the window that lists the models in both the chosen index and the chosen folder, the number of models that are in the index but not in the folder.
 
 ### HLFR-00051 Models missing from the index
-The filtering panel must show the number of models that are in the chosen folder but not in the chosen index.
+The app must show, in the window that lists the models in both the chosen index and the chosen folder, the number of models that are in the folder but not in the index.
 
 ### HLFR-00052 Model lists
-A click on the number of models in the folder, in both the index and the folder, missing from the folder, missing from the index, passing the envelope filter or passing the configuration filter must open a window that lists those models.
+A click on the number of models in the folder, in both the index and the folder, passing the envelope filter or passing the configuration filter must open a window that lists those models.
 
 ### HLFR-00053 Model list paths
-The model list window must show the file name of each model and, for the models in the chosen folder, the path relative to that folder.
+The model list window must show each model in one line, as its path relative to the chosen folder or, for a model that isn't in that folder, as its file name.
 
 ### HLFR-00054 Model list search
 The model list window must let the user search its models by typing, with tolerance for small typing errors.
+
+### HLFR-00071 Copy model name
+The model list window must let the user copy the file name of a model.
 
 ### HLFR-00055 Envelope filter choice
 The filtering panel must let the user choose an envelope filter file to apply to the models.
@@ -186,6 +192,12 @@ The envelope filter must pass only the models whose values are within the limits
 
 ### HLFR-00057 Envelope count
 The filtering panel must show the number of models in both the chosen folder and the chosen index that pass the envelope filter.
+
+### HLFR-00072 Rejected models
+The app must show, in the window that lists the models passing the envelope filter, the models in both the chosen folder and the chosen index that the envelope filter rejects.
+
+### HLFR-00073 Rejection reason
+The app must let the user see why the envelope filter rejected a model.
 
 ### HLFR-00058 Configuration tick boxes
 The filtering panel must show one tick box for each aircraft configuration of the chosen envelope filter.
@@ -202,6 +214,9 @@ The filtering panel must show the numbers of models in this order: in the folder
 ### HLFR-00062 Filtering names
 The filtering panel must show the names of the chosen model folder, index file and envelope filter file.
 
+### HLFR-00074 Open in the file manager
+The app must let the user open the folder of a chosen file, or a chosen folder, in the file manager of the operating system.
+
 ## Filter batch
 
 ### HLFR-00063 Add to filter batch
@@ -210,11 +225,19 @@ The filtering panel must let the user add its current choices to the filter batc
 ### HLFR-00064 Filter batch list
 The filtering panel must list the elements of the filter batch at its end.
 
+### HLFR-00068 Remove from filter batch
+The filtering panel must let the user remove elements from the filter batch.
+
 ### HLFR-00065 Save filter batch
 The filtering panel must let the user save the filter batch to its own file.
 
 ### HLFR-00066 Open filter batch
 The filtering panel must let the user open a saved filter batch file.
+
+## Last folders
+
+### HLFR-00069 Last folders
+The app must start each file or folder dialog in the last folder used in the same operation, also after the app is closed and opened again.
 
 ## Errors
 

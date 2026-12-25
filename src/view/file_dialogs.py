@@ -1,0 +1,238 @@
+"""The file dialogs, questions and messages that all the windows share."""
+
+import os
+
+from PyQt6.QtWidgets import (
+    QDialog, QDialogButtonBox, QFileDialog, QLabel, QMessageBox,
+    QPlainTextEdit, QVBoxLayout, QWidget)
+
+from model.envelope_filter_file import ENVELOPE_PREFIX_STR
+from model.model_index import INDEX_PREFIX_STR
+from view import theme
+from view.last_folders import last_folder, remember_folder
+
+MAT_FILTER_STR = "MATLAB data (*.mat)"
+# LLFR-00182, LLFR-00183: only the files that the app names this way.
+INDEX_FILTER_STR = f"Indexes ({INDEX_PREFIX_STR}*.mat)"
+ENVELOPE_FILTER_STR = f"Envelope filters ({ENVELOPE_PREFIX_STR}*.mat)"
+# A longer message is shown in a box that scrolls.
+MESSAGE_LINES_I = 12
+
+
+class FileDialogs:
+    """Ask the user for files and answers, over a window.
+
+    Inputs:
+        parent_widget: the window over which the dialogs are shown.
+    """
+
+    def __init__(self, parent_widget: QWidget = None) -> None:
+        """Keep the window of the dialogs (LLFR-00011).
+
+        Inputs:
+            parent_widget: see the class. A window that is itself a
+                FileDialogs sets it to itself.
+        Outputs: none.
+        """
+        self.parent_widget = parent_widget
+
+    def ask_unsaved(self, subject_str: str) -> str:
+        """Ask what to do with unsaved changes.
+
+        Inputs:
+            subject_str: what has them: the session (LLFR-00011), the
+                filter batch (LLFR-00012) or the envelope filter
+                (LLFR-00013).
+        Outputs: "save", "discard" or "cancel".
+        """
+        message_box = QMessageBox(self.parent_widget)
+        message_box.setIcon(QMessageBox.Icon.Warning)
+        message_box.setWindowTitle("Unsaved changes")
+        message_box.setText(f"The current {subject_str} has unsaved "
+                            "changes.")
+        message_box.setInformativeText(
+            "Do you want to save them? They are lost if you don't.")
+        buttons = QMessageBox.StandardButton
+        message_box.setStandardButtons(buttons.Save | buttons.Discard
+                                       | buttons.Cancel)
+        message_box.setDefaultButton(buttons.Save)
+        answer_dict = {buttons.Save: "save", buttons.Discard: "discard"}
+        return answer_dict.get(buttons(message_box.exec()), "cancel")
+
+    def ask_save_path(self, title_str: str, filter_str: str,
+                      proposed_path_str: str) -> str:
+        """Ask for a file to write (LLFR-00007, LLFR-00023, LLFR-00080).
+
+        The dialog itself confirms the replacement of an existing file.
+
+        Inputs:
+            title_str: the title of the dialog.
+            filter_str: the kind of file, such as "plat session (*.plat)".
+            proposed_path_str: a path or only a file name.
+        Outputs: the path chosen, or "" when the user cancels.
+        """
+        dialog = QFileDialog(self.parent_widget, title_str)
+        dialog.setAcceptMode(QFileDialog.AcceptMode.AcceptSave)
+        dialog.setNameFilter(filter_str)
+        dialog.setDefaultSuffix(filter_str.rsplit(".", 1)[-1].rstrip(")"))
+        folder_str, name_str = os.path.split(proposed_path_str)
+        # LLFR-00147: a file that is already saved stays in its folder.
+        folder_str = folder_str or last_folder(title_str)
+        if folder_str:
+            dialog.setDirectory(folder_str)
+        dialog.selectFile(name_str)
+        if not dialog.exec():
+            return ""
+        path_str = dialog.selectedFiles()[0]
+        remember_folder(title_str, os.path.dirname(path_str))
+        return path_str
+
+    def ask_open_path(self, title_str: str, filter_str: str) -> str:
+        """Ask for a file to read (LLFR-00008, LLFR-00015, LLFR-00043).
+
+        Inputs:
+            title_str, filter_str: see ask_save_path.
+        Outputs: the path chosen, or "" when the user cancels.
+        """
+        # LLFR-00147: the dialog starts in the last folder.
+        path_str = QFileDialog.getOpenFileName(
+            self.parent_widget, title_str, last_folder(title_str),
+            filter_str)[0]
+        remember_folder(title_str, os.path.dirname(path_str))
+        return path_str
+
+    def ask_open_paths(self, title_str: str, filter_str: str) -> list:
+        """Ask for several files of one folder (LLFR-00017).
+
+        Inputs:
+            title_str, filter_str: see ask_save_path.
+        Outputs: the paths chosen; empty when the user cancels.
+        """
+        path_list = QFileDialog.getOpenFileNames(
+            self.parent_widget, title_str, last_folder(title_str),
+            filter_str)[0]
+        if path_list:
+            remember_folder(title_str, os.path.dirname(path_list[0]))
+        return path_list
+
+    def ask_folder(self, title_str: str) -> str:
+        """Ask for a folder (LLFR-00016, LLFR-00095).
+
+        Inputs:
+            title_str: the title of the dialog.
+        Outputs: the path chosen, or "" when the user cancels.
+        """
+        folder_str = QFileDialog.getExistingDirectory(
+            self.parent_widget, title_str, last_folder(title_str))
+        remember_folder(title_str, folder_str)
+        return folder_str
+
+    def ask_moved_path(self, path_str: str, is_folder_b: bool) -> str:
+        """Ask where a missing file or folder is now (LLFR-00009).
+
+        Inputs:
+            path_str: the path that doesn't exist.
+            is_folder_b: True when it is a folder.
+        Outputs: the new path, or "" when the user cancels.
+        """
+        kind_str = "folder" if is_folder_b else "file"
+        message_box = QMessageBox(self.parent_widget)
+        message_box.setIcon(QMessageBox.Icon.Warning)
+        message_box.setWindowTitle(f"Missing {kind_str}")
+        message_box.setText(f"The {kind_str} \"{os.path.basename(path_str)}\""
+                            " wasn't found.")
+        message_box.setInformativeText(
+            f"{path_str}\n\nThe saved choices open only if you say "
+            f"where the {kind_str} is now.")
+        choose_button = message_box.addButton(
+            f"Choose {kind_str}…", QMessageBox.ButtonRole.AcceptRole)
+        message_box.addButton(QMessageBox.StandardButton.Cancel)
+        message_box.exec()
+        if message_box.clickedButton() is not choose_button:
+            return ""
+        title_str = f"Where is \"{os.path.basename(path_str)}\"?"
+        if is_folder_b:
+            return QFileDialog.getExistingDirectory(
+                self.parent_widget, title_str, last_folder(title_str))
+        return QFileDialog.getOpenFileName(
+            self.parent_widget, title_str, last_folder(title_str))[0]
+
+    def confirm(self, title_str: str, question_str: str,
+                button_str: str) -> bool:
+        """Ask before something is lost (LLFR-00056, LLFR-00060).
+
+        Inputs:
+            title_str: the question in a few words.
+            question_str: what happens.
+            button_str: the text of the button that goes on.
+        Outputs: True when the user goes on, False on cancel.
+        """
+        message_box = QMessageBox(self.parent_widget)
+        message_box.setIcon(QMessageBox.Icon.Warning)
+        message_box.setWindowTitle(title_str)
+        message_box.setText(title_str)
+        message_box.setInformativeText(question_str)
+        go_on_button = message_box.addButton(
+            button_str, QMessageBox.ButtonRole.AcceptRole)
+        cancel_button = message_box.addButton(
+            QMessageBox.StandardButton.Cancel)
+        message_box.setDefaultButton(cancel_button)
+        message_box.exec()
+        return message_box.clickedButton() is go_on_button
+
+    def ask_replacement(self, path_str: str) -> bool:
+        """Ask before a file is replaced (LLFR-00038, LLFR-00081).
+
+        Inputs:
+            path_str: the path of a file that exists.
+        Outputs: True to replace it.
+        """
+        return self.confirm("Replace the file?",
+                            f"\"{os.path.basename(path_str)}\" already "
+                            "exists in this folder.", "Replace")
+
+    def show_file_problem(self, path_str: str, reason_str: str) -> None:
+        """Tell the user which file has a problem and why (LLFR-00135).
+
+        Inputs:
+            path_str: the path of the file.
+            reason_str: a sentence with the reason.
+        Outputs: none.
+        """
+        message_box = QMessageBox(self.parent_widget)
+        message_box.setIcon(QMessageBox.Icon.Critical)
+        message_box.setWindowTitle("Problem with a file")
+        message_box.setText(f"\"{os.path.basename(path_str)}\" can't be "
+                            "used.")
+        message_box.setInformativeText(reason_str)
+        message_box.exec()
+
+    def show_problem(self, title_str: str, text_str: str) -> None:
+        """Tell the user why something isn't possible.
+
+        Inputs:
+            title_str: the problem in a few words.
+            text_str: the reason (LLFR-00069, LLFR-00082, LLFR-00083). A
+                long one is shown in a box that scrolls.
+        Outputs: none.
+        """
+        if text_str.count("\n") < MESSAGE_LINES_I:
+            message_box = QMessageBox(self.parent_widget)
+            message_box.setIcon(QMessageBox.Icon.Warning)
+            message_box.setWindowTitle(title_str)
+            message_box.setText(title_str)
+            message_box.setInformativeText(text_str)
+            message_box.exec()
+            return
+        dialog = QDialog(self.parent_widget)
+        dialog.setWindowTitle(title_str)
+        dialog.resize(theme.MESSAGE_WIDTH_I, theme.MESSAGE_HEIGHT_I)
+        text_box = QPlainTextEdit(text_str)
+        text_box.setReadOnly(True)
+        button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
+        button_box.accepted.connect(dialog.accept)
+        dialog_layout = QVBoxLayout(dialog)
+        dialog_layout.addWidget(QLabel(title_str))
+        dialog_layout.addWidget(text_box)
+        dialog_layout.addWidget(button_box)
+        dialog.exec()

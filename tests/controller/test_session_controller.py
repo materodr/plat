@@ -8,6 +8,7 @@ from unittest import mock
 from tests.support import covers
 
 from controller.session_controller import SessionController
+from model.filtering import FilterData
 from model.session import FilterChoice, Session
 from model.session_file import read_session, write_session
 
@@ -113,7 +114,8 @@ class SessionControllerTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        self.controller.use_session(self.session, self.session, "")
+        self.controller.use_session(self.session, self.session, "",
+                                    FilterData())
         self.view.ask_session_to_open.return_value = self.path_str
         for content_bytes in (b"hello", b"\xff\xfe\x00", None):
             with self.subTest(content=content_bytes):
@@ -152,7 +154,8 @@ class SessionControllerTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        self.controller.use_session(self.session, self.session, "b.plat")
+        self.controller.use_session(self.session, self.session, "b.plat",
+                                    FilterData())
         write_session(self.path_str,
                       Session(FilterChoice(folder_path_str="/lost")))
         self.view.ask_session_to_open.return_value = self.path_str
@@ -200,7 +203,8 @@ class SessionControllerTest(unittest.TestCase):
         Outputs: none.
         """
         self.assertTrue(self.controller.may_leave_session())
-        self.controller.use_session(self.session, self.session, "")
+        self.controller.use_session(self.session, self.session, "",
+                                    FilterData())
         self.controller.change_session(self.other_session)
         self.assertTrue(self.controller.has_unsaved_changes())
         self.controller.change_session(self.session)

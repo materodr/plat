@@ -1,20 +1,19 @@
-"""Reading and writing of session files.
+"""Reading and writing of session files and filter batch files.
 
-A session file is a JSON text. It holds paths and ticks, and neither
-models nor plots (HLFR-00004). This module is pure Python and has no
+Both are JSON texts. They hold paths and ticks, and neither models nor
+plots (HLFR-00004, HLFR-00065). This module is pure Python and has no
 user interface code (COR-00009).
 """
 
 import json
-import os
-import shutil
-import uuid
 
+from model.files import FileProblem, write_file
 from model.session import FilterChoice, Session
 
-# Marks the file as a session of plat, and tells its format apart from
-# those of later versions.
-FILE_TYPE_STR = "plat session"
+# Marks what a file holds, and tells its format apart from those of later
+# versions.
+SESSION_TYPE_STR = "plat session"
+BATCH_TYPE_STR = "plat filter batch"
 FORMAT_VERSION_I = 1
 
 FOLDER_KEY_STR = "model_folder"
@@ -23,16 +22,8 @@ ENVELOPE_KEY_STR = "envelope_filter_file"
 TICKS_KEY_STR = "ticked_configurations"
 
 
-class SessionFileError(Exception):
-    """A session file that can't be used; its text says why."""
-
-
 def write_session(path_str: str, session: Session) -> None:
     """Write a session file.
-
-    The text goes first to a temporary file of the same folder, so that a
-    failure in the middle leaves an existing session file as it was. The
-    file keeps its permissions, and a link keeps pointing to its file.
 
     Inputs:
         path_str: the path of the session file.
@@ -40,29 +31,10 @@ def write_session(path_str: str, session: Session) -> None:
     Outputs: none. Raises OSError when the file can't be written.
     """
     # LLFR-00007: the contents of a session file.
-    content_dict = {
-        "type": FILE_TYPE_STR,
-        "version": FORMAT_VERSION_I,
+    write_json(path_str, SESSION_TYPE_STR, {
         "choices": choice_to_dict(session.choice),
         "filter_batch": [choice_to_dict(choice)
-                         for choice in session.filter_batch_tuple],
-    }
-    # JSON escapes what isn't ASCII, so any path can be written.
-    text_str = json.dumps(content_dict, indent=2)
-    real_path_str = os.path.realpath(path_str)
-    temporary_path_str = os.path.join(
-        os.path.dirname(real_path_str), f".plat_session_{uuid.uuid4().hex}")
-    with open(temporary_path_str, "x", encoding="utf-8") as session_file:
-        try:
-            session_file.write(text_str + "\n")
-            session_file.close()
-            if os.path.exists(real_path_str):
-                shutil.copymode(real_path_str, temporary_path_str)
-            os.replace(temporary_path_str, real_path_str)
-        except BaseException:
-            session_file.close()
-            os.unlink(temporary_path_str)
-            raise
+                         for choice in session.filter_batch_tuple]})
 
 
 def read_session(path_str: str) -> Session:
@@ -71,30 +43,93 @@ def read_session(path_str: str) -> Session:
     Inputs:
         path_str: the path of the session file.
     Outputs: the session that the file holds. Raises OSError when the
-        file can't be read and SessionFileError when it isn't a session
-        file.
+        file can't be read and FileProblem when it isn't a session file.
     """
     # LLFR-00008: the whole file is checked before the app uses it.
-    with open(path_str, encoding="utf-8") as session_file:
+    content_dict = read_json(path_str, SESSION_TYPE_STR)
+    return Session(choice_from_dict(content_dict.get("choices")),
+                   batch_from_dict(content_dict))
+
+
+def write_filter_batch(path_str: str, filter_batch_tuple: tuple) -> None:
+    """Write a filter batch file.
+
+    Inputs:
+        path_str: the path of the file.
+        filter_batch_tuple: the FilterChoice of each element.
+    Outputs: none. Raises OSError when the file can't be written.
+    """
+    # LLFR-00133: all the elements, in the order of the list.
+    write_json(path_str, BATCH_TYPE_STR, {
+        "filter_batch": [choice_to_dict(choice)
+                         for choice in filter_batch_tuple]})
+
+
+def read_filter_batch(path_str: str) -> tuple:
+    """Read a filter batch file (LLFR-00134).
+
+    Inputs:
+        path_str: the path of the file.
+    Outputs: the FilterChoice of each element. Raises OSError when the
+        file can't be read and FileProblem when it isn't a filter batch.
+    """
+    return batch_from_dict(read_json(path_str, BATCH_TYPE_STR))
+
+
+def write_json(path_str: str, type_str: str, content_dict: dict) -> None:
+    """Write a file of plat as JSON (LLFR-00007, LLFR-00133).
+
+    Inputs:
+        path_str: the path of the file.
+        type_str: what the file holds.
+        content_dict: the content.
+    Outputs: none. Raises OSError when the file can't be written.
+    """
+    # JSON escapes what isn't ASCII, so any path can be written.
+    text_str = json.dumps({"type": type_str, "version": FORMAT_VERSION_I,
+                           **content_dict}, indent=2)
+    write_file(path_str, (text_str + "\n").encode("ascii"))
+
+
+def read_json(path_str: str, type_str: str) -> dict:
+    """Read a file that write_json wrote (LLFR-00008, LLFR-00134).
+
+    Inputs:
+        path_str: the path of the file.
+        type_str: what the file must hold.
+    Outputs: its content. Raises OSError when the file can't be read and
+        FileProblem when it holds something else.
+    """
+    with open(path_str, encoding="utf-8") as json_file:
         try:
-            content_dict = json.load(session_file)
+            content_dict = json.load(json_file)
         except (ValueError, RecursionError) as error:
-            raise SessionFileError("It isn't a plat session file.") from error
+            raise FileProblem(f"It isn't a {type_str} file.") from error
     if (not isinstance(content_dict, dict)
-            or content_dict.get("type") != FILE_TYPE_STR):
-        raise SessionFileError("It isn't a plat session file.")
+            or content_dict.get("type") != type_str):
+        raise FileProblem(f"It isn't a {type_str} file.")
     if content_dict.get("version") != FORMAT_VERSION_I:
-        raise SessionFileError("It was saved by another version of plat, "
-                               "with a format that this one can't read.")
+        raise FileProblem("It was saved by another version of plat, "
+                          "with a format that this one can't read.")
+    return content_dict
+
+
+def batch_from_dict(content_dict: dict) -> tuple:
+    """Read the filter batch of a file (LLFR-00008, LLFR-00134).
+
+    Inputs:
+        content_dict: the content of the file.
+    Outputs: the FilterChoice of each element. Raises FileProblem when
+        the batch is missing or damaged.
+    """
     batch_list = content_dict.get("filter_batch")
     if not isinstance(batch_list, list):
-        raise SessionFileError("Its filter batch is missing or damaged.")
-    return Session(choice_from_dict(content_dict.get("choices")),
-                   tuple(choice_from_dict(element) for element in batch_list))
+        raise FileProblem("Its filter batch is missing or damaged.")
+    return tuple(choice_from_dict(element) for element in batch_list)
 
 
 def choice_to_dict(choice: FilterChoice) -> dict:
-    """Turn choices into what the session file holds (LLFR-00007).
+    """Turn choices into what a file holds (LLFR-00007, LLFR-00129).
 
     Inputs:
         choice: the choices of the filtering panel or of a batch element.
@@ -107,12 +142,12 @@ def choice_to_dict(choice: FilterChoice) -> dict:
 
 
 def choice_from_dict(content) -> FilterChoice:
-    """Read choices from a value of a session file (LLFR-00008).
+    """Read choices from a value of a file (LLFR-00008, LLFR-00134).
 
     Inputs:
         content: the value that JSON gave, of any type.
-    Outputs: the choices. Raises SessionFileError when a part is missing
-        or has the wrong type.
+    Outputs: the choices. Raises FileProblem when a part is missing or
+        has the wrong type.
     """
     content_dict = content if isinstance(content, dict) else {}
     path_list = [content_dict.get(key_str) for key_str in (
@@ -121,5 +156,5 @@ def choice_from_dict(content) -> FilterChoice:
     if (not isinstance(tick_list, list)
             or not all(isinstance(value, str)
                        for value in path_list + tick_list)):
-        raise SessionFileError("Some of its choices are missing or damaged.")
+        raise FileProblem("Some of its choices are missing or damaged.")
     return FilterChoice(*path_list, tuple(tick_list))

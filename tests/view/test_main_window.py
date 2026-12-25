@@ -18,7 +18,9 @@ class MainWindowTest(unittest.TestCase):
         """
         self.application = get_qt_application()
         import main
-        self.window, self.controller = main.build_app()
+        self.app = main.App()
+        self.window = self.app.main_window
+        self.controller = self.app.session_controller
         self.controller.view = mock.Mock()
         self.window.show()
         self.application.processEvents()
@@ -66,6 +68,55 @@ class MainWindowTest(unittest.TestCase):
                                  (right.top(), right.bottom()))
                 self.assertGreater(left.bottom(), height_i - 40)
 
+    @covers("LLFR-00170")
+    def test_the_filtering_panel_starts_with_30_percent(self) -> None:
+        """The widths follow the share, also when the window grows.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for width_i in (1200, 1800):
+            self.window.resize(width_i, 800)
+            self.application.processEvents()
+            left_i, right_i = self.window.side_splitter.sizes()
+            self.assertAlmostEqual(left_i / (left_i + right_i), 0.3, 2)
+
+    @covers("LLFR-00171")
+    def test_the_blue_line_of_the_border(self) -> None:
+        """It is there under the mouse and during a drag, not before.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import QEvent, QPoint, Qt
+        from PyQt6.QtTest import QTest
+        from view import theme
+        handle = self.window.side_splitter.handle(1)
+
+        def is_blue(y_i: int) -> bool:
+            """Look at the middle of the border.
+
+            Inputs:
+                y_i: the height at which to look.
+            Outputs: True when it has the color of the line.
+            """
+            image = handle.grab().toImage()
+            ratio_f = image.devicePixelRatio()
+            color = image.pixelColor(int(handle.width() / 2 * ratio_f),
+                                     int(y_i * ratio_f))
+            return color.name() == theme.DIVIDER_COLOR_STR
+
+        last_i = handle.height() - 1
+        self.assertFalse(is_blue(last_i))
+        self.application.sendEvent(handle, QEvent(QEvent.Type.Enter))
+        self.assertTrue(is_blue(0) and is_blue(last_i))
+        left = Qt.MouseButton.LeftButton
+        QTest.mousePress(handle, left)
+        self.application.sendEvent(handle, QEvent(QEvent.Type.Leave))
+        self.assertTrue(is_blue(last_i))
+        QTest.mouseRelease(handle, left, pos=QPoint(-50, 0))
+        self.assertFalse(is_blue(last_i))
+
     @covers("LLFR-00003")
     def test_the_analysis_panel_shows_only_its_title(self) -> None:
         """The title is the only widget of the analysis panel.
@@ -78,7 +129,8 @@ class MainWindowTest(unittest.TestCase):
         self.assertEqual(panel.findChildren(QWidget), [panel.title_label])
         self.assertEqual(panel.title_label.text(), "Analysis")
 
-    @covers("LLFR-00004", "LLFR-00005")
+    @covers("LLFR-00004", "LLFR-00005", "LLFR-00138", "LLFR-00139",
+            "LLFR-00140")
     def test_the_buttons_are_in_two_ordered_groups(self) -> None:
         """The buttons follow their order, with a gap between the groups.
 
@@ -89,13 +141,41 @@ class MainWindowTest(unittest.TestCase):
         button_list = sorted(
             self.window.top_panel.findChildren(QPushButton),
             key=lambda button: button.x())
-        self.assertEqual([button.text() for button in button_list],
+        self.assertEqual([button.accessibleName() for button in button_list],
                          ["New", "Save", "Open", "Index", "Envelope filter",
                           "Criteria table"])
         gap_list = [right.x() - left.geometry().right() - 1
                     for left, right in zip(button_list, button_list[1:])]
-        group_gap_i = gap_list.pop(2)
-        self.assertGreater(group_gap_i, 2 * max(gap_list))
+        self.assertEqual(gap_list, [0, 0, 16, 0, 0])
+        for button in button_list:
+            self.assertEqual(button.text(), "")
+            self.assertFalse(button.icon().isNull())
+            self.assertIn(button.accessibleName(), button.toolTip())
+
+    @covers("LLFR-00141")
+    def test_a_button_is_active_while_it_works(self) -> None:
+        """Active while the function runs or the window is open.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtTest import QTest
+        panel = self.window.top_panel
+        state_list = []
+        self.controller.view.ask_session_to_open.side_effect = (
+            lambda: state_list.append(panel.open_button.isChecked()) or "")
+        panel.open_button.click()
+        self.assertEqual(state_list, [True])
+        panel.index_button.click()
+        QTest.qWait(400)
+        self.assertFalse(panel.open_button.isChecked())
+        self.assertTrue(panel.index_button.isChecked())
+        # A second click brings the window to the front.
+        panel.index_button.click()
+        self.assertTrue(panel.index_button.isChecked())
+        self.app.index_window.close()
+        QTest.qWait(400)
+        self.assertFalse(panel.index_button.isChecked())
 
     @covers("LLFR-00094")
     def test_the_criteria_table_button_is_disabled(self) -> None:
@@ -110,18 +190,24 @@ class MainWindowTest(unittest.TestCase):
 
     @covers("LLFR-00006", "LLFR-00007", "LLFR-00008")
     def test_the_session_buttons_run_the_controller(self) -> None:
-        """Each session button asks the controller for its action.
+        """Each session button asks the question of its action.
 
         Inputs: none.
         Outputs: none.
         """
+        from model.session import FilterChoice, Session
         panel = self.window.top_panel
-        for button, name_str in ((panel.new_button, "new_session"),
-                                 (panel.save_button, "save_session"),
-                                 (panel.open_button, "open_session")):
-            with mock.patch.object(self.controller, name_str) as action:
-                button.click()
-                action.assert_called_once_with()
+        view = self.controller.view
+        view.ask_session_to_save.return_value = ""
+        view.ask_session_to_open.return_value = ""
+        panel.save_button.click()
+        view.ask_session_to_save.assert_called_once_with("")
+        panel.open_button.click()
+        view.ask_session_to_open.assert_called_once_with()
+        self.controller.change_session(Session(FilterChoice("/models")))
+        view.ask_unsaved_changes.return_value = "discard"
+        panel.new_button.click()
+        self.assertEqual(self.controller.session, Session())
 
     @covers("LLFR-00011")
     def test_closing_asks_about_unsaved_changes(self) -> None:

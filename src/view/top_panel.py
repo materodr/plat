@@ -1,8 +1,9 @@
 """The top panel, with the session buttons and the creation buttons."""
 
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QPushButton
+from PyQt6.QtWidgets import QFrame, QHBoxLayout
 
 from view import theme
+from view.icon_button import IconButton, add_joined_buttons
 
 NOT_AVAILABLE_TEXT_STR = "This function isn't available yet."
 
@@ -25,33 +26,29 @@ class TopPanel(QFrame):
         super().__init__()
         self.setObjectName("top_panel")
         # LLFR-00004: the session buttons, in this order.
-        self.new_button = QPushButton("New")
-        self.save_button = QPushButton("Save")
-        self.open_button = QPushButton("Open")
+        self.new_button = IconButton(
+            "new", "New", "Clear everything and start again")
+        self.save_button = IconButton(
+            "save", "Save", "Save the current choices to a file")
+        self.open_button = IconButton("open", "Open", "Open saved choices")
         # LLFR-00005: the creation buttons, in this order.
-        self.index_button = QPushButton("Index")
-        self.envelope_filter_button = QPushButton("Envelope filter")
-        self.criteria_table_button = QPushButton("Criteria table")
-        self.new_button.setToolTip("Clear everything and start again")
-        self.save_button.setToolTip("Save the current choices to a file")
-        self.open_button.setToolTip("Open saved choices")
-        # LLFR-00094: the criteria table isn't available yet. The windows
-        # of the other two (LLFR-00014, LLFR-00041) are still to be made.
-        creation_button_list = [self.index_button,
-                                self.envelope_filter_button,
-                                self.criteria_table_button]
-        for button in creation_button_list:
-            button.setEnabled(False)
-            button.setToolTip(NOT_AVAILABLE_TEXT_STR)
+        self.index_button = IconButton(
+            "index", "Index", "Create an index of plant linear models")
+        self.envelope_filter_button = IconButton(
+            "envelope_filter", "Envelope filter",
+            "Create or edit an envelope filter")
+        # LLFR-00094: the criteria table isn't available yet.
+        self.criteria_table_button = IconButton(
+            "criteria_table", "Criteria table", NOT_AVAILABLE_TEXT_STR)
+        self.criteria_table_button.setEnabled(False)
 
         panel_layout = QHBoxLayout(self)
-        panel_layout.setContentsMargins(*[theme.WINDOW_MARGIN_I] * 4)
-        panel_layout.setSpacing(theme.GROUP_SPACING_I)
-        for button_list in ([self.new_button, self.save_button,
-                             self.open_button], creation_button_list):
-            group_layout = QHBoxLayout()
-            group_layout.setSpacing(theme.BUTTON_SPACING_I)
-            for button in button_list:
-                group_layout.addWidget(button)
-            panel_layout.addLayout(group_layout)
+        panel_layout.setContentsMargins(0, 0, 0, 0)
+        panel_layout.setSpacing(0)
+        for button_list in (
+                [self.new_button, self.save_button, self.open_button],
+                [self.index_button, self.envelope_filter_button,
+                 self.criteria_table_button]):
+            add_joined_buttons(panel_layout, button_list)
+            panel_layout.addSpacing(theme.GROUP_SPACING_I)
         panel_layout.addStretch()

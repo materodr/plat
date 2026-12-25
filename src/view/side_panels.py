@@ -1,4 +1,4 @@
-"""The filtering panel and the analysis panel."""
+"""The base of the side panels, and the analysis panel."""
 
 from PyQt6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
@@ -33,19 +33,6 @@ class SidePanel(QFrame):
         self.panel_layout = QVBoxLayout(self)
         self.panel_layout.setContentsMargins(*[theme.PANEL_PADDING_I] * 4)
         self.panel_layout.addWidget(self.title_label)
-        self.panel_layout.addStretch()
-
-
-class FilteringPanel(SidePanel):
-    """The panel on the left, where the user chooses the models."""
-
-    def __init__(self) -> None:
-        """Create the panel (LLFR-00002).
-
-        Inputs: none.
-        Outputs: none.
-        """
-        super().__init__("filtering_panel", "Filtering")
 
 
 class AnalysisPanel(SidePanel):
@@ -58,3 +45,4 @@ class AnalysisPanel(SidePanel):
         Outputs: none.
         """
         super().__init__("analysis_panel", "Analysis")
+        self.panel_layout.addStretch()

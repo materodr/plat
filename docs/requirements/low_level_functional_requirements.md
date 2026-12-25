@@ -16,6 +16,16 @@ The filtering panel and the analysis panel must fill the space below the top pan
 
 *Parent: HLFR-00001*
 
+### LLFR-00170 Width of the filtering panel at the start
+The filtering panel must start with 30% of the width of the space below the top panel.
+
+*Parent: HLFR-00001*
+
+### LLFR-00171 Line between the side panels
+While the mouse is over the border between the filtering panel and the analysis panel or drags it, the app must show a vertical blue line along that border.
+
+*Parent: HLFR-00001*
+
 ### LLFR-00003 Empty analysis panel
 The analysis panel must show only its title.
 
@@ -30,6 +40,26 @@ The first group of the top panel must hold the buttons "New", "Save" and "Open",
 
 ### LLFR-00005 Creation buttons
 The second group of the top panel must hold the buttons "Index", "Envelope filter" and "Criteria table", in this order.
+
+*Parent: HLFR-00002*
+
+### LLFR-00138 Icons of the top panel
+Each button of the top panel must show an icon in place of its name.
+
+*Parent: HLFR-00002*
+
+### LLFR-00139 Names of the top panel buttons
+While the mouse is over a button of the top panel, the app must show a tip with the name of the button and what it does.
+
+*Parent: HLFR-00002*
+
+### LLFR-00140 Joined buttons
+The buttons of each group of the top panel must touch each other, with a gap between the two groups.
+
+*Parent: HLFR-00002*
+
+### LLFR-00141 Active button
+A button of the top panel must have a dark background while its function runs or its window is open.
 
 *Parent: HLFR-00002*
 
@@ -179,13 +209,18 @@ When no model can enter the index, the app must show the warning list without wr
 
 *Parent: HLFR-00014, HLFR-00018*
 
+### LLFR-00151 Index window closed
+When the user closes the result of an index creation that wrote an index file, the app must close the index creation window.
+
+*Parent: HLFR-00007*
+
 ### LLFR-00034 First of the repeated names
 When several plant linear models share a file name, the index creation and the comparison of the index with the folder must use the first one in the alphabetical order of their paths relative to the chosen folder.
 
 *Parent: HLFR-00015, HLFR-00049*
 
 ### LLFR-00035 Name of the index matrix
-The cell matrix of the index file must have the name `index`.
+The cell matrix of the index file that holds the values of the models must have the name `index`.
 
 *Parent: HLFR-00016*
 
@@ -193,6 +228,13 @@ The cell matrix of the index file must have the name `index`.
 The cell in the first row and first column of the index must hold the text `model`.
 
 *Parent: HLFR-00016*
+
+### LLFR-00154 Ranges of the index
+The index file must also hold a cell matrix named `ranges`, with the texts `variable`, `minimum` and `maximum` in its first row and, in each other row, a variable with its minimum and its maximum.
+
+Note: An older index file without this matrix is still accepted, and the app then finds the two values among those of the models.
+
+*Parent: HLFR-00070*
 
 ### LLFR-00037 Prefix of the index file
 When the name that the user chooses for an index file doesn't start with `Index_`, the app must add `Index_` before it.
@@ -231,6 +273,11 @@ The envelope filter creation window must have a button that opens a file dialog 
 
 *Parent: HLFR-00021*
 
+### LLFR-00145 File buttons of the filter
+The envelope filter creation window must show its new, save and open buttons with the icons and the style of those of the top panel.
+
+*Parent: HLFR-00020, HLFR-00021, HLFR-00039*
+
 ### LLFR-00044 Configurations of an opened filter
 The envelope filter creation window must read the configuration variables, their breakpoints and the configurations of an opened filter from its `configurations` matrix (LLFR-00090).
 
@@ -243,6 +290,16 @@ The envelope filter creation window must let the user edit the breakpoints and t
 
 ### LLFR-00046 Available variables
 The envelope filter creation window must list, as available variables, the variables of the chosen index that are in neither the configuration list nor the flight envelope list.
+
+*Parent: HLFR-00024*
+
+### LLFR-00178 Icon of the index choice
+The button of the envelope filter creation window that chooses the index must show only the icon of the index button of the top panel, with its name in a tip.
+
+*Parent: HLFR-00024*
+
+### LLFR-00142 Search of the variables
+The envelope filter creation window must have, directly below the available variables, a search box that filters them as LLFR-00104 to LLFR-00114 say for the models.
 
 *Parent: HLFR-00024*
 
@@ -270,6 +327,11 @@ The app must save an envelope filter only when each of its two variable lists ha
 The window must show for each configuration variable a list of breakpoints to which the user can add numbers and from which the user can remove them.
 
 *Parent: HLFR-00026*
+
+### LLFR-00144 Icons to add, remove and autofill
+Every button that adds, removes or autofills must show the icon of its function.
+
+*Parent: HLFR-00025, HLFR-00026, HLFR-00027, HLFR-00028, HLFR-00063*
 
 ### LLFR-00052 Breakpoint that isn't a number
 When the user types a breakpoint that isn't a finite number, the window must refuse it with a message that says why.
@@ -331,6 +393,13 @@ The configuration menu must include the combinations that no model of the index 
 
 *Parent: HLFR-00029*
 
+### LLFR-00136 Too many configurations
+The envelope filter creation window must refuse, with a message that gives their number, breakpoints that would form more than 2,000 configurations.
+
+Note: For example, the autofill of a variable that has a different value in each model.
+
+*Parent: HLFR-00026, HLFR-00027*
+
 ### LLFR-00064 Added flight envelope variable
 When the user adds a flight envelope variable, the window must add an empty row for it to the limits table of every configuration.
 
@@ -341,6 +410,13 @@ When the user removes a flight envelope variable, the window must delete only th
 
 *Parent: HLFR-00028, HLFR-00031*
 
+### LLFR-00153 Variables dragged between lists
+When the user drops variables that were dragged from another list of the envelope filter creation window, the window must move them to the list on which they were dropped.
+
+Note: The three lists are those of the available, the configuration and the flight envelope variables. LLFR-00071 and LLFR-00072 also apply to a drop.
+
+*Parent: HLFR-00025, HLFR-00028*
+
 ### LLFR-00066 Menu texts
 The configuration menu must show each configuration as the name and value of each configuration variable, separated by commas, in the order of the configuration variable list.
 
@@ -350,6 +426,48 @@ Note: For example, `flap 10, slat 20`.
 
 ### LLFR-00067 Limits table
 The limits table must show, for the configuration chosen in the menu, one row for each flight envelope variable with its name, its "greater than or equal to" value and its "less than or equal to" value.
+
+*Parent: HLFR-00031*
+
+### LLFR-00152 Values of a variable in the index
+While the mouse is over a row of the limits table, the window must show a tip with the minimum and the maximum that the `ranges` matrix of the chosen index (LLFR-00154) holds for its variable, rounded to three decimals.
+
+*Parent: HLFR-00031*
+
+### LLFR-00174 No tip without an index
+While no index file is chosen, the window must show no tip over the rows of the limits table.
+
+*Parent: HLFR-00031*
+
+### LLFR-00146 Space around the limit boxes
+The limits table must leave an empty space between its header and its first text boxes.
+
+*Parent: HLFR-00031*
+
+### LLFR-00155 Tab key in the limits table
+When the user presses the Tab key in a text box of the limits table, the window must go to the text box at its right or, from the right one, to the left text box of the next row.
+
+*Parent: HLFR-00031*
+
+### LLFR-00157 Header of the limits table
+The header of the limits table must be in bold letters 1 pixel smaller than those of the panel titles of its window.
+
+Note: The two lines and the grey background of the header make letters of the same size look larger.
+
+*Parent: HLFR-00031*
+
+### LLFR-00173 Alignment of the limits table
+The limits table must align the left of each column title with the left of what the rows show in that column: the variable names, the text boxes or the tick boxes.
+
+*Parent: HLFR-00031*
+
+### LLFR-00175 Space before the tick boxes
+The limits table must leave at least 16 pixels between the "less than or equal to" text boxes and the tick boxes.
+
+*Parent: HLFR-00031*
+
+### LLFR-00158 Variable names in the limits table
+The limits table must show the names of its variables in bold.
 
 *Parent: HLFR-00031*
 
@@ -398,8 +516,8 @@ When the user turns the filter of a row on again, the window must empty the limi
 
 *Parent: HLFR-00035*
 
-### LLFR-00077 Copy targets
-When the user copies the limits of a configuration, the window must let the user choose the configurations that receive them.
+### LLFR-00077 Copy source
+When the user clicks "Copy limits from", the window must let the user choose the configuration whose limits replace those of the configuration shown.
 
 *Parent: HLFR-00036*
 
@@ -505,10 +623,30 @@ The filtering panel must have a button that opens a dialog in which the user cho
 
 *Parent: HLFR-00046*
 
+### LLFR-00176 Icons of the choices
+The buttons of the filtering panel that choose the model folder, the index and the envelope filter must show only the icons of the open, index and envelope filter buttons of the top panel, in this order, with their names in tips.
+
+*Parent: HLFR-00046, HLFR-00048, HLFR-00055*
+
+### LLFR-00177 Text without a choice
+While the model folder, the index or the envelope filter isn't chosen, the filtering panel must show in place of its name a text that says which of them is missing.
+
+*Parent: HLFR-00062*
+
 ### LLFR-00096 Repeated names in the model count
 The number of models in the folder must count every plant linear model, including those that share a file name.
 
 *Parent: HLFR-00047*
+
+### LLFR-00182 Files offered as an index
+The dialogs that open an index must offer only the `.mat` files whose names start with `Index_`.
+
+*Parent: HLFR-00048, HLFR-00024*
+
+### LLFR-00183 Files offered as an envelope filter
+The dialogs that open an envelope filter must offer only the `.mat` files whose names start with `EnvFilter_`.
+
+*Parent: HLFR-00055, HLFR-00021*
 
 ### LLFR-00097 Invalid index file
 When the file chosen as the index doesn't have the format of HLFR-00016, the app must refuse it with a message that says why.
@@ -521,7 +659,7 @@ The app must compare the models of the index with those of the folder by their f
 *Parent: HLFR-00049, HLFR-00050, HLFR-00051*
 
 ### LLFR-00099 File names counted once
-While an index file is chosen, each number of models of the filtering panel except that of the folder must count each file name once.
+While an index file is chosen, each number of models that the app shows, except that of the folder, must count each file name once.
 
 *Parent: HLFR-00049, HLFR-00050, HLFR-00051, HLFR-00057, HLFR-00060*
 
@@ -530,15 +668,35 @@ The model list window must have as its title the description of the number that 
 
 *Parent: HLFR-00052*
 
-### LLFR-00101 Two columns of the model list
-The model list window must show the file name and the relative path of each model in two columns.
+### LLFR-00164 Updated list
+When the user clicks a number of models, the app must read the folder, the index file and the envelope filter file again before it shows the list.
+
+*Parent: HLFR-00052*
+
+### LLFR-00165 List that can't be updated
+When the folder or a file can't be used any more at a click on a number (LLFR-00164), the app must keep the choices and the numbers as they were, with a message that says why.
+
+*Parent: HLFR-00052, HLFR-00067*
+
+### LLFR-00167 One window for each number
+When the user clicks a number whose model list window is open, the app must replace that window with the updated one.
+
+*Parent: HLFR-00052*
+
+### LLFR-00101 One line for each model
+The model list window must show each model in one line that holds its relative path, which ends with its file name.
 
 *Parent: HLFR-00053*
 
 ### LLFR-00102 Models without a path
-For a model that isn't in the chosen folder, the model list window must leave the relative path empty.
+For a model that isn't in the chosen folder, the model list window must show only the file name.
 
 *Parent: HLFR-00053*
+
+### LLFR-00159 Copy the name of a model
+A click with the right mouse button on a line of the model list window must open a menu with an option that copies the file name of the model.
+
+*Parent: HLFR-00071*
 
 ### LLFR-00103 Search box
 The model list window must have a search box directly below the list.
@@ -664,15 +822,75 @@ While the index file or the envelope filter file that a number of HLFR-00061 dep
 
 *Parent: HLFR-00061, HLFR-00057, HLFR-00060*
 
-### LLFR-00127 Position of the missing models
-The filtering panel must show the numbers of models missing from the folder and missing from the index directly below the number of models in both the index and the folder.
+### LLFR-00127 Tabs of the missing models
+While an index file is chosen, the window that lists the models in both the index and the folder must have one tab for those models, one for the models missing from the folder and one for the models missing from the index, each with its number of models.
 
-*Parent: HLFR-00061, HLFR-00050, HLFR-00051*
+*Parent: HLFR-00050, HLFR-00051, HLFR-00052*
+
+### LLFR-00160 Tab of the rejected models
+While an envelope filter file is chosen, the window that lists the models passing the envelope filter must have one tab for those models and one for the models in both the index and the folder that the filter rejects, each with its number of models.
+
+*Parent: HLFR-00072*
+
+### LLFR-00161 Reason of a rejection
+The menu of the right button (LLFR-00159) must have, for a model that the envelope filter rejects, an option that shows why the filter rejects it.
+
+*Parent: HLFR-00073*
+
+### LLFR-00162 Text of the reason
+The reason of a rejection must name either each flight envelope variable whose value is outside its limits, with the value and the limit, or the configuration that the filter lacks or blocks.
+
+*Parent: HLFR-00073*
+
+### LLFR-00163 Tips of the numbers
+The filtering panel must show the description of each number of models only as a tip, while the mouse is over the number.
+
+*Parent: HLFR-00061*
+
+### LLFR-00137 Blocks of the filtering panel
+The filtering panel must show, separated by thin lines and in this order, one block for the folder, one for the index, one for the envelope filter and one for the configurations, each with its number of models at the right end of the line of its button or, for the configurations, of its title.
+
+*Parent: HLFR-00061, HLFR-00046, HLFR-00048, HLFR-00055, HLFR-00058*
+
+### LLFR-00166 Alignment of the numbers
+The filtering panel must align the bottom of each number of models with the bottom of the button on its line.
+
+*Parent: HLFR-00061*
+
+### LLFR-00168 Alignment of the names
+The app must align the bottom of the name of a chosen file or folder with the bottom of the button beside it.
+
+*Parent: HLFR-00062, HLFR-00008, HLFR-00021, HLFR-00024*
+
+### LLFR-00169 Size of the configurations box
+The box that holds the tick boxes must have the width of the filter batch list and a height of at most 110 pixels.
+
+*Parent: HLFR-00058*
+
+### LLFR-00179 Click on a name
+When the user clicks the name of a chosen file or folder that is beside its button, the app must open a folder in Finder, in Explorer or in the file manager of another system.
+
+*Parent: HLFR-00074*
+
+### LLFR-00180 Folder that is opened
+The folder that a click on a name opens (LLFR-00179) must be the chosen folder itself or, for a chosen file, the folder that holds it.
+
+*Parent: HLFR-00074*
+
+### LLFR-00181 File or folder that can't be shown
+When the file or folder of a clicked name can't be shown, the app must say so in a message with its path.
+
+*Parent: HLFR-00074, HLFR-00067*
 
 ### LLFR-00128 Names without paths
 The filtering panel must show the names of the folder and of the files without the path that leads to them.
 
 *Parent: HLFR-00062*
+
+### LLFR-00156 Look of the names of files and folders
+The app must show in blue and underlined the name of each file and folder that the user chose.
+
+*Parent: HLFR-00062, HLFR-00008, HLFR-00021, HLFR-00024, HLFR-00064*
 
 ## Filter batch
 
@@ -696,10 +914,20 @@ The filter batch list must be the last part of the filtering panel, from top to 
 
 *Parent: HLFR-00064*
 
+### LLFR-00143 Removed batch elements
+When the user clicks the remove button of the filter batch, the app must remove only the elements that are selected in the list.
+
+*Parent: HLFR-00068*
+
 ### LLFR-00133 Filter batch file contents
 The filter batch file must hold all the elements of the filter batch, in the order of the list.
 
 *Parent: HLFR-00065*
+
+### LLFR-00172 Icons of the filter batch
+Each button of the filter batch must show only the icon of its function, with its name in a tip.
+
+*Parent: HLFR-00063, HLFR-00065, HLFR-00066, HLFR-00068*
 
 ### LLFR-00134 Opened filter batch
 When the user opens a filter batch file, the app must replace the filter batch with that of the file.
@@ -712,3 +940,27 @@ When the user opens a filter batch file, the app must replace the filter batch w
 When a file causes a problem, the message of the app must hold the name of the file and the reason of the problem.
 
 *Parent: HLFR-00067*
+
+## Last folders
+
+### LLFR-00147 Last folder of each operation
+A dialog that opens a file, chooses a folder or saves a new file must start in the folder that the user last chose in the same operation.
+
+Note: The same button or the same kind of file is the same operation. A file that was already saved is proposed in its own folder.
+
+*Parent: HLFR-00069*
+
+### LLFR-00148 Last folders kept
+The app must keep the last folder of each operation after it closes.
+
+*Parent: HLFR-00069*
+
+### LLFR-00149 Operation without a last folder
+When an operation has no last folder, or that folder no longer exists, its dialog must start in the last folder of any operation.
+
+*Parent: HLFR-00069*
+
+### LLFR-00150 First folder of a saved index
+When no index was saved before, the dialog that saves the index must start in the folder of the models to index.
+
+*Parent: HLFR-00069*
