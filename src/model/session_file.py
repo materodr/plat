@@ -1,12 +1,13 @@
-"""Reading and writing of session files and filter batch files.
+"""Reading and writing of session files and of the files of the batches.
 
-Both are JSON texts. They hold paths and ticks, and neither models nor
-plots (HLFR-00004, HLFR-00065). This module is pure Python and has no
-user interface code (COR-00009).
+They are JSON texts. They hold paths, ticks and names, and neither models
+nor plots (HLFR-00004, HLFR-00065, HLFR-00087). This module is pure
+Python and has no user interface code (COR-00009).
 """
 
 import json
 
+from model.analysis import ANALYSIS_NAME_TUPLE, AnalysisElement
 from model.files import FileProblem, write_file
 from model.session import FilterChoice, Session
 
@@ -14,12 +15,17 @@ from model.session import FilterChoice, Session
 # versions.
 SESSION_TYPE_STR = "plat session"
 BATCH_TYPE_STR = "plat filter batch"
+ANALYSIS_BATCH_TYPE_STR = "plat analysis batch"
 FORMAT_VERSION_I = 1
 
 FOLDER_KEY_STR = "model_folder"
 INDEX_KEY_STR = "index_file"
 ENVELOPE_KEY_STR = "envelope_filter_file"
 TICKS_KEY_STR = "ticked_configurations"
+MANAGER_KEY_STR = "analysis_model_manager"
+ANALYSIS_BATCH_KEY_STR = "analysis_batch"
+SISO_KEY_STR = "siso_model"
+ANALYSIS_KEY_STR = "analysis"
 
 
 def write_session(path_str: str, session: Session) -> None:
@@ -34,7 +40,11 @@ def write_session(path_str: str, session: Session) -> None:
     write_json(path_str, SESSION_TYPE_STR, {
         "choices": choice_to_dict(session.choice),
         "filter_batch": [choice_to_dict(choice)
-                         for choice in session.filter_batch_tuple]})
+                         for choice in session.filter_batch_tuple],
+        # LLFR-00230: the choices of the analysis panel.
+        MANAGER_KEY_STR: session.manager_path_str,
+        ANALYSIS_BATCH_KEY_STR: elements_to_list(
+            session.analysis_batch_tuple)})
 
 
 def read_session(path_str: str) -> Session:
@@ -48,7 +58,11 @@ def read_session(path_str: str) -> Session:
     # LLFR-00008: the whole file is checked before the app uses it.
     content_dict = read_json(path_str, SESSION_TYPE_STR)
     return Session(choice_from_dict(content_dict.get("choices")),
-                   batch_from_dict(content_dict))
+                   batch_from_dict(content_dict),
+                   manager_from_dict(content_dict),
+                   # LLFR-00232: a file from before the analysis panel.
+                   elements_from_list(content_dict.get(
+                       ANALYSIS_BATCH_KEY_STR, [])))
 
 
 def write_filter_batch(path_str: str, filter_batch_tuple: tuple) -> None:
@@ -74,6 +88,82 @@ def read_filter_batch(path_str: str) -> tuple:
         file can't be read and FileProblem when it isn't a filter batch.
     """
     return batch_from_dict(read_json(path_str, BATCH_TYPE_STR))
+
+
+def write_analysis_batch(path_str: str, analysis_batch_tuple: tuple) -> None:
+    """Write an analysis batch file (LLFR-00223).
+
+    Inputs:
+        path_str: the path of the file.
+        analysis_batch_tuple: the AnalysisElement of each element.
+    Outputs: none. Raises OSError when the file can't be written.
+    """
+    write_json(path_str, ANALYSIS_BATCH_TYPE_STR, {
+        ANALYSIS_BATCH_KEY_STR: elements_to_list(analysis_batch_tuple)})
+
+
+def read_analysis_batch(path_str: str) -> tuple:
+    """Read an analysis batch file (LLFR-00224).
+
+    Inputs:
+        path_str: the path of the file.
+    Outputs: the AnalysisElement of each element. Raises OSError when the
+        file can't be read and FileProblem when it isn't an analysis batch
+        (LLFR-00225).
+    """
+    return elements_from_list(read_json(
+        path_str, ANALYSIS_BATCH_TYPE_STR).get(ANALYSIS_BATCH_KEY_STR))
+
+
+def elements_to_list(analysis_batch_tuple: tuple) -> list:
+    """Turn an analysis batch into what a file holds (LLFR-00223).
+
+    Inputs:
+        analysis_batch_tuple: the AnalysisElement of each element.
+    Outputs: a list that JSON can write, in the same order.
+    """
+    return [{MANAGER_KEY_STR: element.manager_path_str,
+             SISO_KEY_STR: element.siso_name_str,
+             ANALYSIS_KEY_STR: element.analysis_name_str}
+            for element in analysis_batch_tuple]
+
+
+def elements_from_list(content) -> tuple:
+    """Read an analysis batch from a value of a file (LLFR-00224).
+
+    Inputs:
+        content: the value that JSON gave, of any type.
+    Outputs: the AnalysisElement of each element, each once (LLFR-00215).
+        Raises FileProblem when a part is missing or damaged
+        (LLFR-00225).
+    """
+    if not isinstance(content, list):
+        raise FileProblem("Its analysis batch is missing or damaged.")
+    element_list = []
+    for value in content:
+        value_dict = value if isinstance(value, dict) else {}
+        text_list = [value_dict.get(key_str) for key_str in (
+            MANAGER_KEY_STR, SISO_KEY_STR, ANALYSIS_KEY_STR)]
+        if (not all(isinstance(text, str) and text for text in text_list)
+                or text_list[-1] not in ANALYSIS_NAME_TUPLE):
+            raise FileProblem("Some elements of its analysis batch are "
+                              "missing or damaged.")
+        element_list.append(AnalysisElement(*text_list))
+    return tuple(dict.fromkeys(element_list))
+
+
+def manager_from_dict(content_dict: dict) -> str:
+    """Read the manager of a session file (LLFR-00231, LLFR-00232).
+
+    Inputs:
+        content_dict: the content of the file.
+    Outputs: its path, or "" when the file has none. Raises FileProblem
+        when it isn't a text.
+    """
+    path_str = content_dict.get(MANAGER_KEY_STR, "")
+    if not isinstance(path_str, str):
+        raise FileProblem("Its analysis model manager is damaged.")
+    return path_str
 
 
 def write_json(path_str: str, type_str: str, content_dict: dict) -> None:

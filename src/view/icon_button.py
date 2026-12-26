@@ -121,14 +121,17 @@ class IconButton(QPushButton):
 
 
 def add_joined_buttons(layout: QHBoxLayout, button_list: list) -> None:
-    """Add a group of three buttons that touch each other (LLFR-00140).
+    """Add a group of buttons that touch each other (LLFR-00140).
 
     Inputs:
         layout: a row without spacing.
-        button_list: the three IconButton objects.
+        button_list: three IconButton objects, or a single one.
     Outputs: none.
     """
-    for button, segment_str in zip(button_list, ("first", "middle", "last")):
+    segment_tuple = ("first", "middle", "last")
+    if len(button_list) == 1:
+        segment_tuple = ("single",)
+    for button, segment_str in zip(button_list, segment_tuple):
         button.setProperty("segment", segment_str)
         layout.addWidget(button)
 

@@ -10,7 +10,15 @@ The low-level requirements that refine these are in [low_level_functional_requir
 The main window must show the top panel across its full width, with the filtering panel below it on the left and the analysis panel below it on the right.
 
 ### HLFR-00002 Top panel groups
-The top panel must show its buttons in two groups: new, save and open in the first, and index, envelope filter and criteria table creation in the second.
+The top panel must show its buttons in three groups: new, save and open in the first, index, envelope filter and criteria table creation in the second, and the MATLAB choice in the third.
+
+## MATLAB
+
+### HLFR-00090 MATLAB choice
+The top panel must let the user choose the executable file of the MATLAB that the app uses.
+
+### HLFR-00091 MATLAB kept
+The app must keep the chosen MATLAB after it closes.
 
 ## Session
 

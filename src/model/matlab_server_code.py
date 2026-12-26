@@ -1,0 +1,101 @@
+"""The MATLAB code that runs in the MATLAB that the app starts.
+
+It is a text of Python so that the standalone executable holds it
+without a file of its own. It waits for the requests of
+model.matlab_link in a folder and writes an answer to each one.
+"""
+
+SERVER_NAME_STR = "plat_server"
+READY_FILE_STR = "ready"
+ALIVE_FILE_STR = "alive"
+REQUEST_FILE_STR = "request.json"
+ANSWER_FILE_STR = "answer.json"
+# MATLAB ends by itself when the app stops showing that it is alive, for
+# example after a crash (LLFR-00200).
+ALIVE_LIMIT_S = 120.0
+
+SERVER_CODE_STR = r"""function plat_server(folder)
+% Answer the requests of plat until it closes or removes the folder.
+    fclose(fopen(fullfile(folder,'ready'),'w'));
+    request_file = fullfile(folder,'request.json');
+    checked = tic;
+    old_count = 0;
+    while true
+        if isfile(request_file)
+            request = jsondecode(fileread(request_file,'Encoding','UTF-8'));
+            delete(request_file);
+            answer_request(folder,request);
+        elseif toc(checked) > 5
+            checked = tic;
+            alive = dir(fullfile(folder,'alive'));
+            if isempty(alive)
+                return
+            end
+            % After the computer sleeps, the file is old until plat renews
+            % it, so only a file that stays old ends MATLAB.
+            if (now-alive.datenum)*86400 > ALIVE_LIMIT %#ok<TNOW1>
+                old_count = old_count+1;
+            else
+                old_count = 0;
+            end
+            if old_count > 3
+                return
+            end
+        end
+        pause(0.1);
+    end
+end
+
+function answer_request(folder,request)
+% Write the answer, or the reason why the manager can't be used.
+    answer = struct('id',request.id,'problem','','names',{{}},'types',{{}});
+    try
+        [answer.names,answer.types] = read_siso_models(request.manager);
+    catch problem
+        answer.problem = problem.message;
+        if isempty(answer.problem)
+            answer.problem = problem.identifier;
+        end
+    end
+    file = fopen(fullfile(folder,'answer.part'),'w','n','UTF-8');
+    fwrite(file,jsonencode(answer),'char');
+    fclose(file);
+    movefile(fullfile(folder,'answer.part'),fullfile(folder,'answer.json'));
+end
+
+function [names,types] = read_siso_models(manager_file)
+% Read the names and types of the SISO models of a manager.
+    [manager_folder,name] = fileparts(manager_file);
+    back = cd(manager_folder);
+    restore = onCleanup(@() cd(back));
+    clear(name);
+    rehash;
+    class = meta.class.fromName(name);
+    if isempty(class)
+        error('plat:manager','It isn''t a MATLAB class.');
+    end
+    missing = setdiff({'get_siso_model_names','get_siso_models'}, ...
+        {class.MethodList.Name});
+    if ~isempty(missing)
+        error('plat:manager','It has no method %s.', ...
+            strjoin(missing,' and no method '));
+    end
+    manager = feval(name);
+    try
+        table = manager.get_siso_model_names();
+    catch problem
+        error('plat:manager','Its method get_siso_model_names failed: %s', ...
+            problem.message);
+    end
+    is_text = @(value) (ischar(value) && isrow(value)) || ...
+        (isstring(value) && isscalar(value) && ~ismissing(value));
+    if ~iscell(table) || ~ismatrix(table) || size(table,2) ~= 2 || ...
+            isempty(table) || ~all(cellfun(is_text,table),'all')
+        error('plat:manager',['Its method get_siso_model_names doesn''t ' ...
+            'return a cell matrix with the name and the type of a SISO ' ...
+            'model in each row.']);
+    end
+    names = cellstr(string(table(:,1)));
+    types = cellstr(string(table(:,2)));
+end
+""".replace("ALIVE_LIMIT", str(ALIVE_LIMIT_S))

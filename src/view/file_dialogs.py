@@ -8,14 +8,21 @@ from PyQt6.QtWidgets import (
 
 from model.envelope_filter_file import ENVELOPE_PREFIX_STR
 from model.model_index import INDEX_PREFIX_STR
-from model.session import FOLDER_KIND_STR, INDEX_KIND_STR
+from model.session import (
+    ENVELOPE_KIND_STR, FOLDER_KIND_STR, INDEX_KIND_STR, MANAGER_KIND_STR)
 from view import theme
-from view.last_folders import last_folder, remember_folder
+from view.last_folders import (
+    last_folder, own_last_folder, remember_folder)
 
 MAT_FILTER_STR = "MATLAB data (*.mat)"
 # LLFR-00182, LLFR-00183: only the files that the app names this way.
 INDEX_FILTER_STR = f"Indexes ({INDEX_PREFIX_STR}*.mat)"
 ENVELOPE_FILTER_STR = f"Envelope filters ({ENVELOPE_PREFIX_STR}*.mat)"
+# LLFR-00193: only MATLAB code can be an analysis model manager.
+MANAGER_FILTER_STR = "Analysis model managers (*.m)"
+KIND_FILTER_DICT = {INDEX_KIND_STR: INDEX_FILTER_STR,
+                    ENVELOPE_KIND_STR: ENVELOPE_FILTER_STR,
+                    MANAGER_KIND_STR: MANAGER_FILTER_STR}
 # LLFR-00147: the search for moved files is one operation.
 MOVED_OPERATION_STR = "Moved files"
 # A longer message is shown in a box that scrolls.
@@ -44,8 +51,8 @@ class FileDialogs:
 
         Inputs:
             subject_str: what has them: the session (LLFR-00011), the
-                filter batch (LLFR-00012) or the envelope filter
-                (LLFR-00013).
+                filter batch (LLFR-00012), the envelope filter
+                (LLFR-00013) or the analysis batch (LLFR-00226).
         Outputs: "save", "discard" or "cancel".
         """
         message_box = QMessageBox(self.parent_widget)
@@ -90,16 +97,21 @@ class FileDialogs:
         remember_folder(title_str, os.path.dirname(path_str))
         return path_str
 
-    def ask_open_path(self, title_str: str, filter_str: str) -> str:
+    def ask_open_path(self, title_str: str, filter_str: str,
+                      first_folder_str: str = "") -> str:
         """Ask for a file to read (LLFR-00008, LLFR-00015, LLFR-00043).
 
         Inputs:
             title_str, filter_str: see ask_save_path.
+            first_folder_str: where it starts the first time, or ""
+                (LLFR-00251).
         Outputs: the path chosen, or "" when the user cancels.
         """
         # LLFR-00147: the dialog starts in the last folder.
+        start_str = (own_last_folder(title_str) or first_folder_str
+                     or last_folder(title_str))
         path_str = QFileDialog.getOpenFileName(
-            self.parent_widget, title_str, last_folder(title_str),
+            self.parent_widget, title_str, start_str,
             filter_str)[0]
         remember_folder(title_str, os.path.dirname(path_str))
         return path_str
@@ -131,7 +143,7 @@ class FileDialogs:
         return folder_str
 
     def ask_moved_path(self, path_str: str, kind_str: str) -> str:
-        """Ask where a missing file or folder is now (LLFR-00009).
+        """Ask where a missing file is now (LLFR-00009, LLFR-00227).
 
         Inputs:
             path_str: the path that doesn't exist.
@@ -162,8 +174,7 @@ class FileDialogs:
             # LLFR-00182, LLFR-00183: only files of the same kind.
             found_str = QFileDialog.getOpenFileName(
                 self.parent_widget, title_str, start_str,
-                INDEX_FILTER_STR if kind_str == INDEX_KIND_STR
-                else ENVELOPE_FILTER_STR)[0]
+                KIND_FILTER_DICT[kind_str])[0]
             folder_str = os.path.dirname(found_str)
         remember_folder(MOVED_OPERATION_STR, folder_str)
         return found_str

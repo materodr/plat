@@ -48,6 +48,16 @@ The second group of the top panel must hold the buttons "Index", "Envelope filte
 
 *Parent: HLFR-00002*
 
+### LLFR-00239 MATLAB button
+The third group of the top panel must hold the button "MATLAB".
+
+*Parent: HLFR-00002*
+
+### LLFR-00240 Icon of the MATLAB button
+The icon of the "MATLAB" button must be a window with a command prompt.
+
+*Parent: HLFR-00002*
+
 ### LLFR-00138 Icons of the top panel
 Each button of the top panel must show an icon in place of its name.
 
@@ -71,7 +81,7 @@ While the mouse is over a button of the top panel, the app must show a tip with 
 *Parent: HLFR-00002*
 
 ### LLFR-00140 Joined buttons
-The buttons of each group of the top panel must touch each other, with a gap between the two groups.
+The buttons of each group of the top panel must touch each other, with a gap between the groups.
 
 *Parent: HLFR-00002*
 
@@ -79,6 +89,45 @@ The buttons of each group of the top panel must touch each other, with a gap bet
 A button of the top panel must have a dark background while its function runs or its window is open.
 
 *Parent: HLFR-00002*
+
+## MATLAB
+
+### LLFR-00241 Files accepted as MATLAB
+The app must accept as the executable file of MATLAB the MATLAB app on macOS, `matlab.exe` on Windows and `matlab` on Linux.
+
+Note: For example, `/Applications/MATLAB_R2026b.app`.
+
+*Parent: HLFR-00090*
+
+### LLFR-00242 File that isn't MATLAB
+When the file that the user chooses as MATLAB isn't one of an installed MATLAB (LLFR-00241), the app must refuse it with a message that says why.
+
+*Parent: HLFR-00090, HLFR-00067*
+
+### LLFR-00243 Tip of the MATLAB button
+The tip of the "MATLAB" button must show the version and the path of the chosen MATLAB or, without one, a text that says that none is chosen.
+
+*Parent: HLFR-00090*
+
+### LLFR-00244 Change of MATLAB
+When the user chooses another MATLAB, the app must close the one that it started before.
+
+*Parent: HLFR-00090*
+
+### LLFR-00245 Managers read after the choice of MATLAB
+When the user chooses a MATLAB, the app must read with it the analysis model manager and the managers of the analysis batch.
+
+*Parent: HLFR-00090, HLFR-00078, HLFR-00084*
+
+### LLFR-00248 MATLAB that no longer exists
+When the chosen MATLAB no longer exists, the app must work as if none were chosen.
+
+*Parent: HLFR-00091*
+
+### LLFR-00249 MATLAB kept by the sessions
+The app must keep the chosen MATLAB when the user starts a new session or opens a session.
+
+*Parent: HLFR-00090*
 
 ## Session
 
@@ -989,7 +1038,7 @@ While the mouse is over the title of the block of the analysis model manager, th
 *Parent: HLFR-00076*
 
 ### LLFR-00195 File without the methods
-When the file that the user chooses as the analysis model manager isn't a MATLAB class with the methods `get_siso_model_names` and `get_siso_models`, the app must refuse it with a message that says why.
+When the file that the user chooses as the analysis model manager isn't a MATLAB class with the methods `get_siso_model_names` and `get_siso_models`, the app must refuse it with a message that says why, except as in LLFR-00246.
 
 *Parent: HLFR-00076, HLFR-00067*
 
@@ -997,6 +1046,21 @@ When the file that the user chooses as the analysis model manager isn't a MATLAB
 When the method `get_siso_model_names` of the manager that the user chooses fails or returns something other than the matrix of LLFR-00205, the app must refuse the manager with a message that says why.
 
 *Parent: HLFR-00076, HLFR-00067*
+
+### LLFR-00246 Manager chosen without MATLAB
+While no MATLAB is chosen, the app must accept an analysis model manager without reading it, except as in LLFR-00250.
+
+*Parent: HLFR-00076*
+
+### LLFR-00250 File that isn't a class
+While no MATLAB is chosen, the app must refuse as the analysis model manager a file without a `classdef` line, with a message that says why.
+
+*Parent: HLFR-00076, HLFR-00067*
+
+### LLFR-00247 SISO models without MATLAB
+While no MATLAB is chosen, the block of the SISO models must show, for the chosen manager, a text that says that the list needs MATLAB.
+
+*Parent: HLFR-00078*
 
 ### LLFR-00197 Refused manager
 When the app refuses the manager that the user chooses or can't start MATLAB to read it, the analysis panel must keep the manager and the SISO models that it showed before.
@@ -1014,7 +1078,7 @@ The app must start MATLAB in the background the first time that it reads an anal
 *Parent: HLFR-00076*
 
 ### LLFR-00200 One MATLAB for all the managers
-The app must read every analysis model manager with the same MATLAB, from its start until the app closes.
+The app must read every analysis model manager with the same MATLAB, from its start until the app closes or the user chooses another MATLAB.
 
 *Parent: HLFR-00076*
 
@@ -1120,7 +1184,7 @@ Note: For example, `vs_analysis_model_manager, BL_at_elevator, Nichols`.
 *Parent: HLFR-00084*
 
 ### LLFR-00219 Managers of an opened batch
-When the user opens an analysis batch or a session, the app must read the managers of the elements of its analysis batch.
+When the user opens an analysis batch or a session, the app must read the managers of the elements of its analysis batch while a MATLAB is chosen.
 
 *Parent: HLFR-00084, HLFR-00088, HLFR-00005*
 
@@ -1201,12 +1265,12 @@ Note: A manager can't be used when MATLAB can't be started, when its file lacks 
 *Parent: HLFR-00005*
 
 ### LLFR-00237 Manager that can't be used in the panel
-When the manager of an opened session file can't be used (LLFR-00236), the analysis panel must show the name of that manager with an empty list of SISO models.
+When the manager of an opened session file, or one chosen without MATLAB (LLFR-00246), can't be used (LLFR-00236), the analysis panel must show the name of that manager with an empty list of SISO models.
 
 *Parent: HLFR-00005, HLFR-00077, HLFR-00078*
 
 ### LLFR-00238 Message about a manager that can't be used
-When a manager of an opened session file or analysis batch file can't be used (LLFR-00236), the app must say why in a message.
+When a manager of an opened session file or analysis batch file, or one chosen without MATLAB (LLFR-00246), can't be used (LLFR-00236), the app must say why in a message.
 
 *Parent: HLFR-00005, HLFR-00088, HLFR-00067*
 
@@ -1250,6 +1314,13 @@ The app must keep the last folder of each operation after it closes.
 
 ### LLFR-00149 Operation without a last folder
 When an operation has no last folder, or that folder no longer exists, its dialog must start in the last folder of any operation.
+
+*Parent: HLFR-00069*
+
+### LLFR-00251 First folder of the MATLAB choice
+When no MATLAB was chosen before, the dialog that chooses it must start in the folder in which MATLAB is usually installed.
+
+Note: For example, `/Applications` on macOS and `C:\Program Files\MATLAB` on Windows.
 
 *Parent: HLFR-00069*
 

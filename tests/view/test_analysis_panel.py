@@ -1,0 +1,345 @@
+"""Tests of the analysis panel and of the MATLAB button in the window."""
+
+import os
+import sys
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+from tests.matlab_samples import write_matlab
+from tests.support import (
+    covers, get_qt_application, requires_qt, wait_until)
+
+from model.analysis import AnalysisElement, AnalysisState, SisoModel
+
+MODEL_TUPLE = (SisoModel("BL_a", "broken loop"),
+               SisoModel("BL_b", "broken loop"), SisoModel("cmd", "command"))
+
+
+@requires_qt
+class AnalysisPanelTest(unittest.TestCase):
+    """Use the panel as the user does."""
+
+    def setUp(self) -> None:
+        """Open the app without a MATLAB.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.application = get_qt_application()
+        from main import App
+        from view import last_folders
+        last_folders.open_settings().clear()
+        self.app = App()
+        self.window = self.app.main_window
+        self.panel = self.window.analysis_panel
+        self.window.show()
+        self.application.processEvents()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.addCleanup(self.close_app)
+        self.folder_str = folder.name
+        self.manager_str = os.path.join(folder.name, "a_manager.m")
+        with open(self.manager_str, "w", encoding="utf-8") as manager_file:
+            manager_file.write("classdef a_manager\nend\n")
+
+    def close_app(self) -> None:
+        """Close the window and its MATLAB without a question.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.app.matlab_controller.close()
+        self.app.analysis_view.background_runner.wait_for_all()
+        self.window.may_close = None
+        self.window.close()
+
+    def show_models(self) -> None:
+        """Show a manager with three SISO models.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.panel.show_analysis(AnalysisState("/x/a.m", MODEL_TUPLE))
+
+    def analysis_names(self) -> list:
+        """Return the analyses that are listed.
+
+        Inputs: none.
+        Outputs: their names.
+        """
+        analysis_list = self.panel.analysis_list
+        return [analysis_list.item(row_i).text()
+                for row_i in range(analysis_list.count())]
+
+    @covers("LLFR-00191", "LLFR-00192", "LLFR-00194", "LLFR-00203",
+            "LLFR-00204")
+    def test_the_blocks_follow_their_order(self) -> None:
+        """The manager, the SISO models and the batch, with lines.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import QPoint
+        from PyQt6.QtWidgets import QFrame
+        panel = self.panel
+        line_list = panel.findChildren(QFrame, "thin_line")
+        self.assertEqual(len(line_list), 2)
+        y_list = [widget.mapTo(panel, QPoint(0, 0)).y() for widget in (
+            panel.title_label, panel.manager_title_label,
+            panel.manager_button, line_list[0], panel.siso_list,
+            line_list[1], panel.add_button, panel.batch_list)]
+        self.assertEqual(y_list, sorted(y_list))
+        self.assertIn("get_siso_model_names",
+                      panel.manager_title_label.toolTip())
+        self.assertIn("get_siso_models",
+                      panel.manager_title_label.toolTip())
+        self.assertEqual(panel.manager_button.text(), "")
+        self.assertIn("Analysis model manager",
+                      panel.manager_button.toolTip())
+        self.assertIn("No analysis model manager",
+                      panel.manager_label.full_text_str)
+        self.show_models()
+        self.assertEqual(panel.manager_label.full_text_str, "a.m")
+        self.assertEqual(panel.manager_label.toolTip(), "/x/a.m")
+
+    @covers("LLFR-00206", "LLFR-00209", "LLFR-00210", "LLFR-00211",
+            "LLFR-00212", "LLFR-00213")
+    def test_the_analyses_follow_the_selection(self) -> None:
+        """Clicks with Ctrl and Shift select, and what is shared stays.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtTest import QTest
+        self.show_models()
+        panel = self.panel
+        siso_list = panel.siso_list
+        self.assertEqual([siso_list.item(row_i).text()
+                          for row_i in range(3)], ["BL_a", "BL_b", "cmd"])
+        self.assertEqual(self.analysis_names(), [])
+
+        def click(row_i: int, modifier_str: str = "NoModifier") -> None:
+            """Click a SISO model.
+
+            Inputs:
+                row_i: its position.
+                modifier_str: the name of the key held.
+            Outputs: none.
+            """
+            place = siso_list.visualItemRect(siso_list.item(row_i)).center()
+            QTest.mouseClick(
+                siso_list.viewport(), Qt.MouseButton.LeftButton,
+                getattr(Qt.KeyboardModifier, modifier_str), place)
+
+        click(2)
+        self.assertEqual(len(self.analysis_names()), 5)
+        self.assertFalse(panel.add_button.isEnabled())
+        panel.analysis_list.item(0).setSelected(True)
+        panel.analysis_list.item(2).setSelected(True)
+        self.assertTrue(panel.add_button.isEnabled())
+        click(0, "ShiftModifier")
+        self.assertEqual(len(siso_list.selectedItems()), 3)
+        self.assertEqual(self.analysis_names(), ["Bode", "Nichols"])
+        self.assertEqual([item.text() for item
+                          in panel.analysis_list.selectedItems()], ["Bode"])
+        click(1, "ControlModifier")
+        self.assertEqual(len(siso_list.selectedItems()), 2)
+        siso_list.clearSelection()
+        self.assertEqual(self.analysis_names(), [])
+        self.assertFalse(panel.add_button.isEnabled())
+
+    @covers("LLFR-00207", "LLFR-00247")
+    def test_a_text_takes_the_place_of_the_lists(self) -> None:
+        """It says that the list loads or that it needs MATLAB.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for state, text_str in (
+                (AnalysisState(loading_path_str="/x/a.m"), "Loading"),
+                (AnalysisState("/x/a.m", needs_matlab_b=True),
+                 "needs MATLAB")):
+            with self.subTest(text=text_str):
+                self.panel.show_analysis(state)
+                self.assertTrue(self.panel.siso_message_label.isVisible())
+                self.assertFalse(self.panel.siso_list.isVisible())
+                self.assertIn(text_str,
+                              self.panel.siso_message_label.text())
+        self.show_models()
+        self.assertTrue(self.panel.siso_list.isVisible())
+
+    @covers("LLFR-00218", "LLFR-00220", "LLFR-00221", "LLFR-00222",
+            "LLFR-00234", "LLFR-00156")
+    def test_the_batch_shows_and_removes_its_elements(self) -> None:
+        """The buttons add and remove what is selected.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        panel, controller = self.panel, self.app.analysis_controller
+        controller.change(manager_path_str=self.manager_str)
+        controller.siso_model_dict[self.manager_str] = MODEL_TUPLE
+        controller.show()
+        for button in (panel.add_button, panel.remove_button,
+                       panel.save_batch_button, panel.open_batch_button):
+            self.assertEqual(button.text(), "")
+            self.assertFalse(button.icon().isNull())
+            self.assertIn(button.accessibleName(), button.toolTip())
+        panel.siso_list.item(0).setSelected(True)
+        panel.analysis_list.selectAll()
+        panel.add_button.click()
+        batch_list = panel.batch_list
+        self.assertEqual([batch_list.item(row_i).text()
+                          for row_i in range(batch_list.count())],
+                         ["a_manager, BL_a, Bode",
+                          "a_manager, BL_a, Nichols"])
+        self.assertFalse(panel.remove_button.isEnabled())
+        batch_list.item(0).setSelected(True)
+        self.assertTrue(panel.remove_button.isEnabled())
+        controller.siso_model_dict[self.manager_str] = MODEL_TUPLE[1:]
+        controller.show()
+        self.assertTrue(batch_list.item(0).text().endswith(
+            "Bode unavailable"))
+        self.assertTrue(batch_list.item(0).isSelected())
+        from view.rich_text_delegate import HTML_ROLE_I
+        self.assertIn("underline'>a_manager<",
+                      batch_list.item(0).data(HTML_ROLE_I))
+        panel.remove_button.click()
+        self.assertEqual(batch_list.count(), 1)
+
+    @covers("LLFR-00199", "LLFR-00202", "LLFR-00208", "LLFR-00239",
+            "LLFR-00240", "LLFR-00243", "LLFR-00245", "LLFR-00249")
+    @unittest.skipIf(sys.platform == "win32", "the stand-in is a script")
+    def test_the_matlab_button_brings_the_siso_models(self) -> None:
+        """The manager comes first, then MATLAB, which "New" keeps.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        button = self.window.top_panel.matlab_button
+        self.assertIn("No MATLAB", button.toolTip())
+        self.assertFalse(button.icon().isNull())
+        self.app.analysis_view.ask_manager = lambda: self.manager_str
+        self.panel.manager_button.click()
+        self.assertIn("needs MATLAB", self.panel.siso_message_label.text())
+        self.assertTrue(
+            self.window.filtering_panel.folder_button.isEnabled())
+        matlab_str = write_matlab(os.path.join(self.folder_str, "R2026b"))
+        self.app.matlab_controller.view.ask_matlab = lambda: matlab_str
+        button.click()
+        self.assertIn("Loading", self.panel.siso_message_label.text())
+        self.assertTrue(wait_until(
+            lambda: self.panel.siso_list.count() == 2, 20000))
+        self.assertIn("R2026b", button.toolTip())
+        self.app.session_controller.view.ask_unsaved_changes = (
+            lambda: "discard")
+        self.app.session_controller.new_session()
+        self.assertEqual(self.panel.siso_list.count(), 0)
+        self.assertEqual(self.app.matlab_controller.view.last_matlab(),
+                         matlab_str)
+        process = self.app.matlab_controller.link.process
+        self.assertTrue(self.app.may_close())
+        self.assertIsNotNone(process.poll())
+
+    @covers("LLFR-00200", "LLFR-00244")
+    @unittest.skipIf(sys.platform == "win32", "the stand-in is a script")
+    def test_the_app_closes_while_a_manager_is_read(self) -> None:
+        """The threads end with MATLAB, so the app can close.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        matlab_str = write_matlab(os.path.join(self.folder_str, "R2026b"))
+        self.app.matlab_controller.view.keep_matlab(matlab_str)
+        self.app.analysis_view.ask_manager = lambda: self.manager_str
+        self.panel.manager_button.click()
+        self.assertTrue(self.app.may_close())
+        # The reading that was interrupted reports back only now.
+        self.assertTrue(wait_until(
+            lambda: not self.app.analysis_controller.reading_path_str, 5000))
+        self.assertIsNone(self.app.matlab_controller.link)
+
+    @covers("LLFR-00208")
+    def test_a_task_runs_in_another_thread(self) -> None:
+        """The result and the exception come back to the window.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        runner = self.app.analysis_view.background_runner
+        answer_list = []
+        runner.run_in_background(
+            threading.get_ident,
+            lambda result, error: answer_list.append(
+                (result != threading.get_ident(), error,
+                 threading.get_ident())))
+        self.assertTrue(wait_until(lambda: answer_list, 5000))
+        self.assertEqual(answer_list,
+                         [(True, None, threading.get_ident())])
+        runner.run_in_background(
+            lambda: 1 / 0,
+            lambda result, error: answer_list.append((result, error)))
+        self.assertTrue(wait_until(lambda: len(answer_list) == 2, 5000))
+        self.assertIsNone(answer_list[1][0])
+        self.assertIsInstance(answer_list[1][1], ZeroDivisionError)
+
+    @covers("LLFR-00193", "LLFR-00147", "LLFR-00251")
+    def test_the_dialogs_offer_their_files(self) -> None:
+        """The manager is a .m file, and MATLAB starts where it usually is.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtWidgets import QFileDialog
+        matlab_view = self.app.matlab_controller.view
+        with mock.patch.object(QFileDialog, "getOpenFileName",
+                               return_value=(self.manager_str, "")) as ask:
+            self.assertEqual(self.app.analysis_view.ask_manager(),
+                             self.manager_str)
+            self.assertIn("(*.m)", ask.call_args.args[3])
+            with mock.patch("view.matlab_dialogs.usual_folder",
+                            return_value="/usual"):
+                matlab_view.ask_matlab()
+                self.assertEqual(ask.call_args.args[2], "/usual")
+                matlab_view.ask_matlab()
+            self.assertEqual(ask.call_args.args[2], self.folder_str)
+
+    @covers("LLFR-00186", "LLFR-00222", "LLFR-00226")
+    def test_the_dialogs_of_the_batch(self) -> None:
+        """A saved batch proposes its file again.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        view = self.app.analysis_view
+        with mock.patch.object(view, "ask_save_path") as ask_save, \
+                mock.patch.object(view, "ask_open_path") as ask_open, \
+                mock.patch.object(view, "ask_unsaved") as ask_unsaved:
+            view.ask_batch_to_save("/x/a.platanalysis")
+            self.assertEqual(ask_save.call_args.args[2],
+                             "/x/a.platanalysis")
+            view.ask_batch_to_save("")
+            self.assertEqual(ask_save.call_args.args[2],
+                             "analysis_batch.platanalysis")
+            view.ask_batch_to_open()
+            self.assertIn("*.platanalysis", ask_open.call_args.args[1])
+            view.ask_unsaved_batch()
+            ask_unsaved.assert_called_once_with("analysis batch")
+
+    @covers("LLFR-00217")
+    def test_the_tip_of_an_element_has_the_whole_path(self) -> None:
+        """Two managers with the same name can be told apart.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        element = AnalysisElement("/x/a.m", "BL", "Bode")
+        self.panel.show_analysis(AnalysisState(batch_tuple=(element,)))
+        self.assertEqual(self.panel.batch_list.item(0).toolTip(), "/x/a.m")
+
+
+if __name__ == "__main__":
+    unittest.main()

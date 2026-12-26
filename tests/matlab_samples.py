@@ -1,0 +1,67 @@
+"""A program that takes the place of MATLAB in the tests.
+
+It follows the exchange of files of src/model/matlab_server_code.py. The
+name of the manager file tells what it answers.
+"""
+
+import os
+import shlex
+import sys
+
+PROGRAM_STR = r'''
+import json, os, re, sys, time
+folder = re.search(r"addpath\('(.*?)'\);", sys.argv[2]).group(1)
+folder = folder.replace("''", "'")
+if os.path.exists(os.path.join(os.path.dirname(sys.argv[0]), "broken")):
+    print("License checkout failed.")
+    sys.exit(1)
+open(os.path.join(folder, "ready"), "w").close()
+request = os.path.join(folder, "request.json")
+while os.path.isdir(folder):
+    if os.path.exists(request):
+        with open(request) as request_file:
+            content = json.load(request_file)
+        os.unlink(request)
+        name = os.path.basename(content["manager"])
+        if name == "closes.m":
+            sys.exit(1)
+        answer = {"id": content["id"], "problem": "", "types": [
+            "broken loop", "command"], "names": ["BL", "cmd"]}
+        if name == "lacks.m":
+            answer["problem"] = "It has no method get_siso_models."
+        if name == "type.m":
+            answer["types"] = ["loop", "command"]
+        if name == "twice.m":
+            answer["names"] = ["BL", "BL"]
+        part = os.path.join(folder, "answer.part")
+        with open(part, "w") as answer_file:
+            json.dump(answer, answer_file)
+        os.replace(part, os.path.join(folder, "answer.json"))
+    time.sleep(0.01)
+'''
+
+
+def write_matlab(root_str: str, release_str: str = "R2026b") -> str:
+    """Write an installed MATLAB that only answers the app.
+
+    Inputs:
+        root_str: the folder of the installation, created here.
+        release_str: its version.
+    Outputs: the path of its program.
+    """
+    folder_str = os.path.join(root_str, "bin")
+    os.makedirs(folder_str)
+    with open(os.path.join(root_str, "VersionInfo.xml"), "w",
+              encoding="utf-8") as version_file:
+        version_file.write(f"<release>{release_str}</release>")
+    code_str = os.path.join(folder_str, "server.py")
+    with open(code_str, "w", encoding="utf-8") as code_file:
+        code_file.write(PROGRAM_STR)
+    name_str = "matlab.exe" if sys.platform == "win32" else "matlab"
+    path_str = os.path.join(folder_str, name_str)
+    with open(path_str, "w", encoding="utf-8") as program_file:
+        program_file.write(
+            "#!/bin/sh\nexec "
+            f'{shlex.join([sys.executable, code_str])} "$@"\n')
+    os.chmod(path_str, 0o755)
+    return path_str

@@ -140,8 +140,10 @@ def style_sheet() -> str:
             padding-left: 16px;
         }}
         QCheckBox#row_filter {{ margin-left: 16px; }}
-        QListWidget#batch_list::item:selected {{
+        QListWidget#batch_list::item:selected,
+        QListWidget#choice_list::item:selected {{
             background: {SELECTED_COLOR_STR};
+            color: {TEXT_COLOR_STR};
         }}
         QLineEdit {{
             background: {SURFACE_COLOR_STR};
