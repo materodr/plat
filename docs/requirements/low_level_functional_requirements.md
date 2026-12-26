@@ -33,10 +33,8 @@ Note: The button with the focus has a blue border, which shows the last button t
 
 *Parent: HLFR-00001, HLFR-00007, HLFR-00019*
 
-### LLFR-00003 Empty analysis panel
-The analysis panel must show only its title.
-
-Note: The functions of this panel are still to be specified with the owner.
+### LLFR-00003 Title of the analysis panel
+The analysis panel must show its title at its top.
 
 *Parent: HLFR-00001*
 
@@ -105,7 +103,7 @@ When a path held in an opened session file or filter batch file doesn't exist, t
 *Parent: HLFR-00005, HLFR-00066*
 
 ### LLFR-00010 Missing file not found
-When the user doesn't say where a missing file or folder is (LLFR-00009), the app must keep the current choices and the filter batch as they were before the opening.
+When the user doesn't say where a missing file or folder is (LLFR-00009), the app must keep the current choices, the filter batch and the analysis batch as they were before the opening.
 
 *Parent: HLFR-00005, HLFR-00066*
 
@@ -355,7 +353,7 @@ The window must show for each configuration variable a list of breakpoints to wh
 ### LLFR-00144 Icons to add, remove and autofill
 Every button that adds, removes or autofills must show the icon of its function.
 
-*Parent: HLFR-00025, HLFR-00026, HLFR-00027, HLFR-00028, HLFR-00063, HLFR-00068*
+*Parent: HLFR-00025, HLFR-00026, HLFR-00027, HLFR-00028, HLFR-00063, HLFR-00068, HLFR-00083, HLFR-00086*
 
 ### LLFR-00052 Breakpoint that isn't a number
 When the user types a breakpoint that isn't a finite number, the window must refuse it with a message that says why.
@@ -889,7 +887,7 @@ The filtering panel must align the bottom of each number of models with the bott
 ### LLFR-00168 Alignment of the names
 The app must align the bottom of the name of a chosen file or folder with the bottom of the button beside it.
 
-*Parent: HLFR-00062, HLFR-00008, HLFR-00021, HLFR-00024*
+*Parent: HLFR-00062, HLFR-00008, HLFR-00021, HLFR-00024, HLFR-00077*
 
 ### LLFR-00169 Width of the configurations box
 The box that holds the tick boxes must have the width of the filter batch list.
@@ -924,7 +922,7 @@ The filtering panel must show the names of the folder and of the files without t
 ### LLFR-00156 Look of the names of files and folders
 The app must show in blue and underlined the name of each file and folder that the user chose.
 
-*Parent: HLFR-00062, HLFR-00008, HLFR-00021, HLFR-00024, HLFR-00064*
+*Parent: HLFR-00062, HLFR-00008, HLFR-00021, HLFR-00024, HLFR-00064, HLFR-00077*
 
 ## Filter batch
 
@@ -968,6 +966,262 @@ When the user opens a filter batch file, the app must replace the filter batch w
 
 *Parent: HLFR-00066*
 
+## Analysis panel
+
+### LLFR-00191 Lines between the analysis blocks
+The analysis panel must separate its blocks with thin lines.
+
+*Parent: HLFR-00075*
+
+### LLFR-00192 Icon of the manager choice
+The button that chooses the analysis model manager must show only the icon of a gear, with its name in a tip.
+
+*Parent: HLFR-00076*
+
+### LLFR-00193 Files offered as a manager
+The dialog that opens an analysis model manager must offer only `.m` files.
+
+*Parent: HLFR-00076*
+
+### LLFR-00194 Tip of the manager title
+While the mouse is over the title of the block of the analysis model manager, the app must show a tip that says that the file needs the methods `get_siso_model_names` and `get_siso_models`.
+
+*Parent: HLFR-00076*
+
+### LLFR-00195 File without the methods
+When the file that the user chooses as the analysis model manager isn't a MATLAB class with the methods `get_siso_model_names` and `get_siso_models`, the app must refuse it with a message that says why.
+
+*Parent: HLFR-00076, HLFR-00067*
+
+### LLFR-00196 Invalid list of SISO models
+When the method `get_siso_model_names` of the manager that the user chooses fails or returns something other than the matrix of LLFR-00205, the app must refuse the manager with a message that says why.
+
+*Parent: HLFR-00076, HLFR-00067*
+
+### LLFR-00197 Refused manager
+When the app refuses the manager that the user chooses or can't start MATLAB to read it, the analysis panel must keep the manager and the SISO models that it showed before.
+
+*Parent: HLFR-00076*
+
+### LLFR-00198 Batch kept with another manager
+When the user chooses another analysis model manager, the app must keep the analysis batch.
+
+*Parent: HLFR-00076, HLFR-00084*
+
+### LLFR-00199 Start of MATLAB
+The app must start MATLAB in the background the first time that it reads an analysis model manager.
+
+*Parent: HLFR-00076*
+
+### LLFR-00200 One MATLAB for all the managers
+The app must read every analysis model manager with the same MATLAB, from its start until the app closes.
+
+*Parent: HLFR-00076*
+
+### LLFR-00201 MATLAB that can't be started
+When MATLAB can't be started, the app must say so in a message with the reason.
+
+*Parent: HLFR-00076, HLFR-00067*
+
+### LLFR-00235 New try to start MATLAB
+After MATLAB couldn't be started, the app must try to start it again the next time that it reads an analysis model manager.
+
+*Parent: HLFR-00076*
+
+### LLFR-00202 Filtering panel without MATLAB
+While MATLAB can't be started, every function of the filtering panel must stay available to the user.
+
+*Parent: HLFR-00076*
+
+### LLFR-00203 Text without a manager
+While no analysis model manager is chosen, the analysis panel must show in place of its name a text that says that it is missing.
+
+*Parent: HLFR-00077*
+
+### LLFR-00204 Manager name without its path
+The analysis panel must show the name of the manager file without the path that leads to it.
+
+*Parent: HLFR-00077*
+
+### LLFR-00205 Source of the SISO models
+The app must take the SISO models from the cell matrix that the method `get_siso_model_names` returns, which has in each row the name of a SISO model and its type, `broken loop` or `command`.
+
+*Parent: HLFR-00078*
+
+### LLFR-00206 Order of the SISO models
+The list of SISO models must follow the order of the rows of the matrix of LLFR-00205.
+
+*Parent: HLFR-00078*
+
+### LLFR-00207 Sign of loading
+While the app reads the chosen manager, the block of the SISO models must show a text that says that they are loading.
+
+*Parent: HLFR-00078*
+
+### LLFR-00208 App usable while loading
+While the app reads a manager, every function of the filtering panel must stay available to the user.
+
+*Parent: HLFR-00078*
+
+### LLFR-00209 Selection with the keyboard
+The lists of SISO models and of analyses must select several items with the Ctrl and Shift keys.
+
+Note: The Ctrl key is Cmd on macOS.
+
+*Parent: HLFR-00089, HLFR-00082*
+
+### LLFR-00210 No SISO model selected
+While no SISO model is selected, the list of analyses must be empty.
+
+*Parent: HLFR-00079*
+
+### LLFR-00211 Names and order of the analyses
+The list of analyses must show the available ones with the names "Step input", "Ramp input", "Bode", "Nichols" and "Handling qualities", in this order.
+
+*Parent: HLFR-00079, HLFR-00080, HLFR-00081*
+
+### LLFR-00212 Analyses still selected
+When the selection of SISO models changes, the list of analyses must keep selected the analyses that were selected and are still listed.
+
+*Parent: HLFR-00082*
+
+## Analysis batch
+
+### LLFR-00213 Add button of the analysis batch
+The analysis panel must enable the button that adds to the analysis batch only while at least one analysis is selected.
+
+*Parent: HLFR-00083*
+
+### LLFR-00214 One element for each analysis
+When the user adds to the analysis batch, the app must form one element for each combination of a selected SISO model and a selected analysis, except as in LLFR-00215.
+
+*Parent: HLFR-00083, HLFR-00085*
+
+### LLFR-00215 Repeated element
+The analysis batch must hold each combination of manager, SISO model and analysis only once.
+
+*Parent: HLFR-00083*
+
+### LLFR-00216 Place of the new elements
+The app must put the elements that the user adds at the end of the analysis batch.
+
+*Parent: HLFR-00083, HLFR-00084*
+
+### LLFR-00217 Data of an element
+An element of the analysis batch must hold the path of the manager file, the name of the SISO model and the name of the analysis.
+
+*Parent: HLFR-00085*
+
+### LLFR-00218 Text of an element of the analysis batch
+The analysis batch list must show for each element the name of the manager file without `.m`, the name of the SISO model and the name of the analysis, in this order, separated by commas.
+
+Note: For example, `vs_analysis_model_manager, BL_at_elevator, Nichols`.
+
+*Parent: HLFR-00084*
+
+### LLFR-00219 Managers of an opened batch
+When the user opens an analysis batch or a session, the app must read the managers of the elements of its analysis batch.
+
+*Parent: HLFR-00084, HLFR-00088, HLFR-00005*
+
+### LLFR-00220 Unavailable element
+When a manager that the app has read doesn't have the SISO model of an element, the analysis batch list must show the word "unavailable" at the end of that element.
+
+*Parent: HLFR-00084*
+
+### LLFR-00234 Element of a manager that can't be used
+When the manager of an element can't be used (LLFR-00236), the analysis batch list must show the word "unavailable" at the end of that element.
+
+*Parent: HLFR-00084*
+
+### LLFR-00221 Removed elements of the analysis batch
+When the user clicks the remove button of the analysis batch, the app must remove only the elements that are selected in the list.
+
+*Parent: HLFR-00086*
+
+### LLFR-00222 Icons of the analysis batch
+Each button of the analysis batch must show only the icon of its function, with its name in a tip.
+
+*Parent: HLFR-00083, HLFR-00086, HLFR-00087, HLFR-00088*
+
+### LLFR-00223 Analysis batch file contents
+The analysis batch file must hold all the elements of the analysis batch, in the order of the list.
+
+*Parent: HLFR-00087*
+
+### LLFR-00224 Opened analysis batch
+When the user opens an analysis batch file, the app must replace the analysis batch with that of the file.
+
+*Parent: HLFR-00088*
+
+### LLFR-00225 Invalid analysis batch file
+When the file opened as an analysis batch doesn't have the contents of LLFR-00223, the app must refuse it with a message that says why.
+
+*Parent: HLFR-00088, HLFR-00067*
+
+### LLFR-00226 Unsaved analysis batch
+When the analysis batch has changes that are saved neither in an analysis batch file nor in a session file, the app must ask for confirmation before it opens an analysis batch file.
+
+*Parent: HLFR-00006, HLFR-00088*
+
+### LLFR-00227 Moved manager
+When the path of a manager held in an opened analysis batch file doesn't exist, the app must ask the user where the file is.
+
+Note: LLFR-00009 and LLFR-00010 say the same for a session file.
+
+*Parent: HLFR-00088*
+
+### LLFR-00228 Missing manager not found
+When the user doesn't say where a missing manager is (LLFR-00227), the app must keep the analysis batch as it was before the opening.
+
+*Parent: HLFR-00088*
+
+## Analysis panel in the session
+
+### LLFR-00229 New session clears the analysis panel
+When the user clicks "New", the app must clear every choice of the analysis panel and the analysis batch.
+
+*Parent: HLFR-00003*
+
+### LLFR-00230 Analysis panel in the session file
+The session file must also hold the path of the analysis model manager and the elements of the analysis batch.
+
+*Parent: HLFR-00004*
+
+### LLFR-00231 Analysis panel restored
+When the user opens a session file, the app must replace the analysis model manager and the analysis batch with those of the file.
+
+*Parent: HLFR-00005*
+
+### LLFR-00236 Session with a manager that can't be used
+When the manager of an opened session file can't be used, the app must open the rest of the session.
+
+Note: A manager can't be used when MATLAB can't be started, when its file lacks the methods (LLFR-00195) or when its list of SISO models isn't valid (LLFR-00196).
+
+*Parent: HLFR-00005*
+
+### LLFR-00237 Manager that can't be used in the panel
+When the manager of an opened session file can't be used (LLFR-00236), the analysis panel must show the name of that manager with an empty list of SISO models.
+
+*Parent: HLFR-00005, HLFR-00077, HLFR-00078*
+
+### LLFR-00238 Message about a manager that can't be used
+When a manager of an opened session file or analysis batch file can't be used (LLFR-00236), the app must say why in a message.
+
+*Parent: HLFR-00005, HLFR-00088, HLFR-00067*
+
+### LLFR-00232 Session file without the analysis panel
+When an opened session file holds neither a manager nor an analysis batch, the app must clear the manager and the analysis batch.
+
+Note: For example, a session file saved before the analysis panel was built.
+
+*Parent: HLFR-00005*
+
+### LLFR-00233 Unsaved analysis choices
+When the analysis model manager or the analysis batch differ from those of the last saved or opened session, or from the empty initial state when there is none, the app must ask for confirmation before it starts a new session, opens a session or closes.
+
+*Parent: HLFR-00006*
+
 ## Errors
 
 ### LLFR-00135 Message contents
@@ -985,7 +1239,7 @@ Note: The same button or the same kind of file is the same operation, and so is 
 *Parent: HLFR-00069*
 
 ### LLFR-00186 Folder of a file that was already saved
-The dialog that saves a session, a filter batch or an envelope filter that already has a file must start in the folder of that file.
+The dialog that saves a session, a filter batch, an analysis batch or an envelope filter that already has a file must start in the folder of that file.
 
 *Parent: HLFR-00069*
 
