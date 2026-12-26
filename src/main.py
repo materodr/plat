@@ -4,15 +4,19 @@ import sys
 
 from PyQt6.QtWidgets import QApplication
 
+from controller.analysis_controller import AnalysisController
 from controller.envelope_controller import EnvelopeController
 from controller.filtering_controller import FilteringController
 from controller.index_controller import IndexController
+from controller.matlab_controller import MatlabController
 from controller.session_controller import SessionController
 from view import theme
+from view.analysis_panel import AnalysisView
 from view.envelope_window import EnvelopeWindow
 from view.filtering_panel import FilteringView
 from view.index_window import IndexWindow
 from view.main_window import MainWindow
+from view.matlab_dialogs import MatlabDialogs
 from view.session_dialogs import SessionDialogs
 
 
@@ -21,7 +25,9 @@ class App:
 
     Attributes:
         main_window: the main window, not shown yet.
-        session_controller, filtering_controller: its controllers.
+        session_controller, filtering_controller, matlab_controller,
+        analysis_controller: its controllers.
+        analysis_view: the analysis panel with its dialogs.
         index_window, envelope_window: the creation windows, or None
             until the user opens them.
     """
@@ -41,15 +47,25 @@ class App:
         self.filtering_controller = FilteringController(
             self.session_controller, FilteringView(self.main_window, panel))
         panel.connect_controller(self.filtering_controller)
-        # LLFR-00004, LLFR-00005: what each button does.
         top_panel = self.main_window.top_panel
+        self.matlab_controller = MatlabController(
+            MatlabDialogs(self.main_window, top_panel))
+        analysis_panel = self.main_window.analysis_panel
+        self.analysis_view = AnalysisView(self.main_window, analysis_panel)
+        self.analysis_controller = AnalysisController(
+            self.session_controller, self.matlab_controller,
+            self.analysis_view)
+        analysis_panel.connect_controller(self.analysis_controller)
+        # LLFR-00004, LLFR-00005, LLFR-00239: what each button does.
         for button, action in (
                 (top_panel.new_button, self.session_controller.new_session),
                 (top_panel.save_button, self.session_controller.save_session),
                 (top_panel.open_button, self.session_controller.open_session),
                 (top_panel.index_button, self.open_index_window),
                 (top_panel.envelope_filter_button,
-                 self.open_envelope_window)):
+                 self.open_envelope_window),
+                (top_panel.matlab_button,
+                 self.matlab_controller.choose_matlab)):
             button.connect_action(action)
         # LLFR-00011: closing the app is one way to lose unsaved changes.
         self.main_window.may_close = self.may_close
@@ -101,6 +117,9 @@ class App:
         # already asked about, so its window closes without a question.
         if self.envelope_window is not None:
             self.envelope_window.close_without_question()
+        # LLFR-00200: the MATLAB of the app closes with it.
+        self.matlab_controller.close()
+        self.analysis_view.background_runner.wait_for_all()
         return True
 
 

@@ -1,4 +1,4 @@
-"""The session: the choices of the user and the filter batch.
+"""The session: the choices of the user and the two batches.
 
 A session is immutable: a change makes a new one, so the app can tell
 whether it has unsaved changes by comparing two sessions (LLFR-00011).
@@ -41,17 +41,24 @@ class Session:
         choice: the current choices of the filtering panel.
         filter_batch_tuple: the FilterChoice of each element of the
             filter batch, in the order of its list.
+        manager_path_str: the path of the analysis model manager, or "".
+        analysis_batch_tuple: the AnalysisElement of each element of the
+            analysis batch, in the order of its list.
     """
 
     # LLFR-00007: the current choices and the elements of the batch.
     choice: FilterChoice = FilterChoice()
     filter_batch_tuple: tuple = ()
+    # LLFR-00230: the choices of the analysis panel.
+    manager_path_str: str = ""
+    analysis_batch_tuple: tuple = ()
 
 
 # What a path of a choice leads to, as the user reads it (LLFR-00009).
 FOLDER_KIND_STR = "folder"
 INDEX_KIND_STR = "index"
 ENVELOPE_KIND_STR = "envelope filter"
+MANAGER_KIND_STR = "analysis model manager"
 
 
 def missing_paths(session: Session) -> list:
@@ -59,25 +66,39 @@ def missing_paths(session: Session) -> list:
 
     Inputs:
         session: the session to check.
-    Outputs: a list of tuples (path, FOLDER_KIND_STR, INDEX_KIND_STR or
-        ENVELOPE_KIND_STR), each once, in the order in which the session
-        holds them.
+    Outputs: a list of tuples (path, one of the kinds above), each once,
+        in the order in which the session holds them.
     """
-    # LLFR-00009: the paths of the choices and of the filter batch.
-    missing_list = []
+    # LLFR-00009, LLFR-00227: the paths of the choices and of the batches.
+    path_list = []
     for choice in (session.choice, *session.filter_batch_tuple):
-        for path_str, kind_str in (
-                (choice.folder_path_str, FOLDER_KIND_STR),
-                (choice.index_path_str, INDEX_KIND_STR),
-                (choice.envelope_filter_path_str,
-                 ENVELOPE_KIND_STR)):
-            exists = (os.path.isdir if kind_str == FOLDER_KIND_STR
-                      else os.path.isfile)
-            entry_tuple = (path_str, kind_str)
-            if (path_str and not exists(path_str)
-                    and entry_tuple not in missing_list):
-                missing_list.append(entry_tuple)
+        path_list += [(choice.folder_path_str, FOLDER_KIND_STR),
+                      (choice.index_path_str, INDEX_KIND_STR),
+                      (choice.envelope_filter_path_str, ENVELOPE_KIND_STR)]
+    path_list += [(path_str, MANAGER_KIND_STR)
+                  for path_str in manager_paths(session)]
+    missing_list = []
+    for path_str, kind_str in path_list:
+        exists = (os.path.isdir if kind_str == FOLDER_KIND_STR
+                  else os.path.isfile)
+        if (path_str and not exists(path_str)
+                and (path_str, kind_str) not in missing_list):
+            missing_list.append((path_str, kind_str))
     return missing_list
+
+
+def manager_paths(session: Session) -> list:
+    """List the analysis model managers of a session (LLFR-00219).
+
+    Inputs:
+        session: the session.
+    Outputs: the path of the chosen manager and those of the elements of
+        the analysis batch, each once.
+    """
+    path_list = [session.manager_path_str]
+    path_list += [element.manager_path_str
+                  for element in session.analysis_batch_tuple]
+    return [path_str for path_str in dict.fromkeys(path_list) if path_str]
 
 
 def with_new_paths(session: Session, new_path_dict: dict) -> Session:
@@ -107,7 +128,22 @@ def with_new_paths(session: Session, new_path_dict: dict) -> Session:
                 (choice.envelope_filter_path_str, ENVELOPE_KIND_STR),
                 choice.envelope_filter_path_str))
 
+    def moved_manager(path_str: str) -> str:
+        """Replace the path of a manager (LLFR-00227).
+
+        Inputs:
+            path_str: the path that the file holds.
+        Outputs: its new path, or the same one.
+        """
+        return new_path_dict.get((path_str, MANAGER_KIND_STR), path_str)
+
     # LLFR-00009: the same new path is used wherever the old one was.
-    return Session(moved(session.choice),
-                   tuple(moved(choice)
-                         for choice in session.filter_batch_tuple))
+    return Session(
+        moved(session.choice),
+        tuple(moved(choice) for choice in session.filter_batch_tuple),
+        moved_manager(session.manager_path_str),
+        # LLFR-00215: two old paths may lead to the same file now.
+        tuple(dict.fromkeys(
+            dataclasses.replace(element, manager_path_str=moved_manager(
+                element.manager_path_str))
+            for element in session.analysis_batch_tuple)))

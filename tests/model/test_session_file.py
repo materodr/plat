@@ -9,11 +9,13 @@ from unittest import mock
 
 from tests.support import covers
 
+from model.analysis import AnalysisElement
 from model.files import FileProblem
 from model.session import (
     FilterChoice, Session, missing_paths, with_new_paths)
 from model.session_file import (
-    read_filter_batch, read_session, write_filter_batch, write_session)
+    elements_from_list, read_filter_batch, read_session, write_filter_batch,
+    write_session)
 
 FULL_CHOICE = FilterChoice("/models", "/files/Index_a.mat",
                            "/files/EnvFilter_a.mat",
@@ -155,6 +157,41 @@ class SessionFileTest(unittest.TestCase):
                     bad_file.write(text_str)
                 with self.assertRaises(FileProblem):
                     read_session(self.path_str)
+
+    @covers("LLFR-00230", "LLFR-00232")
+    def test_a_session_from_before_the_analysis_panel_opens(self) -> None:
+        """Without its keys, the manager and the analysis batch are empty.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        element = AnalysisElement("/a.m", "BL", "Bode")
+        write_session(self.path_str, Session(
+            manager_path_str="/a.m", analysis_batch_tuple=(element,)))
+        with open(self.path_str, encoding="utf-8") as session_file:
+            content_dict = json.load(session_file)
+        self.assertEqual(content_dict.pop("analysis_model_manager"), "/a.m")
+        self.assertEqual(len(content_dict.pop("analysis_batch")), 1)
+        with open(self.path_str, "w", encoding="utf-8") as session_file:
+            json.dump(content_dict, session_file)
+        self.assertEqual(read_session(self.path_str), Session())
+
+    @covers("LLFR-00223", "LLFR-00225")
+    def test_a_damaged_analysis_batch_is_refused(self) -> None:
+        """Each element needs its three texts and a known analysis.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        whole_dict = {"analysis_model_manager": "/a.m", "siso_model": "BL",
+                      "analysis": "Bode"}
+        for value in (None, {}, [1], [{**whole_dict, "analysis": "Other"}],
+                      [{**whole_dict, "siso_model": 3}]):
+            with self.subTest(value=value):
+                with self.assertRaises(FileProblem):
+                    elements_from_list(value)
+        self.assertEqual(elements_from_list([whole_dict, whole_dict]),
+                         (AnalysisElement("/a.m", "BL", "Bode"),))
 
 
 class MissingPathsTest(unittest.TestCase):

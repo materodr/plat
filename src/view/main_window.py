@@ -5,9 +5,9 @@ from PyQt6.QtGui import QCloseEvent
 from PyQt6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 
 from view import theme
+from view.analysis_panel import AnalysisPanel
 from view.filtering_panel import FilteringPanel
 from view.panel_splitter import PanelSplitter
-from view.side_panels import AnalysisPanel
 from view.top_panel import TopPanel
 
 

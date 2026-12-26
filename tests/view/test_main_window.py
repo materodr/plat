@@ -132,8 +132,8 @@ class MainWindowTest(unittest.TestCase):
                          + panel.layout().contentsMargins().top())
 
     @covers("LLFR-00004", "LLFR-00005", "LLFR-00138", "LLFR-00139",
-            "LLFR-00140")
-    def test_the_buttons_are_in_two_ordered_groups(self) -> None:
+            "LLFR-00140", "LLFR-00239")
+    def test_the_buttons_are_in_three_ordered_groups(self) -> None:
         """The buttons follow their order, with a gap between the groups.
 
         Inputs: none.
@@ -145,10 +145,10 @@ class MainWindowTest(unittest.TestCase):
             key=lambda button: button.x())
         self.assertEqual([button.accessibleName() for button in button_list],
                          ["New", "Save", "Open", "Index", "Envelope filter",
-                          "Criteria table"])
+                          "Criteria table", "MATLAB"])
         gap_list = [right.x() - left.geometry().right() - 1
                     for left, right in zip(button_list, button_list[1:])]
-        self.assertEqual(gap_list, [0, 0, 16, 0, 0])
+        self.assertEqual(gap_list, [0, 0, 16, 0, 0, 16])
         for button in button_list:
             self.assertEqual(button.text(), "")
             self.assertFalse(button.icon().isNull())

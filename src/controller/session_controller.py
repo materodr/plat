@@ -5,6 +5,8 @@ user decides. It never imports Qt (COR-00010): the view is any object
 with the functions that SessionController lists.
 """
 
+import dataclasses
+
 from model.files import FileProblem, reason_of
 from model.filtering import FilterData, load_choice
 from model.session import Session, missing_paths, with_new_paths
@@ -33,8 +35,11 @@ class SessionController:
         filter_data: what the files of its choices hold.
         saved_batch_tuple: the filter batch as it was last saved or
             opened, in a session file or in a filter batch file.
-        session_listener: a function without inputs, called after each
-            change of the session.
+        saved_analysis_tuple: the same for the analysis batch.
+        session_listener_list: functions without inputs, called after
+            each change of the session.
+        replaced_count_i: how many times New or Open replaced the whole
+            session.
         reference_session: the session that was last saved or opened, or
             the empty one.
         session_path_str: the path of the file of that session, or "".
@@ -53,7 +58,9 @@ class SessionController:
         self.session_path_str = ""
         self.filter_data = FilterData()
         self.saved_batch_tuple = ()
-        self.session_listener = None
+        self.saved_analysis_tuple = ()
+        self.session_listener_list = []
+        self.replaced_count_i = 0
 
     def change_session(self, session: Session,
                        filter_data: FilterData = None) -> None:
@@ -69,26 +76,28 @@ class SessionController:
         self.session = session
         if filter_data is not None:
             self.filter_data = filter_data
-        # LLFR-00125: the panel shows the new numbers.
-        if self.session_listener is not None:
-            self.session_listener()
+        # LLFR-00125, LLFR-00218: the panels show the new choices.
+        for listener in self.session_listener_list:
+            listener()
 
     def has_unsaved_changes(self) -> bool:
         """Tell whether the session has changes that aren't saved.
 
         Inputs: none.
         Outputs: True when the session differs from the last saved or
-            opened one, or from the empty one (LLFR-00011).
+            opened one, or from the empty one (LLFR-00011,
+            LLFR-00233).
         """
         return self.session != self.reference_session
 
     def new_session(self) -> None:
-        """Clear every choice and the filter batch (LLFR-00006).
+        """Clear every choice and the batches (LLFR-00006, LLFR-00229).
 
         Inputs: none.
         Outputs: none. Nothing changes when the user cancels.
         """
         if self.may_leave_session():
+            self.replaced_count_i += 1
             self.use_session(Session(), Session(), "", FilterData())
 
     def save_session(self) -> bool:
@@ -102,7 +111,7 @@ class SessionController:
         if not path_str:
             return False
         try:
-            # LLFR-00007: the current choices and the filter batch.
+            # LLFR-00007, LLFR-00230: the choices and the batches.
             write_session(path_str, self.session)
         except OSError as error:
             self.view.show_file_problem(path_str, reason_of(error))
@@ -112,7 +121,7 @@ class SessionController:
         return True
 
     def open_session(self) -> None:
-        """Replace the session with that of a file (LLFR-00008).
+        """Replace the session with that of a file (LLFR-00008, LLFR-00231).
 
         Inputs: none.
         Outputs: none. Nothing changes when the user cancels a question,
@@ -135,7 +144,8 @@ class SessionController:
         # LLFR-00135: a file that can't be used leaves the choices.
         usable_choice, filter_data, problem_list = load_choice(
             session.choice)
-        session = Session(usable_choice, session.filter_batch_tuple)
+        session = dataclasses.replace(session, choice=usable_choice)
+        self.replaced_count_i += 1
         # LLFR-00011: new paths make the session differ from its file.
         self.use_session(session, saved_session, path_str, filter_data)
         for problem_tuple in problem_list:
@@ -188,6 +198,7 @@ class SessionController:
         """
         self.reference_session = reference_session
         self.session_path_str = path_str
-        # LLFR-00012: a session file also saves the filter batch.
+        # LLFR-00012, LLFR-00226: a session file also saves the batches.
         self.saved_batch_tuple = reference_session.filter_batch_tuple
+        self.saved_analysis_tuple = reference_session.analysis_batch_tuple
         self.change_session(session, filter_data)

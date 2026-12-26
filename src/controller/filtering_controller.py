@@ -49,7 +49,7 @@ class FilteringController:
         self.view = view
         self.result = FilterResult()
         self.batch_path_str = ""
-        session_controller.session_listener = self.refresh
+        session_controller.session_listener_list.append(self.refresh)
         self.refresh()
 
     def refresh(self) -> None:
@@ -74,9 +74,9 @@ class FilteringController:
                 same files.
         Outputs: none.
         """
-        batch_tuple = self.session_controller.session.filter_batch_tuple
-        self.session_controller.change_session(Session(choice, batch_tuple),
-                                               filter_data)
+        self.session_controller.change_session(
+            dataclasses.replace(self.session_controller.session,
+                                choice=choice), filter_data)
 
     def current_choice(self) -> FilterChoice:
         """Return the current choices of the panel (LLFR-00129).
@@ -253,9 +253,10 @@ class FilteringController:
         """
         choice = self.current_choice()
         if choice.folder_path_str:
-            batch_tuple = self.session_controller.session.filter_batch_tuple
-            self.session_controller.change_session(
-                Session(choice, (*batch_tuple, choice)))
+            session = self.session_controller.session
+            self.session_controller.change_session(dataclasses.replace(
+                session, filter_batch_tuple=(
+                    *session.filter_batch_tuple, choice)))
 
     def remove_from_batch(self, position_list: list) -> None:
         """Remove elements of the filter batch (LLFR-00143).
@@ -270,7 +271,7 @@ class FilteringController:
             in enumerate(session.filter_batch_tuple)
             if position_i not in position_list)
         self.session_controller.change_session(
-            Session(session.choice, kept_tuple))
+            dataclasses.replace(session, filter_batch_tuple=kept_tuple))
 
     def save_batch(self) -> bool:
         """Save the filter batch to its own file (LLFR-00133).
@@ -329,5 +330,6 @@ class FilteringController:
             return
         self.batch_path_str = path_str
         self.session_controller.saved_batch_tuple = saved_batch_tuple
-        self.session_controller.change_session(
-            Session(self.current_choice(), session.filter_batch_tuple))
+        self.session_controller.change_session(dataclasses.replace(
+            self.session_controller.session,
+            filter_batch_tuple=session.filter_batch_tuple))
