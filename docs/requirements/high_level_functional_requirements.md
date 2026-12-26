@@ -234,6 +234,55 @@ The filtering panel must let the user save the filter batch to its own file.
 ### HLFR-00066 Open filter batch
 The filtering panel must let the user open a saved filter batch file.
 
+## Analysis panel
+
+### HLFR-00075 Analysis panel blocks
+The analysis panel must show, from top to bottom, one block for the analysis model manager, one for the SISO models and one for the analysis batch.
+
+### HLFR-00076 Manager choice
+The analysis panel must let the user choose the `.m` file of an analysis model manager.
+
+### HLFR-00077 Manager name
+The analysis panel must show the name of the chosen analysis model manager file.
+
+### HLFR-00078 SISO model list
+The analysis panel must list the SISO models that the chosen analysis model manager offers.
+
+### HLFR-00089 SISO model selection
+The analysis panel must let the user select one or more SISO models of the list.
+
+### HLFR-00079 Analysis list
+The analysis panel must list the analyses that are available for all the selected SISO models.
+
+### HLFR-00080 Broken loop analyses
+The analyses available for a broken loop SISO model must be the Bode analysis and the Nichols analysis.
+
+### HLFR-00081 Command analyses
+The analyses available for a command SISO model must be the step input, ramp input, Bode, Nichols and handling qualities analyses.
+
+### HLFR-00082 Analysis selection
+The analysis panel must let the user select one or more analyses of the list.
+
+## Analysis batch
+
+### HLFR-00083 Add to analysis batch
+The analysis panel must let the user add the selected analyses of the selected SISO models to the analysis batch.
+
+### HLFR-00084 Analysis batch list
+The analysis panel must list the elements of the analysis batch.
+
+### HLFR-00085 Element of the analysis batch
+Each element of the analysis batch must be one analysis of one SISO model of one analysis model manager.
+
+### HLFR-00086 Remove from analysis batch
+The analysis panel must let the user remove elements from the analysis batch.
+
+### HLFR-00087 Save analysis batch
+The analysis panel must let the user save the analysis batch to its own file.
+
+### HLFR-00088 Open analysis batch
+The analysis panel must let the user open a saved analysis batch file.
+
 ## Last folders
 
 ### HLFR-00069 Last folders

@@ -5,3 +5,23 @@
 # request into develop may affect them with no test (LLPR-00041). A pull
 # request from develop to main must list none (LLPR-00042). Remove an HLFR
 # from this list when its implementation is done (LLPR-00040).
+HLFR-00003 New works for the filtering panel; the part of the analysis panel is still to be written.
+HLFR-00004 Save works for the filtering panel; the part of the analysis panel is still to be written.
+HLFR-00005 Open works for the filtering panel; the part of the analysis panel is still to be written.
+HLFR-00006 The confirmation works for the filtering panel; the part of the analysis panel is still to be written.
+HLFR-00067 The messages of the filtering panel exist; those of the analysis panel are still to be written.
+HLFR-00075 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00076 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00077 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00078 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00079 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00080 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00081 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00082 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00083 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00084 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00085 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00086 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00087 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00088 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00089 The requirement was written on 2026-12-26; its code is still to be written.
