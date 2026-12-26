@@ -4,10 +4,12 @@
 % level flight, linearizes it and writes one .mat file in the folder
 % linear_models, next to this script. Each file holds:
 %   sys_tot  - state-space object of the full model, 12 states
-%   sys_long - state-space object of the longitudinal model: u, w, q, theta
+%   sys_long - state-space object of the longitudinal model: Vtot, alpha,
+%              q, theta
 %   sys_lat  - state-space object of the lateral-directional model: v, p, r, phi
 %   y_trim   - cell: column 1 has the names of the outputs of the nonlinear
-%              model, column 2 their values at the point where it was linearized
+%              model, column 2 their values at the point where it was linearized;
+%              the last one is nz, the load factor along the body z axis
 %
 % The names of the files start with plm, for plant linear model. Then they have
 % the load case, the flaps (deg), the true airspeed (knots), the altitude (ft),
@@ -22,8 +24,9 @@
 %
 % Units of y_trim: eas and tas in knots; alpha, beta, gamma and gndtrack
 % in deg; u, v, w in ft/s; p, q, r in rad/s; Lat, Lon, phi, theta, psi in rad;
-% Alt in ft; the surfaces in deg and the throttles in %. The linear models use
-% the same units.
+% Alt in ft; the surfaces in deg, the throttles in % and nz in g. The linear
+% models use the same units, but alpha is in rad in sys_long. Vtot, the total
+% speed, is in ft/s.
 %
 % A point where the aircraft can't hold level flight, for example because it
 % needs more than full throttle, is skipped, with a warning.
