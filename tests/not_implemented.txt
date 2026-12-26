@@ -25,3 +25,4 @@ HLFR-00086 The requirement was written on 2026-12-26; its code is still to be wr
 HLFR-00087 The requirement was written on 2026-12-26; its code is still to be written.
 HLFR-00088 The requirement was written on 2026-12-26; its code is still to be written.
 HLFR-00089 The requirement was written on 2026-12-26; its code is still to be written.
+HLFR-00069 The dialogs of the filtering panel remember their folders; those of the analysis panel are still to be written.

@@ -118,16 +118,18 @@ class MainWindowTest(unittest.TestCase):
         self.assertFalse(is_blue(last_i))
 
     @covers("LLFR-00003")
-    def test_the_analysis_panel_shows_only_its_title(self) -> None:
-        """The title is the only widget of the analysis panel.
+    def test_the_analysis_panel_has_its_title_at_the_top(self) -> None:
+        """The title is above everything else in the analysis panel.
 
         Inputs: none.
         Outputs: none.
         """
-        from PyQt6.QtWidgets import QWidget
         panel = self.window.analysis_panel
-        self.assertEqual(panel.findChildren(QWidget), [panel.title_label])
+        panel.grab()  # places the widgets
         self.assertEqual(panel.title_label.text(), "Analysis")
+        self.assertIs(panel.layout().itemAt(0).widget(), panel.title_label)
+        self.assertEqual(panel.title_label.y(), panel.contentsRect().top()
+                         + panel.layout().contentsMargins().top())
 
     @covers("LLFR-00004", "LLFR-00005", "LLFR-00138", "LLFR-00139",
             "LLFR-00140")
