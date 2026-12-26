@@ -103,7 +103,7 @@ When a path held in an opened session file or filter batch file doesn't exist, t
 *Parent: HLFR-00005, HLFR-00066*
 
 ### LLFR-00010 Missing file not found
-When the user doesn't say where a missing file or folder is (LLFR-00009), the app must keep the current choices and the filter batch as they were before the opening.
+When the user doesn't say where a missing file or folder is (LLFR-00009), the app must keep the current choices, the filter batch and the analysis batch as they were before the opening.
 
 *Parent: HLFR-00005, HLFR-00066*
 
@@ -1167,7 +1167,7 @@ When the analysis batch has changes that are saved neither in an analysis batch 
 ### LLFR-00227 Moved manager
 When the path of a manager held in an opened analysis batch file doesn't exist, the app must ask the user where the file is.
 
-Note: LLFR-00009 says the same for a session file.
+Note: LLFR-00009 and LLFR-00010 say the same for a session file.
 
 *Parent: HLFR-00088*
 
