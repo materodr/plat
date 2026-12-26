@@ -24,6 +24,7 @@ class MatlabController:
     Attributes:
         matlab_listener: a function without inputs, called after the user
             chooses a MATLAB.
+        is_app_closing_b: True once the app closes for good.
     """
 
     def __init__(self, view, create_link=MatlabLink) -> None:
@@ -37,6 +38,7 @@ class MatlabController:
         self.create_link = create_link
         self.matlab_listener = None
         self.link = None
+        self.is_app_closing_b = False
         self.view.show_matlab(self.find_matlab())
 
     def find_matlab(self) -> MatlabProgram:
@@ -56,8 +58,10 @@ class MatlabController:
 
         Inputs: none.
         Outputs: the same link until another MATLAB is chosen, or None
-            without a MATLAB (LLFR-00248).
+            without a MATLAB (LLFR-00248) or once the app closes.
         """
+        if self.is_app_closing_b:
+            return None
         program = self.find_matlab()
         if program is None or (self.link is not None
                                and self.link.program != program):
@@ -88,6 +92,16 @@ class MatlabController:
         # LLFR-00245: the managers are read with the new one.
         if self.matlab_listener is not None:
             self.matlab_listener()
+
+    def close_with_app(self) -> None:
+        """Close MATLAB so that no other one starts (LLFR-00200).
+
+        Inputs: none.
+        Outputs: none. A reading that ends while the app closes would
+            otherwise start another MATLAB for the next manager.
+        """
+        self.is_app_closing_b = True
+        self.close()
 
     def close(self) -> None:
         """Close the MATLAB that the app started (LLFR-00200, LLFR-00244).

@@ -118,7 +118,7 @@ class App:
         if self.envelope_window is not None:
             self.envelope_window.close_without_question()
         # LLFR-00200: the MATLAB of the app closes with it.
-        self.matlab_controller.close()
+        self.matlab_controller.close_with_app()
         self.analysis_view.background_runner.wait_for_all()
         return True
 

@@ -283,9 +283,9 @@ class AnalysisControllerTest(unittest.TestCase):
         self.choose(self.path_list[0])
         self.assertEqual(self.state().unavailable_set, frozenset())
 
-    @covers("LLFR-00229", "LLFR-00244")
-    def test_new_and_another_matlab_forget_what_is_being_read(self) -> None:
-        """A late answer changes neither the new session nor the list.
+    @covers("LLFR-00229")
+    def test_new_forgets_what_is_being_read(self) -> None:
+        """A late answer changes nothing in the new session.
 
         Inputs: none.
         Outputs: none.
@@ -295,15 +295,51 @@ class AnalysisControllerTest(unittest.TestCase):
         self.session_controller.new_session()
         self.run_tasks()
         self.assertEqual(self.state(), AnalysisState())
-        self.choose(self.path_list[0], False)
-        self.link_matlab()
-        self.run_tasks()
-        self.assertEqual(self.state(), AnalysisState())
         self.choose(self.path_list[0])
         self.controller.add_to_batch(["BL"], ["Bode"])
         self.session_controller.new_session()
         self.assertEqual(self.state(), AnalysisState())
         self.assertFalse(self.session_controller.has_unsaved_changes())
+
+    @covers("LLFR-00244", "LLFR-00245")
+    def test_another_matlab_reads_the_choice_again(self) -> None:
+        """The answer of the MATLAB before is ignored.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.link_matlab()
+        self.choose(self.path_list[0], False)
+        first_link = self.matlab_controller.link
+        first_link.read_siso_models.side_effect = MatlabProblem("closed")
+        self.link_matlab()
+        self.assertEqual(self.state().loading_path_str, self.path_list[0])
+        self.assertEqual(self.run_tasks(), 2)
+        self.view.show_problem.assert_not_called()
+        self.assertEqual(self.state(), AnalysisState(
+            self.path_list[0], MODEL_TUPLE))
+
+    @covers("LLFR-00197", "LLFR-00229")
+    def test_no_message_about_a_manager_that_was_left(self) -> None:
+        """After New or another choice, its problem isn't shown.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.link_matlab()
+        for problem in (FileProblem("no method"), MatlabProblem("no")):
+            with self.subTest(problem=problem):
+                self.answer_dict[self.path_list[0]] = problem
+                self.choose(self.path_list[0], False)
+                self.session_controller.new_session()
+                self.run_tasks()
+                self.assertEqual(self.state(), AnalysisState())
+                self.choose(self.path_list[0], False)
+                self.choose(self.path_list[1])
+                self.assertEqual(self.state().manager_path_str,
+                                 self.path_list[1])
+        self.view.show_file_problem.assert_not_called()
+        self.view.show_problem.assert_not_called()
 
     @covers("LLFR-00208")
     def test_the_last_of_two_choices_wins(self) -> None:

@@ -19,6 +19,7 @@ SERVER_CODE_STR = r"""function plat_server(folder)
     fclose(fopen(fullfile(folder,'ready'),'w'));
     request_file = fullfile(folder,'request.json');
     checked = tic;
+    old_count = 0;
     while true
         if isfile(request_file)
             request = jsondecode(fileread(request_file,'Encoding','UTF-8'));
@@ -27,8 +28,17 @@ SERVER_CODE_STR = r"""function plat_server(folder)
         elseif toc(checked) > 5
             checked = tic;
             alive = dir(fullfile(folder,'alive'));
-            if isempty(alive) || ...
-                    (now-alive.datenum)*86400 > ALIVE_LIMIT %#ok<TNOW1>
+            if isempty(alive)
+                return
+            end
+            % After the computer sleeps, the file is old until plat renews
+            % it, so only a file that stays old ends MATLAB.
+            if (now-alive.datenum)*86400 > ALIVE_LIMIT %#ok<TNOW1>
+                old_count = old_count+1;
+            else
+                old_count = 0;
+            end
+            if old_count > 3
                 return
             end
         end

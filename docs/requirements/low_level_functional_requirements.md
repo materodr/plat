@@ -1038,7 +1038,7 @@ While the mouse is over the title of the block of the analysis model manager, th
 *Parent: HLFR-00076*
 
 ### LLFR-00195 File without the methods
-When the file that the user chooses as the analysis model manager isn't a MATLAB class with the methods `get_siso_model_names` and `get_siso_models`, the app must refuse it with a message that says why.
+When the file that the user chooses as the analysis model manager isn't a MATLAB class with the methods `get_siso_model_names` and `get_siso_models`, the app must refuse it with a message that says why, except as in LLFR-00246.
 
 *Parent: HLFR-00076, HLFR-00067*
 

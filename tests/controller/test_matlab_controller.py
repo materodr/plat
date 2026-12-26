@@ -108,6 +108,20 @@ class MatlabControllerTest(unittest.TestCase):
         self.assertIsNone(controller.current_link())
         link.close.assert_called_once_with()
 
+    @covers("LLFR-00200")
+    def test_no_matlab_starts_once_the_app_closes(self) -> None:
+        """A reading that ends then finds no MATLAB.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.choose(self.path_list[0])
+        link = self.controller.current_link()
+        self.controller.close_with_app()
+        link.close.assert_called_once_with()
+        self.assertIsNone(self.controller.current_link())
+        self.create_link.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -257,6 +257,9 @@ class AnalysisPanelTest(unittest.TestCase):
         self.app.analysis_view.ask_manager = lambda: self.manager_str
         self.panel.manager_button.click()
         self.assertTrue(self.app.may_close())
+        # The reading that was interrupted reports back only now.
+        self.assertTrue(wait_until(
+            lambda: not self.app.analysis_controller.reading_path_str, 5000))
         self.assertIsNone(self.app.matlab_controller.link)
 
     @covers("LLFR-00208")

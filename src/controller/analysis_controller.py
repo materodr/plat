@@ -98,6 +98,7 @@ class AnalysisController:
         if self.replaced_count_i != self.session_controller.replaced_count_i:
             self.replaced_count_i = self.session_controller.replaced_count_i
             self.batch_path_str = ""
+            self.chosen_path_str = ""
             self.read_all_again()
             return
         self.read_next()
@@ -107,9 +108,9 @@ class AnalysisController:
         """Forget what was read, and read it again (LLFR-00245).
 
         Inputs: none.
-        Outputs: none.
+        Outputs: none. A choice that was being read is read with the new
+            MATLAB.
         """
-        self.chosen_path_str = ""
         self.siso_model_dict = {}
         self.problem_dict = {}
         self.read_next()
@@ -219,9 +220,11 @@ class AnalysisController:
         Outputs: none.
         """
         self.reading_path_str = ""
-        # LLFR-00244: a MATLAB that was replaced has nothing to say.
-        if link is self.matlab_controller.link:
-            is_chosen_b = path_str == self.chosen_path_str
+        is_chosen_b = path_str == self.chosen_path_str
+        # LLFR-00244: a MATLAB that was replaced has nothing to say, and
+        # neither has a manager that the user left while it was read.
+        if link is self.matlab_controller.link and (
+                is_chosen_b or path_str in manager_paths(self.session())):
             if is_chosen_b:
                 self.chosen_path_str = ""
             if error is None:
