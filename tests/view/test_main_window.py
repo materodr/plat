@@ -46,40 +46,61 @@ class MainWindowTest(unittest.TestCase):
         return QRect(widget.mapTo(self.window, QPoint(0, 0)), widget.size())
 
     @covers("LLFR-00001", "LLFR-00002")
-    def test_the_three_panels_are_in_their_places(self) -> None:
+    def test_the_panels_are_in_their_places(self) -> None:
         """Top panel across the window; the others side by side below.
 
         Inputs: none.
         Outputs: none.
         """
-        for width_i, height_i in ((1200, 760), (860, 520), (1700, 1000)):
+        for width_i, height_i in ((1200, 760), (944, 520), (1700, 1000)):
             with self.subTest(width=width_i):
                 self.window.resize(width_i, height_i)
                 self.application.processEvents()
                 top = self.place_of(self.window.top_panel)
                 left = self.place_of(self.window.filtering_panel)
-                right = self.place_of(self.window.analysis_panel)
+                middle = self.place_of(self.window.analysis_panel)
+                right = self.place_of(self.window.execute_panel)
                 self.assertEqual(top.left(), left.left())
                 self.assertEqual(top.right(), right.right())
                 self.assertGreater(top.width(), width_i - 40)
                 self.assertLess(top.bottom(), left.top())
-                self.assertLess(left.right(), right.left())
-                self.assertEqual((left.top(), left.bottom()),
-                                 (right.top(), right.bottom()))
+                self.assertLess(left.right(), middle.left())
+                self.assertLess(middle.right(), right.left())
+                for panel in (middle, right):
+                    self.assertEqual((left.top(), left.bottom()),
+                                     (panel.top(), panel.bottom()))
                 self.assertGreater(left.bottom(), height_i - 40)
 
     @covers("LLFR-00170")
-    def test_the_filtering_panel_starts_with_30_percent(self) -> None:
-        """The widths follow the share, also when the window grows.
+    def test_the_widths_at_the_start(self) -> None:
+        """24, 34 and 42%, also when the window grows.
 
         Inputs: none.
         Outputs: none.
         """
-        for width_i in (1200, 1800):
+        for width_i in (1405, 1800):
             self.window.resize(width_i, 800)
             self.application.processEvents()
-            left_i, right_i = self.window.side_splitter.sizes()
-            self.assertAlmostEqual(left_i / (left_i + right_i), 0.3, 2)
+            size_list = self.window.side_splitter.sizes()
+            for size_i, part_f in zip(size_list, (0.24, 0.34, 0.42)):
+                self.assertAlmostEqual(size_i, part_f * sum(size_list),
+                                       delta=3)
+
+    @covers("LLFR-00303")
+    def test_the_linked_matlab_button_is_green(self) -> None:
+        """Only while the MATLAB is linked.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from view import theme
+        top_panel = self.window.top_panel
+        for is_linked_b in (True, False):
+            top_panel.show_matlab(None, is_linked_b)
+            image = top_panel.matlab_button.grab().toImage()
+            color_str = image.pixelColor(image.width() // 2,
+                                         image.height() // 8).name()
+            self.assertEqual(color_str == theme.DONE_COLOR_STR, is_linked_b)
 
     @covers("LLFR-00171")
     def test_the_blue_line_of_the_border(self) -> None:
@@ -88,10 +109,21 @@ class MainWindowTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
+        for border_i in (1, 2):
+            with self.subTest(border=border_i):
+                self.check_border(border_i)
+
+    def check_border(self, border_i: int) -> None:
+        """Hover, drag and leave one border.
+
+        Inputs:
+            border_i: its number in the splitter, from 1.
+        Outputs: none.
+        """
         from PyQt6.QtCore import QEvent, QPoint, Qt
         from PyQt6.QtTest import QTest
         from view import theme
-        handle = self.window.side_splitter.handle(1)
+        handle = self.window.side_splitter.handle(border_i)
 
         def is_blue(y_i: int) -> bool:
             """Look at the middle of the border.
@@ -153,6 +185,68 @@ class MainWindowTest(unittest.TestCase):
             self.assertEqual(button.text(), "")
             self.assertFalse(button.icon().isNull())
             self.assertIn(button.accessibleName(), button.toolTip())
+
+    @covers("LLFR-00254", "LLFR-00140")
+    def test_the_groups_have_the_corners_of_the_panels(self) -> None:
+        """The outer corners are as round, and the inner ones are square.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        top_panel = self.window.top_panel
+        radius_i = corner_width(self.window.filtering_panel)
+        self.assertGreater(radius_i, 4)
+        self.assertEqual(corner_width(self.window.analysis_panel), radius_i)
+        for button, left_i, right_i in (
+                (top_panel.new_button, radius_i, 0),
+                (top_panel.save_button, 0, 0),
+                (top_panel.open_button, 0, radius_i),
+                (top_panel.index_button, radius_i, 0),
+                (top_panel.matlab_button, radius_i, radius_i)):
+            with self.subTest(button=button.accessibleName()):
+                self.assertEqual(corner_width(button), left_i)
+                self.assertEqual(corner_width(button, True), right_i)
+
+    @covers("LLFR-00254")
+    def test_every_window_has_the_same_corners(self) -> None:
+        """The panels, lists, tables and buttons are all as round.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtWidgets import (
+            QFrame, QListWidget, QPushButton, QTableWidget)
+        from view.envelope_window import EnvelopeWindow
+        from view.index_window import IndexWindow
+        envelope_window = EnvelopeWindow(self.window)
+        self.addCleanup(envelope_window.close_without_question)
+        index_window = IndexWindow(self.window)
+        self.addCleanup(index_window.close)
+        radius_i = corner_width(self.window.filtering_panel)
+        for window in (self.window, envelope_window, index_window):
+            window.show()
+            self.application.processEvents()
+            widget_list = [
+                widget for widget in window.findChildren(
+                    (QPushButton, QListWidget, QTableWidget))
+                + [frame for frame in window.findChildren(QFrame)
+                   if frame.objectName().endswith("_panel")]
+                if widget.isVisible() and widget.window() is window
+                and widget.property("segment") is None
+                and widget.objectName() not in ("number_button",
+                                                "top_panel")]
+            self.assertGreater(len(widget_list), 2)
+            for widget in widget_list:
+                with self.subTest(widget=type(widget).__name__,
+                                  name=widget.accessibleName()):
+                    self.assertEqual(corner_width(widget), radius_i)
+                    self.assertEqual(corner_width(widget, True), radius_i)
+        # The grey header follows the corners of its table.
+        table = envelope_window.limits_table
+        image = table.grab().toImage()
+        header_color = image.pixelColor(table.width() // 2, 4)
+        for x_i in (1, table.width() - 2):
+            self.assertNotEqual(image.pixelColor(x_i, 1), header_color)
 
     @covers("LLFR-00145", "LLFR-00189")
     def test_the_top_panel_has_bigger_buttons(self) -> None:
@@ -372,6 +466,20 @@ class SessionDialogsTest(unittest.TestCase):
             self.dialogs.show_file_problem("/files/a.plat", "No space left.")
         self.assertIn("a.plat", text_list[0])
         self.assertEqual(text_list[1], "No space left.")
+
+
+def corner_width(widget, is_right_b: bool = False) -> int:
+    """Measure where the straight top border of a widget starts.
+
+    Inputs:
+        widget: a button, a list, a table or a panel.
+        is_right_b: True to measure from its right side.
+    Outputs: the distance from the side, in pixels.
+    """
+    image = widget.grab().toImage().mirrored(is_right_b, False)
+    border_color = image.pixelColor(image.width() // 2, 0)
+    return next(x_i for x_i in range(image.width())
+                if image.pixelColor(x_i, 0) == border_color)
 
 
 if __name__ == "__main__":

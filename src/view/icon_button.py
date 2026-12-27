@@ -30,6 +30,7 @@ class IconButton(QPushButton):
         Outputs: none.
         """
         super().__init__(QIcon(IconEngine(icon_name_str)), "")
+        self.icon_name_str = icon_name_str
         self.window_shown = None
         self.setObjectName("icon_button")
         self.setAccessibleName(name_str)
@@ -62,6 +63,30 @@ class IconButton(QPushButton):
         self.setToolTip(
             f"<p style='white-space: pre'>{self.accessibleName()}<br><span "
             f"style='color: {theme.HINT_COLOR_STR}'>{detail_str}</span></p>")
+
+    def set_look(self, property_str: str, is_on_b: bool) -> None:
+        """Turn on or off a look of the style sheet.
+
+        Inputs:
+            property_str: "linked" (LLFR-00303) or "unavailable"
+                (LLFR-00297).
+            is_on_b: True to turn it on.
+        Outputs: none.
+        """
+        self.setProperty(property_str, "true" if is_on_b else "false")
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def set_available(self, is_available_b: bool) -> None:
+        """Look disabled but still take clicks (LLFR-00297).
+
+        Inputs:
+            is_available_b: False to look disabled.
+        Outputs: none.
+        """
+        self.setIcon(QIcon(IconEngine(self.icon_name_str,
+                                      not is_available_b)))
+        self.set_look("unavailable", not is_available_b)
 
     def connect_action(self, action) -> None:
         """Set what a click does (LLFR-00141).

@@ -8,6 +8,12 @@ This module is pure Python and has no user interface code (COR-00009).
 import dataclasses
 import os
 
+# LLFR-00322: how strict the reuse of a SISO matrix is.
+HIGH_LEVEL_STR = "high"
+MEDIUM_LEVEL_STR = "medium"
+LOW_LEVEL_STR = "low"
+LEVEL_TUPLE = (HIGH_LEVEL_STR, MEDIUM_LEVEL_STR, LOW_LEVEL_STR)
+
 
 @dataclasses.dataclass(frozen=True)
 class FilterChoice:
@@ -29,6 +35,34 @@ class FilterChoice:
     envelope_filter_path_str: str = ""
     ticked_name_tuple: tuple = ()
 
+    def is_complete(self) -> bool:
+        """Tell whether the models that pass can be known (LLFR-00130).
+
+        Inputs: none.
+        Outputs: True with a folder and, for an envelope filter, also an
+            index.
+        """
+        return bool(self.folder_path_str) and bool(
+            self.index_path_str or not self.envelope_filter_path_str)
+
+
+@dataclasses.dataclass(frozen=True)
+class ExecutionOptions:
+    """What the execution saves besides its results (LLFR-00262).
+
+    Inputs:
+        saves_siso_matrix_b: True to save the SISO matrix.
+        saves_plots_b: True to save each analysis plot as a PNG file.
+        creates_pdf_b: True to create a PDF document at the end.
+        creates_word_b: True to create a Word document at the end.
+    """
+
+    # LLFR-00261: every option starts unticked.
+    saves_siso_matrix_b: bool = False
+    saves_plots_b: bool = False
+    creates_pdf_b: bool = False
+    creates_word_b: bool = False
+
 
 @dataclasses.dataclass(frozen=True)
 class Session:
@@ -44,6 +78,12 @@ class Session:
         manager_path_str: the path of the analysis model manager, or "".
         analysis_batch_tuple: the AnalysisElement of each element of the
             analysis batch, in the order of its list.
+        output_folder_path_str: the path of the output folder, or "".
+        options: the options of the execute panel.
+        match_level_str: how strict the reuse is, one of LEVEL_TUPLE.
+        reuses_matrices_b: True while saved SISO matrices are reused.
+        case_tuple: the Case objects that the user added, in
+            the order of their list.
     """
 
     # LLFR-00007: the current choices and the elements of the batch.
@@ -52,6 +92,14 @@ class Session:
     # LLFR-00230: the choices of the analysis panel.
     manager_path_str: str = ""
     analysis_batch_tuple: tuple = ()
+    # LLFR-00272: the choices of the execute panel.
+    output_folder_path_str: str = ""
+    options: ExecutionOptions = ExecutionOptions()
+    case_tuple: tuple = ()
+    # LLFR-00324: the level at the start.
+    match_level_str: str = HIGH_LEVEL_STR
+    # LLFR-00346: nothing is reused until the user asks for it.
+    reuses_matrices_b: bool = False
 
 
 # What a path of a choice leads to, as the user reads it (LLFR-00009).
@@ -59,6 +107,8 @@ FOLDER_KIND_STR = "folder"
 INDEX_KIND_STR = "index"
 ENVELOPE_KIND_STR = "envelope filter"
 MANAGER_KIND_STR = "analysis model manager"
+OUTPUT_KIND_STR = "output folder"
+FOLDER_KIND_TUPLE = (FOLDER_KIND_STR, OUTPUT_KIND_STR)
 
 
 def missing_paths(session: Session) -> list:
@@ -71,15 +121,22 @@ def missing_paths(session: Session) -> list:
     """
     # LLFR-00009, LLFR-00227: the paths of the choices and of the batches.
     path_list = []
-    for choice in (session.choice, *session.filter_batch_tuple):
+    case_tuple = session.case_tuple
+    for choice in (session.choice, *session.filter_batch_tuple,
+                   *(case.choice for case
+                     in case_tuple)):
         path_list += [(choice.folder_path_str, FOLDER_KIND_STR),
                       (choice.index_path_str, INDEX_KIND_STR),
                       (choice.envelope_filter_path_str, ENVELOPE_KIND_STR)]
     path_list += [(path_str, MANAGER_KIND_STR)
                   for path_str in manager_paths(session)]
+    path_list += [(element.manager_path_str, MANAGER_KIND_STR)
+                  for case in case_tuple
+                  for element in case.analysis_tuple]
+    path_list.append((session.output_folder_path_str, OUTPUT_KIND_STR))
     missing_list = []
     for path_str, kind_str in path_list:
-        exists = (os.path.isdir if kind_str == FOLDER_KIND_STR
+        exists = (os.path.isdir if kind_str in FOLDER_KIND_TUPLE
                   else os.path.isfile)
         if (path_str and not exists(path_str)
                 and (path_str, kind_str) not in missing_list):
@@ -137,13 +194,33 @@ def with_new_paths(session: Session, new_path_dict: dict) -> Session:
         """
         return new_path_dict.get((path_str, MANAGER_KIND_STR), path_str)
 
-    # LLFR-00009: the same new path is used wherever the old one was.
-    return Session(
-        moved(session.choice),
-        tuple(moved(choice) for choice in session.filter_batch_tuple),
-        moved_manager(session.manager_path_str),
+    def moved_analyses(analysis_tuple: tuple) -> tuple:
+        """Replace the managers of analyses (LLFR-00227).
+
+        Inputs:
+            analysis_tuple: AnalysisElement objects.
+        Outputs: the analyses with their new paths, each once.
+        """
         # LLFR-00215: two old paths may lead to the same file now.
-        tuple(dict.fromkeys(
+        return tuple(dict.fromkeys(
             dataclasses.replace(element, manager_path_str=moved_manager(
                 element.manager_path_str))
-            for element in session.analysis_batch_tuple)))
+            for element in analysis_tuple))
+
+    # LLFR-00009: the same new path is used wherever the old one was.
+    return dataclasses.replace(
+        session,
+        choice=moved(session.choice),
+        filter_batch_tuple=tuple(moved(choice) for choice
+                                 in session.filter_batch_tuple),
+        manager_path_str=moved_manager(session.manager_path_str),
+        output_folder_path_str=new_path_dict.get(
+            (session.output_folder_path_str, OUTPUT_KIND_STR),
+            session.output_folder_path_str),
+        analysis_batch_tuple=moved_analyses(session.analysis_batch_tuple),
+        # LLFR-00267: each case only once.
+        case_tuple=tuple(dict.fromkeys(
+            dataclasses.replace(
+                case, choice=moved(case.choice),
+                analysis_tuple=moved_analyses(case.analysis_tuple))
+            for case in session.case_tuple)))

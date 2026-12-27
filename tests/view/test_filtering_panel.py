@@ -74,7 +74,7 @@ class FilteringPanelTest(unittest.TestCase):
         return [button.text() for button in button_list]
 
     @covers("LLFR-00095", "LLFR-00115", "LLFR-00125", "LLFR-00126",
-            "LLFR-00128", "LLFR-00130")
+            "LLFR-00128", "LLFR-00130", "LLFR-00255")
     def test_the_choices_and_the_numbers(self) -> None:
         """The names, the numbers and the buttons follow the choices.
 
@@ -83,15 +83,19 @@ class FilteringPanelTest(unittest.TestCase):
         """
         panel = self.panel
         self.assertEqual(self.numbers(), ["–"] * 4)
-        self.assertFalse(panel.envelope_button.isEnabled())
+        self.assertTrue(panel.envelope_button.isEnabled())
         self.assertFalse(panel.add_button.isEnabled())
         panel.folder_button.click()
         self.assertEqual(self.numbers(), ["2", "2", "2", "2"])
-        self.assertFalse(panel.envelope_button.isEnabled())
         self.assertTrue(panel.add_button.isEnabled())
+        self.view.ask_open_path = mock.Mock(return_value=self.filter_str)
+        panel.envelope_button.click()
+        self.assertEqual(self.numbers(), ["2", "2", "–", "–"])
+        self.assertEqual(panel.tick_list.count(), 3)
+        self.assertFalse(panel.add_button.isEnabled())
         self.choose_all()
         self.assertEqual(self.numbers(), ["2", "2", "2", "2"])
-        self.assertTrue(panel.envelope_button.isEnabled())
+        self.assertTrue(panel.add_button.isEnabled())
         self.assertEqual([label.full_text_str for label in (
             panel.folder_label, panel.index_label, panel.envelope_label)],
             ["models", "Index_a.mat", "EnvFilter_a.mat"])
@@ -263,7 +267,7 @@ class FilteringPanelTest(unittest.TestCase):
                 panel.envelope_label)],
             ["No model folder chosen", "No index chosen",
              "No envelope filter chosen"])
-        self.assertIn("Choose an index first",
+        self.assertIn("Choose the envelope filter",
                       panel.envelope_button.toolTip())
         self.choose_all()
         for button, icon_str, name_str in (

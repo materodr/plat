@@ -1,5 +1,6 @@
 """Tests of the filtering panel and the filter batch (HLFR-00046 to 66)."""
 
+import itertools
 import os
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ from tests.support import covers
 
 from controller.filtering_controller import FilteringController
 from controller.session_controller import SessionController
+from model.filtering import FilterData
 from model.session import FilterChoice, Session
 from model.session_file import read_filter_batch, write_filter_batch
 
@@ -87,6 +89,38 @@ class FilteringControllerTest(unittest.TestCase):
         self.assertEqual(self.controller.current_choice(), choice)
         self.assertIs(self.view.show_choices.call_args.args[2],
                       self.controller.result)
+
+    @covers("LLFR-00115", "LLFR-00121", "LLFR-00125", "LLFR-00130",
+            "LLFR-00255")
+    def test_the_choices_can_come_in_any_order(self) -> None:
+        """The last of the three choices brings the same numbers.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        controller = self.controller
+        for action_tuple in itertools.permutations((
+                controller.choose_folder, controller.choose_index,
+                controller.choose_envelope_filter)):
+            with self.subTest(order=[action.__name__
+                                     for action in action_tuple]):
+                self.session_controller.change_session(
+                    Session(), FilterData())
+                for action in action_tuple:
+                    action()
+                self.assertEqual(
+                    controller.current_choice(), FilterChoice(
+                        self.folder_str, self.index_str, self.filter_str,
+                        ("flap0", "flap10")))
+                self.assertEqual(self.last_count(), 2)
+        self.session_controller.change_session(Session(), FilterData())
+        controller.choose_envelope_filter()
+        controller.choose_folder()
+        self.assertIsNone(controller.result.envelope_list)
+        controller.add_to_batch()
+        self.assertEqual(
+            self.session_controller.session.filter_batch_tuple, ())
+        self.view.show_file_problem.assert_not_called()
 
     @covers("LLFR-00097", "LLFR-00116", "LLFR-00117")
     def test_a_wrong_file_changes_nothing(self) -> None:

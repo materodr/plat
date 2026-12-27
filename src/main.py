@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QApplication
 
 from controller.analysis_controller import AnalysisController
 from controller.envelope_controller import EnvelopeController
+from controller.execution_controller import ExecutionController
 from controller.filtering_controller import FilteringController
 from controller.index_controller import IndexController
 from controller.matlab_controller import MatlabController
@@ -13,6 +14,7 @@ from controller.session_controller import SessionController
 from view import theme
 from view.analysis_panel import AnalysisView
 from view.envelope_window import EnvelopeWindow
+from view.execute_panel import ExecuteView
 from view.filtering_panel import FilteringView
 from view.index_window import IndexWindow
 from view.main_window import MainWindow
@@ -26,8 +28,9 @@ class App:
     Attributes:
         main_window: the main window, not shown yet.
         session_controller, filtering_controller, matlab_controller,
-        analysis_controller: its controllers.
-        analysis_view: the analysis panel with its dialogs.
+        analysis_controller, execution_controller: its controllers.
+        analysis_view, execute_view: the analysis and the execute panels
+            with their dialogs.
         index_window, envelope_window: the creation windows, or None
             until the user opens them.
     """
@@ -56,6 +59,12 @@ class App:
             self.session_controller, self.matlab_controller,
             self.analysis_view)
         analysis_panel.connect_controller(self.analysis_controller)
+        execute_panel = self.main_window.execute_panel
+        self.execute_view = ExecuteView(self.main_window, execute_panel)
+        self.execution_controller = ExecutionController(
+            self.session_controller, self.matlab_controller,
+            self.execute_view)
+        execute_panel.connect_controller(self.execution_controller)
         # LLFR-00004, LLFR-00005, LLFR-00239: what each button does.
         for button, action in (
                 (top_panel.new_button, self.session_controller.new_session),
@@ -107,6 +116,9 @@ class App:
         Outputs: True when neither the envelope filter being edited
             (LLFR-00013) nor the session (LLFR-00011) keeps the app open.
         """
+        # LLFR-00300: an execution that runs would be lost too.
+        if not self.execution_controller.may_close():
+            return False
         if (self.envelope_window is not None
                 and self.envelope_window.isVisible()
                 and not self.envelope_window.may_close()):
@@ -118,8 +130,10 @@ class App:
         if self.envelope_window is not None:
             self.envelope_window.close_without_question()
         # LLFR-00200: the MATLAB of the app closes with it.
+        self.execution_controller.interrupt(False)
         self.matlab_controller.close_with_app()
         self.analysis_view.background_runner.wait_for_all()
+        self.execute_view.background_runner.wait_for_all()
         return True
 
 

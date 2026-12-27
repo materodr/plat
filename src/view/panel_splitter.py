@@ -88,7 +88,7 @@ class PanelSplitterHandle(QSplitterHandle):
 
 
 class PanelSplitter(QSplitter):
-    """Two panels side by side, with a PanelSplitterHandle between them."""
+    """Panels side by side, with a PanelSplitterHandle between them."""
 
     def createHandle(self) -> QSplitterHandle:
         """Give Qt the border to use (LLFR-00171).

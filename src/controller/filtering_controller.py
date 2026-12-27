@@ -249,10 +249,11 @@ class FilteringController:
         """Add the current choices to the filter batch (LLFR-00129).
 
         Inputs: none.
-        Outputs: none. It does nothing without a folder (LLFR-00130).
+        Outputs: none. It does nothing while the choices aren't complete
+            (LLFR-00130).
         """
         choice = self.current_choice()
-        if choice.folder_path_str:
+        if choice.is_complete():
             session = self.session_controller.session
             self.session_controller.change_session(dataclasses.replace(
                 session, filter_batch_tuple=(

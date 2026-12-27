@@ -7,7 +7,7 @@ The low-level requirements that refine these are in [low_level_functional_requir
 ## Layout
 
 ### HLFR-00001 Main panels
-The main window must show the top panel across its full width, with the filtering panel below it on the left and the analysis panel below it on the right.
+The main window must show the top panel across its full width, with the filtering panel, the analysis panel and the execute panel below it, from left to right.
 
 ### HLFR-00002 Top panel groups
 The top panel must show its buttons in three groups: new, save and open in the first, index, envelope filter and criteria table creation in the second, and the MATLAB choice in the third.
@@ -290,6 +290,99 @@ The analysis panel must let the user save the analysis batch to its own file.
 
 ### HLFR-00088 Open analysis batch
 The analysis panel must let the user open a saved analysis batch file.
+
+## Execute panel
+
+### HLFR-00092 Execute panel blocks
+The execute panel must show, from top to bottom, one block for the output folder, one for the options and one for the execution batch.
+
+### HLFR-00093 Output folder
+The execute panel must let the user choose the folder in which the app saves the results.
+
+### HLFR-00094 SISO matrix option
+The execute panel must let the user choose whether the app saves the SISO matrix.
+
+### HLFR-00095 PNG option
+The execute panel must let the user choose whether the app saves each analysis plot as a PNG file.
+
+### HLFR-00096 PDF option
+The execute panel must let the user choose whether the app creates a PDF document at the end of the execution.
+
+### HLFR-00097 Word option
+The execute panel must let the user choose whether the app creates a Word document at the end of the execution.
+
+### HLFR-00098 Execution batch
+The execute panel must list the cases that the user added.
+
+### HLFR-00108 Add cases
+The execute panel must let the user add to the execution batch the cases that the filter batch and the analysis batch form.
+
+### HLFR-00109 Remove cases
+The execute panel must let the user remove cases from the execution batch.
+
+### HLFR-00107 Columns of the execution batch
+The execution batch must show in separate columns the description of each case, whether its SISO matrix was created and whether its PNG files were created.
+
+### HLFR-00099 State of the cases
+The execute panel must show each case with a yellow background while it waits for the execution, a light green one when it is done and a light red one when it failed.
+
+## Execution
+
+### HLFR-00100 Start of the execution
+The execute panel must let the user start the execution of the cases with a play button.
+
+### HLFR-00101 Stop of the execution
+The execute panel must let the user stop the execution with a stop button.
+
+### HLFR-00102 Execution continued
+After a stop, the play button must continue the execution from the point at which it stopped.
+
+### HLFR-00103 Cancel of the execution
+The execute panel must let the user cancel the execution with a cancel button.
+
+### HLFR-00104 Execution that can't start
+When the user clicks the play button while the execution can't start, the app must say why.
+
+### HLFR-00105 Failed case
+When a case fails, the app must go on with the next one.
+
+### HLFR-00106 Choices during the execution
+While the execution runs, the app must keep the batches, the output folder and the options from being changed.
+
+### HLFR-00110 Document of the execution
+The app must start the execution only when the PDF document, the Word document or both are ticked.
+
+### HLFR-00111 Files without their option
+After the documents are created, the app must delete the SISO matrices and the PNG files whose options are unticked.
+
+### HLFR-00120 Execution progress
+The app must show a progress window while the execution runs.
+
+## SISO matrix
+
+### HLFR-00112 Source of the SISO matrix
+The execution must take the SISO matrix of each case from the method `get_siso_models` of its analysis model manager.
+
+### HLFR-00113 Subfolder of a case
+The execution must save the files of each case in a subfolder of its own inside the output folder.
+
+### HLFR-00114 SISO matrix file
+The execution must save the SISO matrix of each case in a `.mat` file, as the cell matrix that the method returned.
+
+### HLFR-00115 Information of the SISO matrix
+The SISO matrix file must also hold a cell matrix with the model folder, the index file, the envelope filter file, the configuration and the analyses of the case.
+
+### HLFR-00119 SISO matrix file name
+The name of a SISO matrix file must start with `Siso_Matrix_`.
+
+### HLFR-00116 Reuse of SISO matrices
+The execute panel must let the user reuse the SISO matrices that are saved in the subfolders of the output folder.
+
+### HLFR-00117 Matching SISO matrix
+The app must reuse a saved SISO matrix only when it matches the case at the level that the user chose.
+
+### HLFR-00118 Match levels
+The execute panel must let the user choose the level of the match: high, medium or low.
 
 ## Last folders
 

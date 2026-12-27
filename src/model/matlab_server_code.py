@@ -10,6 +10,7 @@ READY_FILE_STR = "ready"
 ALIVE_FILE_STR = "alive"
 REQUEST_FILE_STR = "request.json"
 ANSWER_FILE_STR = "answer.json"
+MATRIX_FILE_STR = "matrix.mat"
 # MATLAB ends by itself when the app stops showing that it is alive, for
 # example after a crash (LLFR-00200).
 ALIVE_LIMIT_S = 120.0
@@ -50,7 +51,11 @@ function answer_request(folder,request)
 % Write the answer, or the reason why the manager can't be used.
     answer = struct('id',request.id,'problem','','names',{{}},'types',{{}});
     try
-        [answer.names,answer.types] = read_siso_models(request.manager);
+        if isfield(request,'models')
+            create_siso_matrix(fullfile(folder,'matrix.mat'),request);
+        else
+            [answer.names,answer.types] = read_siso_models(request.manager);
+        end
     catch problem
         answer.problem = problem.message;
         if isempty(answer.problem)
@@ -63,11 +68,33 @@ function answer_request(folder,request)
     movefile(fullfile(folder,'answer.part'),fullfile(folder,'answer.json'));
 end
 
-function [names,types] = read_siso_models(manager_file)
-% Read the names and types of the SISO models of a manager.
-    [manager_folder,name] = fileparts(manager_file);
-    back = cd(manager_folder);
+function create_siso_matrix(file,request)
+% Save the SISO matrix of a manager with the information of the case.
+    back = pwd;
     restore = onCleanup(@() cd(back));
+    manager = create_manager(request.manager);
+    models = cellstr(request.models);
+    siso_names = cellstr(request.siso_names);
+    try
+        siso_matrix = manager.get_siso_models(models(:)',siso_names(:)');
+    catch problem
+        error('plat:manager','Its method get_siso_models failed: %s', ...
+            problem.message);
+    end
+    expected = [numel(models) numel(siso_names)]+1;
+    if ~iscell(siso_matrix) || ~isequal(size(siso_matrix),expected)
+        error('plat:manager',['Its method get_siso_models doesn''t ' ...
+            'return a cell matrix with one row for each linear model and ' ...
+            'one column for each SISO model, besides their names.']);
+    end
+    information = reshape(cellstr(request.information),2,[])';
+    save(file,'information','siso_matrix','-mat','-v7');
+end
+
+function manager = create_manager(manager_file)
+% Create the object of a manager, in whose folder MATLAB then is.
+    [manager_folder,name] = fileparts(manager_file);
+    cd(manager_folder);
     clear(name);
     rehash;
     class = meta.class.fromName(name);
@@ -81,6 +108,13 @@ function [names,types] = read_siso_models(manager_file)
             strjoin(missing,' and no method '));
     end
     manager = feval(name);
+end
+
+function [names,types] = read_siso_models(manager_file)
+% Read the names and types of the SISO models of a manager.
+    back = pwd;
+    restore = onCleanup(@() cd(back));
+    manager = create_manager(manager_file);
     try
         table = manager.get_siso_model_names();
     catch problem

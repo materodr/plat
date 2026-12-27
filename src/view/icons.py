@@ -45,17 +45,19 @@ class IconEngine(QIconEngine):
 
     Inputs:
         name_str: a name of ICON_SHAPE_DICT.
+        is_dimmed_b: True to look disabled in every state (LLFR-00297).
     """
 
-    def __init__(self, name_str: str) -> None:
+    def __init__(self, name_str: str, is_dimmed_b: bool = False) -> None:
         """Keep the name of the icon (LLFR-00138).
 
         Inputs:
-            name_str: see the class.
+            name_str, is_dimmed_b: see the class.
         Outputs: none.
         """
         super().__init__()
         self.name_str = name_str
+        self.is_dimmed_b = is_dimmed_b
 
     def paint(self, painter: QPainter, rect: QRect, mode: QIcon.Mode,
               state: QIcon.State) -> None:
@@ -70,7 +72,7 @@ class IconEngine(QIconEngine):
         """
         color_str = theme.TEXT_COLOR_STR
         pencil_color_str = theme.LINK_COLOR_STR
-        if mode == QIcon.Mode.Disabled:
+        if self.is_dimmed_b or mode == QIcon.Mode.Disabled:
             color_str = theme.DISABLED_TEXT_COLOR_STR
             pencil_color_str = color_str
         elif state == QIcon.State.On:
@@ -117,4 +119,4 @@ class IconEngine(QIconEngine):
         Inputs: none.
         Outputs: an engine of the same icon.
         """
-        return IconEngine(self.name_str)
+        return IconEngine(self.name_str, self.is_dimmed_b)

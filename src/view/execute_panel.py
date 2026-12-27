@@ -1,0 +1,324 @@
+"""The execute panel, on the right of the main window."""
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (
+    QCheckBox, QHBoxLayout, QLabel, QRadioButton, QStackedWidget, QWidget)
+
+from model.execution import ExecutionState
+from model.session import (
+    HIGH_LEVEL_STR, LOW_LEVEL_STR, MEDIUM_LEVEL_STR, Session)
+from view import theme
+from view.background import BackgroundRunner
+from view.case_tree import CaseTree
+from view.file_dialogs import FileDialogs
+from view.icon_button import small_icon_button
+from view.progress_window import ProgressWindow
+from view.side_panels import SidePanel
+from view.widgets import ElidedLabel, add_remove_menu, titled_label
+
+NO_FOLDER_STR = "No output folder chosen"
+# LLFR-00262: the field of ExecutionOptions of each option, with its text.
+OPTION_TUPLE = (
+    ("saves_siso_matrix_b", "Save the SISO matrix"),
+    ("saves_plots_b", "Save each analysis plot as a PNG file"),
+    ("creates_pdf_b", "Create a PDF document at the end"),
+    ("creates_word_b", "Create a Word document at the end"))
+
+# LLFR-00322, LLFR-00323: each level with its text and its tip.
+LEVEL_TUPLE = (
+    (HIGH_LEVEL_STR, "High",
+     "The saved SISO matrix must have the same model folder, the same\n"
+     "linear models as those that pass the filters now, and the same\n"
+     "analyses. Changes inside the linear models aren't noticed."),
+    (MEDIUM_LEVEL_STR, "Medium",
+     "The saved SISO matrix must have the same paths of the model folder,\n"
+     "the index, the envelope filter and the manager, the same\n"
+     "configuration and the same analyses. Changes inside those files\n"
+     "aren't noticed."),
+    (LOW_LEVEL_STR, "Low",
+     "Any SISO matrix in the subfolder with the name of the case\n"
+     "is used, without checking what it holds. It may lack linear models\n"
+     "or analyses."))
+
+
+class ExecutePanel(SidePanel):
+    """The panel where the user prepares the execution.
+
+    connect_controller gives it the controller that its parts call.
+
+    Attributes:
+        folder_button, folder_label: choose the output folder and show it.
+        option_box_dict: the tick box of each field of ExecutionOptions.
+        level_button_dict: the choice of each level of the match.
+        reuse_box: tells whether saved SISO matrices are reused.
+        play_button, stop_button, cancel_button: control the execution.
+        add_button, remove_button: change the execution batch.
+        case_tree: the cases with their progress.
+        message_label: the text shown in place of the cases.
+        case_stack: shows the cases or that text.
+    """
+
+    def __init__(self) -> None:
+        """Create the three blocks (LLFR-00256, LLFR-00257).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        super().__init__("execute_panel", "Execute")
+        self.controller = None
+        self.is_running_b = False
+        self.panel_layout.setSpacing(theme.BLOCK_SPACING_I)
+        self.create_output_folder()
+        self.add_line()
+        self.create_options()
+        self.add_line()
+        self.create_cases()
+
+    def create_output_folder(self) -> None:
+        """Create the block of the output folder (LLFR-00258).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.folder_button = small_icon_button(
+            "open", "Output folder",
+            "Choose the folder in which the results are saved",
+            lambda: self.controller.choose_output_folder())
+        self.folder_label = ElidedLabel(NO_FOLDER_STR)
+        choice_layout = QHBoxLayout()
+        choice_layout.addWidget(self.folder_button)
+        choice_layout.addWidget(self.folder_label, 1)
+        self.panel_layout.addLayout(choice_layout)
+
+    def create_options(self) -> None:
+        """Create the block of the options (LLFR-00262).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.panel_layout.addWidget(titled_label("Options",
+                                                 "section_title"))
+        self.option_box_dict = {}
+        for field_str, text_str in OPTION_TUPLE:
+            option_box = QCheckBox(text_str)
+            option_box.toggled.connect(
+                lambda is_ticked_b, name_str=field_str:
+                self.controller.set_option(name_str, is_ticked_b))
+            self.option_box_dict[field_str] = option_box
+            self.panel_layout.addWidget(option_box)
+        level_layout = QHBoxLayout()
+        level_layout.setSpacing(theme.LEVEL_SPACING_I)
+        level_layout.addWidget(QLabel("Reuse match level:"))
+        self.level_button_dict = {}
+        for level_str, text_str, tip_str in LEVEL_TUPLE:
+            level_button = QRadioButton(text_str)
+            level_button.setToolTip(tip_str)
+            level_button.clicked.connect(
+                lambda _, name_str=level_str:
+                self.controller.set_level(name_str))
+            self.level_button_dict[level_str] = level_button
+            level_layout.addWidget(level_button)
+        level_layout.addStretch()
+        self.panel_layout.addLayout(level_layout)
+
+    def create_cases(self) -> None:
+        """Create the block of the cases (LLFR-00265).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        # LLFR-00288: the execution, on the line of the title.
+        self.play_button = small_icon_button(
+            "play", "Play", "Start the execution of the cases",
+            lambda: self.controller.start_execution())
+        self.stop_button = small_icon_button(
+            "stop", "Stop", "Stop the execution, to continue it later",
+            lambda: self.controller.stop_execution())
+        self.cancel_button = small_icon_button(
+            "cancel", "Cancel", "Cancel the execution",
+            lambda: self.controller.cancel_execution())
+        # LLFR-00315: it saves the time of creating them again.
+        self.reuse_box = QCheckBox("Reuse")
+        self.reuse_box.setToolTip(
+            "Reuse the saved SISO matrices that match the cases.\n"
+            "Play then creates only the others.")
+        self.reuse_box.toggled.connect(
+            lambda is_ticked_b: self.controller.set_reuse(is_ticked_b))
+        # LLFR-00280: the icons of the batches.
+        self.add_button = small_icon_button(
+            "add", "Add cases",
+            "Add the cases that the filter batch and the analysis batch "
+            "form", lambda: self.controller.add_cases())
+        self.remove_button = small_icon_button(
+            "remove", "Remove", "Remove the selected cases",
+            self.remove_selected)
+        title_layout = QHBoxLayout()
+        title_layout.addWidget(titled_label("Execution batch",
+                                            "section_title"), 1)
+        for button in (self.play_button, self.stop_button,
+                       self.cancel_button):
+            title_layout.addWidget(button)
+        title_layout.addSpacing(theme.EXECUTION_SPACING_I)
+        title_layout.addWidget(self.reuse_box)
+        title_layout.addSpacing(theme.EXECUTION_SPACING_I)
+        title_layout.addWidget(self.add_button)
+        title_layout.addWidget(self.remove_button)
+        self.panel_layout.addLayout(title_layout)
+        self.case_tree = CaseTree()
+        self.case_tree.setAccessibleName("Execution batch")
+        self.case_tree.itemSelectionChanged.connect(
+            self.show_remove_button)
+        add_remove_menu(self.case_tree, self.remove_selected,
+                        self.case_tree.is_block_selected)
+        self.show_remove_button()
+        # LLFR-00268: a text takes the place of an empty list.
+        self.message_label = titled_label("", "hint")
+        self.message_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.case_stack = QStackedWidget()
+        self.case_stack.addWidget(self.case_tree)
+        self.case_stack.addWidget(self.message_label)
+        self.panel_layout.addWidget(self.case_stack, 1)
+
+    def remove_selected(self) -> None:
+        """Remove the selected cases (LLFR-00281, LLFR-00283).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.remove_cases(
+            self.case_tree.selected_positions())
+
+    def show_remove_button(self) -> None:
+        """Enable the button while something is selected (LLFR-00281).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.remove_button.setEnabled(
+            not self.is_running_b
+            and bool(self.case_tree.selected_positions()))
+
+    def connect_controller(self, controller) -> None:
+        """Set what the button and the options call (LLFR-00258).
+
+        Inputs:
+            controller: the ExecutionController.
+        Outputs: none.
+        """
+        self.controller = controller
+
+    def show_execution(self, session: Session,
+                       state: ExecutionState) -> None:
+        """Show the choices and the cases (LLFR-00270).
+
+        Inputs:
+            session: the current session.
+            state: the cases and what the user can do.
+        Outputs: none.
+        """
+        # LLFR-00259, LLFR-00260: the name, with the path in the tip.
+        self.folder_label.show_path(session.output_folder_path_str,
+                                    NO_FOLDER_STR)
+        for field_str, option_box in self.option_box_dict.items():
+            option_box.blockSignals(True)
+            option_box.setChecked(getattr(session.options, field_str))
+            option_box.blockSignals(False)
+        self.level_button_dict[session.match_level_str].setChecked(True)
+        self.reuse_box.blockSignals(True)
+        self.reuse_box.setChecked(session.reuses_matrices_b)
+        self.reuse_box.blockSignals(False)
+        # LLFR-00299: nothing changes while the execution runs.
+        self.is_running_b = state.is_running_b
+        for widget in (self.folder_button, *self.option_box_dict.values(),
+                       *self.level_button_dict.values(), self.play_button,
+                       self.reuse_box):
+            widget.setEnabled(not state.is_running_b)
+        self.case_tree.setContextMenuPolicy(
+            Qt.ContextMenuPolicy.NoContextMenu if state.is_running_b
+            else Qt.ContextMenuPolicy.CustomContextMenu)
+        self.add_button.setEnabled(state.can_add_b
+                                   and not state.is_running_b)
+        self.play_button.set_available(state.can_start_b)
+        # LLFR-00293, LLFR-00294: when each one has something to end.
+        self.stop_button.setEnabled(state.is_running_b)
+        self.cancel_button.setEnabled(state.is_running_b
+                                      or state.is_stopped_b)
+        self.case_tree.show_cases(state.progress_dict,
+                                  state.model_count_dict)
+        self.show_remove_button()
+        self.message_label.setText(empty_text(session, state.can_add_b))
+        self.case_stack.setCurrentIndex(
+            0 if state.progress_dict else 1)
+
+
+def empty_text(session: Session, can_add_b: bool) -> str:
+    """Say what the cases still need (LLFR-00268).
+
+    Inputs:
+        session: the current session.
+        can_add_b: True when the batches form a case.
+    Outputs: the text shown while there is no case.
+    """
+    if can_add_b:
+        return "Press + to add the cases that the two batches form."
+    missing_list = [name_str for name_str, batch_tuple in (
+        ("filter batch", session.filter_batch_tuple),
+        ("analysis batch", session.analysis_batch_tuple))
+        if not batch_tuple]
+    if missing_list:
+        return f"Add elements to the {' and to the '.join(missing_list)}."
+    return "No element of the filter batch has a ticked configuration."
+
+
+class ExecuteView(FileDialogs):
+    """The panel with its dialog, as ExecutionController needs them.
+
+    Inputs:
+        parent_widget: the main window.
+        panel: its execute panel.
+    """
+
+    def __init__(self, parent_widget: QWidget, panel: ExecutePanel) -> None:
+        """Keep the panel (LLFR-00270).
+
+        Inputs:
+            parent_widget, panel: see the class.
+        Outputs: none.
+        """
+        super().__init__(parent_widget)
+        self.panel = panel
+        self.progress_window = None
+        self.background_runner = BackgroundRunner(panel)
+        self.run_in_background = self.background_runner.run_in_background
+
+    def show_execution(self, session: Session,
+                       state: ExecutionState) -> None:
+        """Show the execution in the whole window (LLFR-00299).
+
+        Inputs:
+            session, state: see ExecutePanel.show_execution.
+        Outputs: none.
+        """
+        self.panel.show_execution(session, state)
+        self.parent_widget.lock_choices(state.is_running_b)
+        if state.is_running_b:
+            # LLFR-00343: a window that the user closed stays closed.
+            if self.progress_window is None:
+                self.progress_window = ProgressWindow(
+                    self.parent_widget, self.panel.stop_button.click,
+                    self.panel.cancel_button.click)
+                self.progress_window.show()
+            self.progress_window.show_progress(state)
+        elif self.progress_window is not None:
+            # LLFR-00344: there is nothing left to show.
+            self.progress_window.close()
+            self.progress_window.deleteLater()
+            self.progress_window = None
+
+    def ask_output_folder(self) -> str:
+        """Ask for the output folder (LLFR-00258).
+
+        Inputs: none.
+        Outputs: its path, or "" when the user cancels.
+        """
+        return self.ask_folder("Choose the output folder")

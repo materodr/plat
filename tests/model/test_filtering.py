@@ -66,6 +66,24 @@ class FilteringTest(unittest.TestCase):
                           None, path_list])
         self.assertEqual(self.names(), [None] * 7)
 
+    @covers("LLFR-00115", "LLFR-00255")
+    def test_a_filter_without_an_index_waits(self) -> None:
+        """Its configurations are known, but not which models pass.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.assertEqual(
+            self.names(self.folder_str, "", self.filter_str)[4:],
+            [None] * 3)
+        self.assertEqual(
+            len(self.names(self.folder_str, "", self.filter_str)[0]), 4)
+        choice = FilterChoice("", "", self.filter_str, ("flap10",))
+        usable_choice, filter_data, problem_list = load_choice(choice)
+        self.assertEqual((usable_choice, problem_list), (choice, []))
+        self.assertEqual(list(filter_data.name_dict.values()),
+                         ["flap0", "flap10", "flap20"])
+
     @covers("LLFR-00034", "LLFR-00098", "LLFR-00099", "LLFR-00102",
             "LLFR-00124", "LLFR-00126")
     def test_the_index_and_the_folder_are_compared(self) -> None:
@@ -112,7 +130,8 @@ class FilteringTest(unittest.TestCase):
         """
         choice, _, problem_list = load_choice(FilterChoice(
             self.folder_str, self.filter_str, self.filter_str, ("flap0",)))
-        self.assertEqual(choice, FilterChoice(self.folder_str))
+        self.assertEqual(choice, FilterChoice(
+            self.folder_str, "", self.filter_str, ("flap0",)))
         self.assertEqual([path_str for path_str, _ in problem_list],
                          [self.filter_str])
         write_sample_filter(self.filter_str, [0.0], envelope_str="Mach")

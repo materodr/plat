@@ -3,9 +3,10 @@
 import html
 import os
 
-from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtCore import QPoint, QSize, Qt
 from PyQt6.QtGui import QResizeEvent
-from PyQt6.QtWidgets import QFrame, QLabel, QPushButton, QSizePolicy
+from PyQt6.QtWidgets import (
+    QAbstractItemView, QFrame, QLabel, QMenu, QPushButton, QSizePolicy)
 
 from view import theme
 from view.file_dialogs import FileDialogs
@@ -193,3 +194,51 @@ def thin_line() -> QFrame:
     line.setObjectName("thin_line")
     line.setFixedHeight(1)
     return line
+
+
+def add_remove_menu(list_view: QAbstractItemView, remove,
+                    is_selected=lambda item: item.isSelected()) -> None:
+    """Let the right button remove lines of a list (LLFR-00283).
+
+    Inputs:
+        list_view: a QListWidget or a QTreeWidget.
+        remove: a function without inputs, which removes the selected
+            lines.
+        is_selected: tells whether a line counts as selected.
+    Outputs: none.
+    """
+    def open_menu(position: QPoint) -> None:
+        """Open the menu at the mouse (LLFR-00283).
+
+        Inputs:
+            position: the place of the click in the list.
+        Outputs: none.
+        """
+        menu = remove_menu(list_view, position, remove, is_selected)
+        if menu is not None:
+            menu.popup(list_view.viewport().mapToGlobal(position))
+
+    list_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+    list_view.customContextMenuRequested.connect(open_menu)
+
+
+def remove_menu(list_view: QAbstractItemView, position: QPoint, remove,
+                is_selected):
+    """Create the menu of the line under the mouse (LLFR-00283).
+
+    Inputs:
+        list_view, remove, is_selected: see add_remove_menu.
+        position: the place of the click in the list.
+    Outputs: the QMenu, or None when there is no line there.
+    """
+    item = list_view.itemAt(position)
+    if item is None:
+        return None
+    if not is_selected(item):
+        # LLFR-00284: the menu is about the line that was clicked.
+        list_view.clearSelection()
+        item.setSelected(True)
+    menu = QMenu(list_view)
+    menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    menu.addAction("Remove", remove)
+    return menu
