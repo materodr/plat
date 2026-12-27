@@ -3,6 +3,7 @@
 import io
 import math
 import os
+import re
 import tempfile
 import unittest
 import zipfile
@@ -40,6 +41,60 @@ def write_definition_of(folder_str: str, variable_list: list) -> str:
     path_str = os.path.join(folder_str, "SummaryTableDefinition_a.mat")
     write_definition(path_str, variable_list)
     return path_str
+
+
+def written_outline(content_bytes: bytes) -> list:
+    """Read the outline that reportlab wrote in a PDF file.
+
+    It needs no PDF reader, so the test runs on every computer.
+
+    Inputs:
+        content_bytes: the content of the file.
+    Outputs: tuples (level, title, number of the page that it opens).
+    """
+    object_dict = {
+        int(number_bytes): text_bytes.decode("latin-1")
+        for number_bytes, text_bytes in re.findall(
+            rb"(\d+) 0 obj\s(.*?)endobj", content_bytes, re.DOTALL)}
+
+    def linked(text_str: str, key_str: str) -> int:
+        """Return the object that a key of another one names.
+
+        Inputs:
+            text_str: the text of that other object.
+            key_str: the key.
+        Outputs: the number of the object, or 0 without the key.
+        """
+        match = re.search(rf"/{key_str} \[? ?(\d+) 0 R", text_str)
+        return int(match[1]) if match else 0
+
+    catalog_str, = [text_str for text_str in object_dict.values()
+                    if "/Type /Catalog" in text_str]
+    kids_str = re.search(r"/Kids \[(.*?)\]", object_dict[
+        linked(catalog_str, "Pages")], re.DOTALL)[1]
+    page_list = [int(number_str) for number_str
+                 in re.findall(r"(\d+) 0 R", kids_str)]
+    result_list = []
+
+    def add_titles(number_i: int, level_i: int) -> None:
+        """Add a title, those below it and those after it.
+
+        Inputs:
+            number_i: the object of the title, or 0 for none.
+            level_i: its level.
+        Outputs: none.
+        """
+        while number_i:
+            text_str = object_dict[number_i]
+            result_list.append((
+                level_i, re.search(r"/Title \((.*)\)", text_str)[1],
+                page_list.index(linked(text_str, "Dest")) + 1))
+            add_titles(linked(text_str, "First"), level_i + 1)
+            number_i = linked(text_str, "Next")
+
+    add_titles(linked(object_dict[linked(catalog_str, "Outlines")],
+                      "First"), 0)
+    return result_list
 
 
 def pdf_outline(content_bytes: bytes) -> list:
@@ -168,12 +223,18 @@ class DocumentationTest(unittest.TestCase):
         write_results(self.root_str)
         content_bytes, = self.generate().file_dict.values()
         self.assertTrue(content_bytes.startswith(b"%PDF"))
-        outline_list = pdf_outline(content_bytes)
-        if outline_list is None:
-            self.skipTest("Qt can't read PDF files here")
+        # Each plot has its own page, and the first one opens its case.
+        outline_list = written_outline(content_bytes)
         self.assertEqual(outline_list, [
-            (0, "Introduction"), (0, "Index_i"), (1, "BL, Bode"),
-            (1, "BL, Nichols"), (1, "cmd, Step input"), 4])
+            (0, "Introduction", 1), (0, "Index_i", 2), (1, "BL, Bode", 2),
+            (1, "BL, Nichols", 3), (1, "cmd, Step input", 4)])
+        # The reader shows the navigation panel when it opens the file.
+        self.assertIn(b"/PageMode /UseOutlines", content_bytes)
+        qt_list = pdf_outline(content_bytes)
+        if qt_list is not None:
+            # A real PDF reader sees the same, where Qt has one.
+            self.assertEqual(qt_list, [
+                *(title_tuple[:2] for title_tuple in outline_list), 4])
 
     @covers("LLFR-00458", "LLFR-00459", "LLFR-00460", "LLFR-00461")
     def test_the_word_document(self) -> None:
