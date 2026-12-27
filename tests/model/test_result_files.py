@@ -45,8 +45,9 @@ class ResultFilesTest(unittest.TestCase):
             for name_str in (
                     "Siso_Matrix_top.mat", "a/Siso_Matrix_a.mat",
                     "a/BL_Bode_Dec-27-2026_13h05.png", "a/BL_Poles_map.png",
-                    "a/.DS_Store", "b/PartialKPIMatrix_b.mat",
-                    "b/AnalysisData_b.mat", "b/photo.png", "b/Index_b.mat",
+                    "a/.DS_Store", "b/photo.png",
+                    "b/PartialKPIMatrix_b_2_Dec-27-2026_13h05.mat",
+                    "b/AnalysisData_b_Dec-27-2026_13h05.mat", "b/Index_b.mat",
                     "c/BL_Nichols.png", "a/deep/Siso_Matrix_x.mat"):
                 path_str = os.path.join(root_str, name_str)
                 os.makedirs(os.path.dirname(path_str), exist_ok=True)
@@ -55,11 +56,12 @@ class ResultFilesTest(unittest.TestCase):
             self.assertEqual([os.path.relpath(path_str, root_str)
                               .replace(os.sep, "/")
                               for path_str in path_list], [
-                "a/BL_Bode_Dec-27-2026_13h05.png", "a/BL_Poles_map.png",
-                "a/Siso_Matrix_a.mat", "b/AnalysisData_b.mat",
-                "b/PartialKPIMatrix_b.mat"])
+                "a/BL_Bode_Dec-27-2026_13h05.png", "a/Siso_Matrix_a.mat",
+                "b/AnalysisData_b_Dec-27-2026_13h05.mat",
+                "b/PartialKPIMatrix_b_2_Dec-27-2026_13h05.mat"])
             for path_str in path_list:
                 os.unlink(path_str)
+            os.unlink(os.path.join(root_str, "a/BL_Poles_map.png"))
             remove_empty_folders(path_list)
             self.assertTrue(os.path.isdir(os.path.join(root_str, "a")))
             os.unlink(os.path.join(root_str, "a/deep/Siso_Matrix_x.mat"))
@@ -67,6 +69,26 @@ class ResultFilesTest(unittest.TestCase):
             remove_empty_folders(path_list)
             self.assertEqual(sorted(os.listdir(root_str)),
                              ["Siso_Matrix_top.mat", "b", "c"])
+
+    @covers("LLFR-00408")
+    def test_the_files_of_the_user_stay(self) -> None:
+        """A name that an execution never gives isn't cleared.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        date_str = "_Dec-27-2026_13h05"
+        with tempfile.TemporaryDirectory() as root_str:
+            os.makedirs(os.path.join(root_str, "a"))
+            for name_str in (
+                    f"Siso_Matrix_a{date_str}.mat", "Siso_Matrix_a.mat",
+                    "my_Bode_from_flight_test.png",
+                    "AnalysisData_flight_test.mat"):
+                open(os.path.join(root_str, "a", name_str), "w").close()
+            self.assertEqual(
+                [os.path.basename(path_str)
+                 for path_str in find_results(root_str)],
+                ["Siso_Matrix_a.mat", f"Siso_Matrix_a{date_str}.mat"])
 
 
 if __name__ == "__main__":

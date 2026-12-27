@@ -57,6 +57,7 @@ class ExecutionController:
             after a stop.
         folder_index_dict: the indexes that this execution created, by
             the path of their folder (LLFR-00421).
+        written_set: the paths of the results that it gave (LLFR-00429).
         run_i: the number of the current run. What an earlier run still
             gives is ignored.
     """
@@ -78,6 +79,7 @@ class ExecutionController:
         self.is_stopped_b = False
         self.run_i = 0
         self.folder_index_dict = {}
+        self.written_set = set()
         self.reuse_tuple = ()
         self.disabled_tuple = ()
         self.replaced_count_i = session_controller.replaced_count_i
@@ -237,6 +239,7 @@ class ExecutionController:
         if not continues_b:
             # LLFR-00421: another execution reads the models again.
             self.folder_index_dict = {}
+            self.written_set = set()
         self.run_i += 1
         self.is_running_b = True
         self.is_stopped_b = False
@@ -251,11 +254,10 @@ class ExecutionController:
             old_progress_dict: the progress before the click on play.
         Outputs: True when the execution can start (LLFR-00411).
         """
-        # LLFR-00412: what the other cases show as done stays there.
+        # LLFR-00412: what the other cases show stays there.
         kept_set = set()
         for case, progress in old_progress_dict.items():
-            if (case not in run_list
-                    and progress.state_str in (DONE_STR, FAILED_STR)):
+            if case not in run_list:
                 kept_set |= files_of_run(progress.matrix_path_tuple,
                                          progress.date_str)
         # HLFR-00137: empty while the reuse is unticked.
@@ -336,6 +338,10 @@ class ExecutionController:
             self.run_next()
             return
         if error is not None:
+            # LLFR-00412: a manager before the one that failed has a file.
+            self.set_progress(case, dataclasses.replace(
+                self.progress_dict[case], matrix_path_tuple=getattr(
+                    error, "created_path_tuple", ())))
             self.case_failed(case, error)
             return
         # LLFR-00424: its analyses wait for the other SISO matrices.
@@ -358,7 +364,7 @@ class ExecutionController:
             progress, state_str=RUNNING_STR, date_str=date_str))
         self.run_step(case, run_analyses(
             case, progress.matrix_path_tuple, self.session().options,
-            date_str, self.folder_index_dict))
+            date_str, self.folder_index_dict, self.written_set))
 
     def run_step(self, case: Case, step_iterator) -> None:
         """Analyse one more SISO system (LLFR-00357).

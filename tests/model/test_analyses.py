@@ -146,6 +146,49 @@ class AnalysesTest(unittest.TestCase):
             self.assertTrue(all(math.isnan(value) for value in kpis_of(
                 "Step input", matrix_tuple)))
 
+    @covers("LLFR-00367", "LLFR-00368")
+    def test_the_step_kpis_of_fast_and_slow_modes(self) -> None:
+        """A slow mode hides neither the peak nor the rise.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        # 95% of a mode of 4 rad/s and damping 0.2, 5% of a slow one.
+        for slow_rads in (0.005, 0.001):
+            a_array = np.array([[-1.6, -16.0, 0.0], [1.0, 0.0, 0.0],
+                                [0.0, 0.0, -slow_rads]])
+            overshoot_f, _, rise_s = kpis_of("Step input", (
+                a_array, [1.0, 0.0, 1.0], [0.0, 15.2, 0.05 * slow_rads],
+                0.0))
+            self.assertAlmostEqual(overshoot_f, 45.04, delta=0.5)
+            self.assertAlmostEqual(rise_s, 0.314, delta=0.005)
+
+    @covers("LLFR-00368")
+    def test_the_rise_time_of_equal_filters(self) -> None:
+        """Four filters 1 / (s + 1) in series have one repeated pole.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        a_array = np.diag([-1.0] * 4) + np.diag([1.0] * 3, 1)
+        self.assertAlmostEqual(kpis_of("Step input", (
+            a_array, [0.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 0.0], 0.0))[2],
+            4.936, places=2)
+
+    @covers("LLFR-00364")
+    def test_the_margins_at_special_frequencies(self) -> None:
+        """One at zero frequency and one exactly at a sample.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        # 2 / (s - 1): half of the gain takes the pole to zero.
+        self.assertAlmostEqual(
+            kpis_of("Bode", system_of([2.0], [1.0, -1.0]))[0],
+            -20 * math.log10(2), places=3)
+        self.assertAlmostEqual(
+            kpis_of("Bode", system_of([1.0], [1.0, 0.0]))[3], 1.0, places=6)
+
     @covers("LLFR-00352", "LLFR-00373")
     def test_unusual_systems(self) -> None:
         """A gain, a mode without damping and wrong matrices.
@@ -333,7 +376,7 @@ class AnalysisManagerTest(unittest.TestCase):
                 ("BL", "Bode"), ("cmd", "Step input"), ("BL", "Poles map"))))
         self.assertEqual(list(run_analyses(
             case, (self.path_str,), ExecutionOptions(True, True),
-            DATE_STR, {})), [1, 2])
+            DATE_STR, {}, set())), [1, 2])
         self.assertEqual(sorted(os.listdir(self.folder_str)), [
             f"AnalysisData_one{DATE_STR}.mat", f"BL_Bode{DATE_STR}.png",
             f"BL_Poles_map{DATE_STR}.png",
@@ -376,7 +419,7 @@ class AnalysisManagerTest(unittest.TestCase):
                 (ExecutionOptions(saves_plots_b=True),
                  [f"BL_Bode{DATE_STR}.png"])):
             list(run_analyses(case, (self.path_str,), options,
-                              DATE_STR, {}))
+                              DATE_STR, {}, set()))
             self.assertEqual(sorted(os.listdir(self.folder_str)),
                              sorted(name_list + always_list))
             for name_str in name_list:
@@ -395,7 +438,7 @@ class AnalysisManagerTest(unittest.TestCase):
         self.assertEqual(
             list(run_analyses(
                 case, (self.path_str,) * 2, ExecutionOptions(True),
-                DATE_STR, {})), [1, 2])
+                DATE_STR, {}, set())), [1, 2])
         self.assertEqual(sorted(
             name_str for name_str in os.listdir(self.folder_str)
             if name_str.endswith(".png")), [

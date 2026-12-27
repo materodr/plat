@@ -23,6 +23,14 @@ LOCAL_COUNT_I = 15
 # How much of the biggest mode is still seen in a time response.
 SMALL_SHARE_F = 0.002
 UNSTABLE_GROWTH_F = 100.0
+# How near its final value a response ends, as a share of its size.
+SETTLED_SHARE_F = 0.01
+# LLFR-00368: the time between two points of the KPIs is this share of
+# 1 / |pole| of the fastest mode that is still seen, for so many points.
+KPI_STEP_SHARE_F = 0.05
+KPI_SEEN_SHARE_F = 1e-4
+KPI_FINE_COUNT_I = 20000
+KPI_BLOCK_COUNT_I = 50
 
 
 @dataclasses.dataclass(frozen=True)
@@ -301,7 +309,90 @@ class LinearSystem:
         limit_f = SMALL_SHARE_F * (share_array.max() or 1.0)
         settle_array = np.log(np.maximum(
             share_array / limit_f, 1.0)) / decay_array
-        return float(max(settle_array.max(), 1.0 / decay_array.max()))
+        return self.settled_duration(
+            float(max(settle_array.max(), 1.0 / decay_array.max())))
+
+    def settled_duration(self, duration_s: float) -> float:
+        """Lengthen a time response that hasn't settled (LLFR-00368).
+
+        Equal poles settle later than each one of them alone.
+
+        Inputs:
+            duration_s: the time in seconds that the modes need alone.
+        Outputs: that time or, when the step response is still far from
+            its final value, a longer one.
+        """
+        final_f = self.final_value()
+        if not math.isfinite(final_f):
+            return duration_s
+        for _ in range(20):
+            # The second half shows whether it stays there.
+            step_array = self.step_values(duration_s / 8.0, np.append(
+                np.zeros(self.b_array.size), 1.0), 16)[1]
+            limit_f = SETTLED_SHARE_F * max(abs(final_f),
+                                            np.abs(step_array).max())
+            if (np.abs(step_array[7:] - final_f) <= limit_f).all():
+                break
+            duration_s *= 1.5
+        return duration_s
+
+    def step_values(self, step_s: float, state_array,
+                    count_i: int) -> tuple:
+        """Go on with a step response (LLFR-00368).
+
+        Inputs:
+            step_s: the time in seconds between two points.
+            state_array: the states, and then the input, which is 1.
+            count_i: the number of points.
+        Outputs: a tuple (states and input at the end, output at each
+            point), exact at the points.
+        """
+        size_i = self.b_array.size
+        full_array = np.zeros((size_i + 1, size_i + 1))
+        full_array[:size_i, :size_i] = self.a_array
+        full_array[:size_i, size_i] = self.b_array
+        step_array = scipy.linalg.expm(full_array * step_s)
+        output_array = np.append(self.c_array, self.d_f)
+        value_array = np.zeros(count_i)
+        for point_i in range(count_i):
+            state_array = step_array @ state_array
+            value_array[point_i] = output_array @ state_array
+        return state_array, value_array
+
+    def fine_step_response(self, duration_s: float) -> tuple:
+        """Compute the step response for its KPIs (LLFR-00367, LLFR-00368).
+
+        Its points are near each other while a fast mode is seen, so that
+        a slow mode, which makes the response long, doesn't hide it.
+
+        Inputs:
+            duration_s: how long it is, in seconds.
+        Outputs: a tuple (times in seconds, values).
+        """
+        state_array = np.append(np.zeros(self.b_array.size), 1.0)
+        time_list, value_list = [np.zeros(1)], [np.array([self.d_f])]
+        if not self.b_array.size:
+            return np.array([0.0, duration_s]), np.full(2, self.d_f)
+        pole_array, share_array = self.modes()
+        limit_f = KPI_SEEN_SHARE_F * max(abs(self.final_value()), 1e-300)
+        time_s, point_i = 0.0, 0
+        while time_s < duration_s * (1.0 - 1e-9):
+            # Without the clip, a decayed mode would only give zeros.
+            seen_array = np.greater(share_array * np.exp(np.clip(
+                pole_array.real * time_s, -700.0, 0.0)), limit_f)
+            step_s = duration_s / SAMPLE_COUNT_I
+            if point_i < KPI_FINE_COUNT_I and seen_array.any():
+                step_s = min(step_s, KPI_STEP_SHARE_F / max(
+                    np.abs(pole_array[seen_array]).max(), ZERO_LIMIT_RADS))
+            count_i = min(KPI_BLOCK_COUNT_I,
+                          math.ceil((duration_s - time_s) / step_s))
+            state_array, value_array = self.step_values(
+                step_s, state_array, count_i)
+            time_list.append(time_s + step_s * np.arange(1, count_i + 1))
+            value_list.append(value_array)
+            time_s += step_s * count_i
+            point_i += count_i
+        return np.concatenate(time_list), np.concatenate(value_list)
 
     def is_unstable(self) -> bool:
         """Tell whether a pole makes the response grow (LLFR-00369).
@@ -348,7 +439,16 @@ def crossings(value_function, frequency_array, value_array) -> list:
     Outputs: the frequencies in rad/s, refined between the samples.
     """
     frequency_list = []
-    for place_i in np.nonzero(np.diff(np.sign(value_array)))[0]:
+    sign_array = np.sign(value_array)
+    for place_i in np.nonzero(np.diff(sign_array))[0]:
+        if not sign_array[place_i + 1]:
+            # The curve is exactly at zero in a sample.
+            frequency_list.append(float(frequency_array[place_i + 1]))
+            continue
+        if not sign_array[place_i]:
+            if float(frequency_array[place_i]) not in frequency_list:
+                frequency_list.append(float(frequency_array[place_i]))
+            continue
         low_f, high_f = np.log(frequency_array[place_i:place_i + 2])
         if value_function(math.exp(low_f)) * value_function(
                 math.exp(high_f)) >= 0:
@@ -377,6 +477,13 @@ def lowest_gain_margin(response: FrequencyResponse) -> tuple:
         if value.real < 0:
             margin_list.append((-20.0 * math.log10(abs(value)),
                                 frequency_rads))
+    # The curve also crosses the axis at 0 rad/s, unless it has a pole or
+    # a zero there, which makes the gain change with the frequency.
+    low_rads = float(response.frequency_array[0])
+    near, nearer = system.evaluate([1e-2 * low_rads, 1e-3 * low_rads])
+    if (nearer.real < 0
+            and abs(abs(near) - abs(nearer)) < 1e-3 * abs(nearer)):
+        margin_list.append((-20.0 * math.log10(abs(nearer)), 0.0))
     return min(margin_list, key=lambda margin_tuple: abs(margin_tuple[0]),
                default=(math.inf, math.nan))
 

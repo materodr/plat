@@ -34,6 +34,25 @@ ANALYSIS_ROW_STR = "analysis"
 CONTENT_ROW_TUPLE = (FOLDER_ROW_STR, MANAGER_ROW_STR, ANALYSIS_ROW_STR)
 
 
+class MatrixProblem(FileProblem):
+    """Why the SISO matrices of a case can't be created (LLFR-00329).
+
+    Inputs:
+        reason_str: the reason.
+        created_path_tuple: the paths of those that were (LLFR-00412).
+    """
+
+    def __init__(self, reason_str: str, created_path_tuple: tuple) -> None:
+        """Keep the paths beside the reason (LLFR-00412).
+
+        Inputs:
+            reason_str, created_path_tuple: see the class.
+        Outputs: none.
+        """
+        super().__init__(reason_str)
+        self.created_path_tuple = created_path_tuple
+
+
 @dataclasses.dataclass(frozen=True)
 class MatrixPart:
     """What one manager gives to the SISO matrix of a case.
@@ -134,15 +153,21 @@ def file_names(folder_name_str: str, part_list: list) -> list:
     start_str = MATRIX_PREFIX_STR + folder_name_str
     if len(part_list) == 1:
         return [f"{start_str}.mat"]
+    plain_list = [f"{start_str}_{base_name(part.manager_path_str)}"
+                  for part in part_list]
+    # Most systems see no difference between "m" and "M".
+    taken_set = {plain_str.lower() for plain_str in plain_list}
     name_list = []
-    for part in part_list:
-        name_str = f"{start_str}_{base_name(part.manager_path_str)}"
-        # Two managers of different folders may share a name.
-        count_i = sum(base_name(other.manager_path_str)
-                      == base_name(part.manager_path_str)
-                      for other in part_list[:len(name_list)])
-        name_list.append(name_str + (f"_{count_i + 1}" if count_i else "")
-                         + ".mat")
+    for place_i, name_str in enumerate(plain_list):
+        if name_str.lower() in (other_str.lower() for other_str
+                                in plain_list[:place_i]):
+            # Two managers of different folders may share a name.
+            number_i = 2
+            while f"{name_str}_{number_i}".lower() in taken_set:
+                number_i += 1
+            name_str += f"_{number_i}"
+            taken_set.add(name_str.lower())
+        name_list.append(name_str + ".mat")
     return name_list
 
 
@@ -452,18 +477,21 @@ def create_matrices(link, output_path_str: str, case: Case,
         date_str: when the case started (LLFR-00407).
     Outputs: the paths of the files. Raises MatlabProblem when MATLAB
         can't be started (LLFR-00331), and FileProblem with the reason
-        when the case fails (LLFR-00329).
+        (a MatrixProblem once files may exist) when the case fails
+        (LLFR-00329).
     """
     if not os.path.isdir(output_path_str):
         raise FileProblem(
             f"The output folder {output_path_str} doesn't exist.")
     model_path_list = case_models(case.choice)
     path_list = target_paths(output_path_str, case, date_str)
-    for part, path_str in zip(parts_of(case), path_list):
+    for place_i, (part, path_str) in enumerate(
+            zip(parts_of(case), path_list)):
         try:
             link.create_siso_matrix(part, model_path_list, path_str)
         except (OSError, FileProblem) as error:
-            raise FileProblem(
+            raise MatrixProblem(
                 f"{os.path.basename(part.manager_path_str)}: "
-                f"{reason_of(error)}") from error
+                f"{reason_of(error)}", tuple(path_list[:place_i])
+            ) from error
     return tuple(path_list)

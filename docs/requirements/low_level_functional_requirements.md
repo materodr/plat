@@ -1478,7 +1478,9 @@ On an analysis of a case, the option of the menu that removes the selected cases
 *Parent: HLFR-00133, HLFR-00109*
 
 ### LLFR-00403 Case without one of its analyses
-When the user removes an analysis from a case, the case must wait for the execution again.
+When the user removes an analysis from a case, the case must wait for the execution again, except when it becomes equal to another case of the list.
+
+Note: Only one of the two equal cases stays (LLFR-00267), with the state of the other case.
 
 *Parent: HLFR-00133, HLFR-00099*
 
@@ -1611,9 +1613,9 @@ While the execution can't start (LLFR-00296), the play button must look unavaila
 *Parent: HLFR-00104*
 
 ### LLFR-00408 Files that can be cleared
-The app must count as files of earlier executions only the SISO matrices, the partial KPI matrices, the analysis data and the PNG files of the analyses that are in the subfolders of the output folder.
+The app must count as files of earlier executions only the SISO matrices, the partial KPI matrices, the analysis data and the PNG files of the analyses that are in the subfolders of the output folder with the names that an execution gives.
 
-Note: The app knows them by their names.
+Note: These names have the name of the subfolder after the prefix of a `.mat` file, and a date at the end. Only a SISO matrix can have no date (LLFR-00318).
 
 *Parent: HLFR-00136*
 
@@ -1633,7 +1635,7 @@ When the user cancels the question about the files of earlier executions, the ap
 *Parent: HLFR-00136*
 
 ### LLFR-00412 Files of the cases that don't run again
-The app must keep the files of the ended cases that don't run again, whatever the user answers.
+The app must keep the files of the cases of the list that don't run now, whatever the user answers.
 
 *Parent: HLFR-00136*
 
@@ -1773,6 +1775,11 @@ The app must take the models of a case from its model folder, index file and env
 
 ### LLFR-00306 Invalid SISO matrix
 When the method `get_siso_models` fails or returns something other than a cell matrix with one row for each model and one column for each SISO system, besides their names, the case must fail.
+
+*Parent: HLFR-00112, HLFR-00105*
+
+### LLFR-00428 Names in the SISO matrix
+When the first column or the first row of the matrix that `get_siso_models` returns has other names, or another order, than the linear models and the SISO systems that the app asked for, the case must fail.
 
 *Parent: HLFR-00112, HLFR-00105*
 
@@ -1983,9 +1990,16 @@ The execution must save the results of the analyses in the folder of the SISO ma
 *Parent: HLFR-00122, HLFR-00113*
 
 ### LLFR-00359 Name of the partial KPI matrix file
-The name of the file of a partial KPI matrix must be `PartialKPIMatrix_` followed by what the name of its SISO matrix file has between `Siso_Matrix_` and the date.
+The name of the file of a partial KPI matrix must be `PartialKPIMatrix_` followed by what the name of its SISO matrix file has between `Siso_Matrix_` and the date, and by the date of LLFR-00407.
 
 *Parent: HLFR-00122*
+
+### LLFR-00429 Results of cases with the same SISO matrix
+When another case of the same execution already has the name of a file of KPIs or of analysis data, the app must add a number before the date in the new name.
+
+Note: For example, two cases with different analyses that reuse the same SISO matrix at the low level.
+
+*Parent: HLFR-00122, HLFR-00129*
 
 ### LLFR-00360 Name of the partial KPI matrix
 The partial KPI matrix must have the name `partial_kpi_matrix` in its file.
@@ -2053,7 +2067,7 @@ When the index file of a case can't be read for the subindex, the case must fail
 ### LLFR-00364 Lowest margin
 The lowest margin must be the one with the smallest absolute value among all the crossings of the curve, with its sign.
 
-Note: A negative gain margin is a decrease of the gain, and a negative phase margin is a lead.
+Note: A negative gain margin is a decrease of the gain, and a negative phase margin is a lead. A curve that starts on the negative real axis crosses it at 0 rad/s.
 
 *Parent: HLFR-00124*
 
@@ -2075,6 +2089,8 @@ The overshoot must be how much the highest value of the response exceeds its fin
 ### LLFR-00368 Rise time
 The rise time must be the time that the response takes from 10% to 90% of its final value.
 
+Note: The app calculates the KPIs of the step with more points than the analysis data has, because a slow mode makes the response long and would hide a fast one.
+
 *Parent: HLFR-00125*
 
 ### LLFR-00369 Time to double
@@ -2090,7 +2106,7 @@ Note: For example, the time to double of a stable system, and the overshoot and 
 *Parent: HLFR-00125*
 
 ### LLFR-00371 Analysis data file
-The execution must save the time and frequency responses of each SISO matrix in a `.mat` file whose name is `AnalysisData_` followed by what the name of its SISO matrix file has between `Siso_Matrix_` and the date.
+The execution must save the time and frequency responses of each SISO matrix in a `.mat` file whose name is `AnalysisData_` followed by what the name of its SISO matrix file has between `Siso_Matrix_` and the date, and by the date of LLFR-00407.
 
 Note: pitangas_plot opens it. The owner asked for it on 2026-12-27.
 
@@ -2111,7 +2127,7 @@ Note: pitangas_plot refuses a file with signals of different lengths.
 *Parent: HLFR-00129*
 
 ### LLFR-00374 Name of a PNG file
-The name of the PNG file of a plot must be the title of its column of KPIs (LLFR-00361), followed by the name of the manager when the case has several.
+The name of the PNG file of a plot must be the title of its column of KPIs (LLFR-00361), followed by the name of the manager when the case has several, and by the date of LLFR-00407.
 
 *Parent: HLFR-00128*
 

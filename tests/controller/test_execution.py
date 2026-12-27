@@ -1093,6 +1093,91 @@ class ExecutionTest(unittest.TestCase):
         self.controller.disable_cases([0], False)
         self.assertEqual(self.reused(), [True, True])
 
+    @covers("LLFR-00301", "LLFR-00321", "LLFR-00359", "LLFR-00429")
+    def test_two_cases_that_reuse_one_matrix(self) -> None:
+        """Each one keeps its own partial KPI matrix.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(self.name_list[0]))
+        self.run_all()
+        self.controller.remove_cases([0])
+        for analysis_str in ("Bode", "Nichols"):
+            self.add(self.choice(self.name_list[0]),
+                     ("a.m", "BL", analysis_str))
+        self.assertEqual(self.reused_at(LOW_LEVEL_STR), [True, True])
+        self.date_str = "_Jan-02-2027_00h00"
+        self.run_all()
+        self.assertEqual(self.states(), [DONE_STR] * 2)
+        title_list = [rows[0][1:] for rows
+                      in self.kpi_rows("partial_kpi_matrix")]
+        self.assertIn(["BL_Bode"], title_list)
+        self.assertIn(["BL_Nichols"], title_list)
+
+    @covers("LLFR-00310", "LLFR-00327")
+    def test_the_managers_of_similar_names(self) -> None:
+        """The number of a repeated name isn't that of another manager.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(self.name_list[0]), ("m_2.m", "BL", "Bode"),
+                 ("x/m.m", "BL", "Bode"), ("y/m.m", "BL", "Bode"))
+        self.run_all()
+        self.assertEqual(len(self.saved_names()), 3)
+
+    @covers("LLFR-00412")
+    def test_the_files_of_a_failed_case_stay(self) -> None:
+        """Also the SISO matrix of the manager that didn't fail.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(self.name_list[0]), ("a.m", "BL", "Bode"),
+                 ("fails.m", "BL", "Bode"))
+        self.run_all()
+        old_list = self.all_names()
+        self.assertEqual(len(old_list), 1)
+        self.add(self.choice(self.name_list[1]))
+        self.view.ask_old_files.return_value = "clear"
+        self.run_all()
+        self.assertTrue(set(old_list) < set(self.all_names()))
+
+    @covers("LLFR-00412")
+    def test_the_matrix_of_a_disabled_case_stays(self) -> None:
+        """It is still shown as reused, so it isn't cleared.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(*self.name_list[:2]))
+        self.run_all()
+        self.controller.remove_cases([0, 1])
+        self.add(self.choice(*self.name_list[:2]))
+        self.controller.set_reuse(True)
+        self.assertEqual(self.reused(), [True, True])
+        self.controller.disable_cases([1], True)
+        self.date_str = "_Jan-02-2027_00h00"
+        self.view.ask_old_files.return_value = "clear"
+        self.run_all()
+        path_str, = list(self.controller.progress_dict.values())[
+            1].matrix_path_tuple
+        self.assertTrue(os.path.exists(path_str))
+
+    @covers("LLFR-00403")
+    def test_a_case_that_becomes_equal_to_a_done_one(self) -> None:
+        """The one that is left keeps its results.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(self.name_list[0]), ("a.m", "BL", "Bode"))
+        self.run_all()
+        self.add(self.choice(self.name_list[0]))
+        self.controller.remove_analysis(1, 1)
+        self.assertEqual(self.states(), [DONE_STR])
+
     @covers("LLFR-00390", "LLFR-00287", "LLFR-00301")
     def test_a_case_without_png_files(self) -> None:
         """It is done, with the check mark of the SISO matrix only.

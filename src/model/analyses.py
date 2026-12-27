@@ -210,14 +210,18 @@ class StepAnalysis(TimeAnalysis):
         """
         overshoot_f = rise_time_s = time_to_double_s = math.nan
         final_f = response.system.final_value()
-        size_f = np.abs(response.value_array).max()
+        # LLFR-00373: the samples of the data can be too far apart.
+        time_array, value_array = response.time_array, response.value_array
+        if math.isfinite(final_f):
+            time_array, value_array = response.system.fine_step_response(
+                float(time_array[-1]))
+        size_f = np.abs(value_array).max()
         # A final value of zero has no percentages.
         if math.isfinite(final_f) and abs(final_f) > 1e-6 * size_f:
-            share_array = response.value_array / final_f
+            share_array = value_array / final_f
             overshoot_f = 100.0 * max(float(share_array.max()) - 1.0, 0.0)
-            rise_time_s = (first_time(response.time_array, share_array, 0.9)
-                           - first_time(response.time_array, share_array,
-                                        0.1))
+            rise_time_s = (first_time(time_array, share_array, 0.9)
+                           - first_time(time_array, share_array, 0.1))
         growth_f = float(response.system.pole_array.real.max(initial=0.0))
         if growth_f > ZERO_LIMIT_RADS:
             time_to_double_s = math.log(2.0) / growth_f

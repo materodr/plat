@@ -87,6 +87,7 @@ function create_siso_matrix(file,request)
             'return a cell matrix with one row for each linear model and ' ...
             'one column for each SISO system, besides their names.']);
     end
+    check_names(siso_matrix,models,siso_names);
     information = reshape(cellstr(request.information),2,[])';
     a_b_c_d_matrix = read_numbers(siso_matrix,models,siso_names);
     [names,types] = read_siso_models(request.manager);
@@ -99,6 +100,25 @@ function create_siso_matrix(file,request)
     siso_types = [siso_names(:) types(places)];
     save(file,'information','siso_matrix','a_b_c_d_matrix', ...
         'siso_types','-mat','-v7');
+end
+
+function check_names(siso_matrix,models,siso_names)
+% Another order would give the results to the wrong model or system.
+    [~,names,extensions] = cellfun(@fileparts,models(:), ...
+        'UniformOutput',false);
+    try
+        is_right = isequal(cellstr(string(siso_matrix(2:end,1))), ...
+            strcat(names,extensions)) && isequal( ...
+            cellstr(string(siso_matrix(1,2:end)))',siso_names(:));
+    catch
+        is_right = false;
+    end
+    if ~is_right
+        error('plat:manager',['Its method get_siso_models doesn''t ' ...
+            'return the file names of the linear models in the first ' ...
+            'column and the names of the SISO systems in the first row, ' ...
+            'in the order in which plat asked for them.']);
+    end
 end
 
 function a_b_c_d_matrix = read_numbers(siso_matrix,models,siso_names)

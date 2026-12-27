@@ -20,7 +20,7 @@ DATE_PATTERN = re.compile(
 # the SISO system.
 PLOT_PATTERN = re.compile(
     r"_(Step_input|Ramp_input|Bode|Nichols|Poles_map|Pole_zero_map)"
-    r"(_.*)?\.png$")
+    r"(_.*)?$")
 # Files that the operating systems leave in the folders that they show.
 SYSTEM_FILE_SET = {".DS_Store", "Thumbs.db", "desktop.ini"}
 
@@ -75,17 +75,25 @@ def with_date(path_str: str, date_str: str) -> str:
     return start_str + date_str + extension_str
 
 
-def is_result(name_str: str) -> bool:
+def is_result(folder_name_str: str, name_str: str) -> bool:
     """Tell whether an execution gives names like this one (LLFR-00408).
 
     Inputs:
-        name_str: the name of a file.
+        folder_name_str: the name of the subfolder of the file.
+        name_str: the name of the file.
     Outputs: True for a SISO matrix, the KPIs, the data and a plot.
     """
-    if name_str.lower().endswith(".mat"):
-        return name_str.startswith(
-            (MATRIX_PREFIX_STR, KPI_PREFIX_STR, DATA_PREFIX_STR))
-    return PLOT_PATTERN.search(name_str) is not None
+    start_str, extension_str = os.path.splitext(without_date(name_str))
+    has_date_b = bool(date_of(name_str))
+    if extension_str.lower() == ".png":
+        return has_date_b and PLOT_PATTERN.search(start_str) is not None
+    # LLFR-00318: only a SISO matrix of an earlier version has no date.
+    prefix_tuple = ((MATRIX_PREFIX_STR, KPI_PREFIX_STR, DATA_PREFIX_STR)
+                    if has_date_b else (MATRIX_PREFIX_STR,))
+    # The name of the manager or a number may come after the subfolder.
+    return extension_str.lower() == ".mat" and any(
+        f"{start_str}_".startswith(f"{prefix_str}{folder_name_str}_")
+        for prefix_str in prefix_tuple)
 
 
 def find_results(output_path_str: str) -> list:
@@ -108,7 +116,8 @@ def find_results(output_path_str: str) -> list:
         except OSError:
             continue
         result_list = [
-            name_str for name_str in name_list if is_result(name_str)
+            name_str for name_str in name_list
+            if is_result(folder_str, name_str)
             and os.path.isfile(os.path.join(folder_path_str, name_str))]
         # A PNG file alone may be of another program: an execution always
         # leaves a .mat file beside its plots.
