@@ -226,15 +226,16 @@ def column_title(siso_name_str: str, analysis_name_str: str) -> str:
     return f"{siso_name_str}_{re.sub('[ -]', '_', analysis_name_str)}"
 
 
-def result_paths(matrix_path_str: str, date_str: str,
-                 written_set: set) -> list:
+def result_paths(matrix_path_str: str, date_str: str, case: Case,
+                 written_dict: dict) -> list:
     """Name the two files of results (LLFR-00358, LLFR-00359, LLFR-00371).
 
     Inputs:
         matrix_path_str: the path of the SISO matrix file.
         date_str: when the case started (LLFR-00407).
-        written_set: the paths that this execution already gave. The new
-            ones are added to it.
+        case: the case of the results.
+        written_dict: the case of each path that this execution already
+            gave. The new ones are added to it.
     Outputs: the paths of the partial KPI matrix and of the analysis data,
         in the same folder.
     """
@@ -247,8 +248,10 @@ def result_paths(matrix_path_str: str, date_str: str,
         path_list = [os.path.join(folder_str, with_date(
             f"{prefix_str}{end_str}{number_str}.mat", date_str))
             for prefix_str in (KPI_PREFIX_STR, DATA_PREFIX_STR)]
-        if written_set.isdisjoint(path_list):
-            written_set.update(path_list)
+        # After a stop, a case may write its own files again.
+        if all(written_dict.get(path_str, case) == case
+               for path_str in path_list):
+            written_dict.update(dict.fromkeys(path_list, case))
             return path_list
         number_i += 1
 
@@ -279,7 +282,7 @@ def index_of(case: Case, folder_index_dict: dict) -> ModelIndex:
 
 def run_analyses(case: Case, matrix_path_tuple: tuple,
                  options: ExecutionOptions, date_str: str,
-                 folder_index_dict: dict, written_set: set):
+                 folder_index_dict: dict, written_dict: dict):
     """Run the analyses of a case, one SISO system at a time.
 
     Inputs:
@@ -289,7 +292,7 @@ def run_analyses(case: Case, matrix_path_tuple: tuple,
             (LLFR-00301).
         date_str: when the case started (LLFR-00407).
         folder_index_dict: see index_of.
-        written_set: see result_paths.
+        written_dict: see result_paths.
     Outputs: a generator that gives, after each SISO system, how many are
         analysed (LLFR-00338). Before it ends, it writes the partial KPI
         matrix and the analysis data. Raises OSError and FileProblem when
@@ -322,7 +325,7 @@ def run_analyses(case: Case, matrix_path_tuple: tuple,
             yield analysed_i
     for manager, path_str in manager_list:
         kpi_path_str, data_path_str = result_paths(path_str, date_str,
-                                                   written_set)
+                                                   case, written_dict)
         write_file(kpi_path_str,
                    mat_file_bytes({
                        KPI_MATRIX_NAME_STR: manager.partial_kpi_matrix(),

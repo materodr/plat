@@ -374,6 +374,13 @@ class LinearSystem:
         if not self.b_array.size:
             return np.array([0.0, duration_s]), np.full(2, self.d_f)
         pole_array, share_array = self.modes()
+        # Equal poles have no share of their own: they count as seen.
+        distance_array = np.abs(pole_array[:, None] - pole_array)
+        np.fill_diagonal(distance_array, np.inf)
+        equal_array = np.less(distance_array.min(axis=1),
+                              1e-3 * np.abs(pole_array))
+        share_array = np.where(equal_array, 100.0 * max(
+            share_array.max(), abs(self.final_value())), share_array)
         limit_f = KPI_SEEN_SHARE_F * max(abs(self.final_value()), 1e-300)
         time_s, point_i = 0.0, 0
         while time_s < duration_s * (1.0 - 1e-9):

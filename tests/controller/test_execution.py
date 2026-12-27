@@ -1115,6 +1115,24 @@ class ExecutionTest(unittest.TestCase):
         self.assertIn(["BL_Bode"], title_list)
         self.assertIn(["BL_Nichols"], title_list)
 
+    @covers("LLFR-00429")
+    def test_a_stop_while_the_results_are_written(self) -> None:
+        """The same case takes its own names again.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(self.name_list[0]), ("a.m", "BL", "Bode"))
+        self.controller.start_execution()
+        self.run_task()
+        self.run_task()
+        self.controller.stop_execution()
+        # The step that was running still writes the files.
+        self.run_task()
+        self.run_all()
+        self.assertEqual(self.states(), [DONE_STR])
+        self.assertEqual(len(self.kpi_rows("partial_kpi_matrix")), 1)
+
     @covers("LLFR-00310", "LLFR-00327")
     def test_the_managers_of_similar_names(self) -> None:
         """The number of a repeated name isn't that of another manager.

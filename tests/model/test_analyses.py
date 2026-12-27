@@ -175,6 +175,19 @@ class AnalysesTest(unittest.TestCase):
             a_array, [0.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 0.0], 0.0))[2],
             4.936, places=2)
 
+    @covers("LLFR-00367", "LLFR-00368")
+    def test_equal_fast_filters_with_a_slow_mode(self) -> None:
+        """Two filters 20 / (s + 20) in series are seen too.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        a_array = np.array([[-20.0, 20.0, 0.0], [0.0, -20.0, 0.0],
+                            [0.0, 0.0, -0.001]])
+        self.assertAlmostEqual(kpis_of("Step input", (
+            a_array, [0.0, 20.0, 0.001], [0.95, 0.0, 0.05], 0.0))[2],
+            0.2066, delta=0.003)
+
     @covers("LLFR-00364")
     def test_the_margins_at_special_frequencies(self) -> None:
         """One at zero frequency and one exactly at a sample.
@@ -376,7 +389,7 @@ class AnalysisManagerTest(unittest.TestCase):
                 ("BL", "Bode"), ("cmd", "Step input"), ("BL", "Poles map"))))
         self.assertEqual(list(run_analyses(
             case, (self.path_str,), ExecutionOptions(True, True),
-            DATE_STR, {}, set())), [1, 2])
+            DATE_STR, {}, {})), [1, 2])
         self.assertEqual(sorted(os.listdir(self.folder_str)), [
             f"AnalysisData_one{DATE_STR}.mat", f"BL_Bode{DATE_STR}.png",
             f"BL_Poles_map{DATE_STR}.png",
@@ -419,7 +432,7 @@ class AnalysisManagerTest(unittest.TestCase):
                 (ExecutionOptions(saves_plots_b=True),
                  [f"BL_Bode{DATE_STR}.png"])):
             list(run_analyses(case, (self.path_str,), options,
-                              DATE_STR, {}, set()))
+                              DATE_STR, {}, {}))
             self.assertEqual(sorted(os.listdir(self.folder_str)),
                              sorted(name_list + always_list))
             for name_str in name_list:
@@ -438,7 +451,7 @@ class AnalysisManagerTest(unittest.TestCase):
         self.assertEqual(
             list(run_analyses(
                 case, (self.path_str,) * 2, ExecutionOptions(True),
-                DATE_STR, {}, set())), [1, 2])
+                DATE_STR, {}, {})), [1, 2])
         self.assertEqual(sorted(
             name_str for name_str in os.listdir(self.folder_str)
             if name_str.endswith(".png")), [

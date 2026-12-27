@@ -237,6 +237,21 @@ class MatlabLinkTest(unittest.TestCase):
                     with self.assertRaisesRegex(FileProblem, "class"):
                         check_class_file(path_str)
 
+    @covers("LLFR-00428")
+    def test_the_matlab_code_checks_the_names(self) -> None:
+        """It does so before it reads the numbers of the matrix.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        place_list = [SERVER_CODE_STR.index(call_str) for call_str in (
+            "    check_names(siso_matrix,models,siso_names);",
+            "    a_b_c_d_matrix = read_numbers(siso_matrix,")]
+        self.assertLess(*place_list)
+        for text_str in ("siso_matrix(2:end,1)", "siso_matrix(1,2:end)",
+                         "in the order in which plat asked for them."):
+            self.assertIn(text_str, SERVER_CODE_STR)
+
     @covers("LLFR-00195", "LLFR-00199")
     def test_the_matlab_code_and_the_environment(self) -> None:
         """MATLAB checks both methods, with its own libraries.

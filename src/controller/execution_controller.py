@@ -57,7 +57,8 @@ class ExecutionController:
             after a stop.
         folder_index_dict: the indexes that this execution created, by
             the path of their folder (LLFR-00421).
-        written_set: the paths of the results that it gave (LLFR-00429).
+        written_dict: the case of each file of results that it gave
+            (LLFR-00429).
         run_i: the number of the current run. What an earlier run still
             gives is ignored.
     """
@@ -79,7 +80,7 @@ class ExecutionController:
         self.is_stopped_b = False
         self.run_i = 0
         self.folder_index_dict = {}
-        self.written_set = set()
+        self.written_dict = {}
         self.reuse_tuple = ()
         self.disabled_tuple = ()
         self.replaced_count_i = session_controller.replaced_count_i
@@ -239,7 +240,7 @@ class ExecutionController:
         if not continues_b:
             # LLFR-00421: another execution reads the models again.
             self.folder_index_dict = {}
-            self.written_set = set()
+            self.written_dict = {}
         self.run_i += 1
         self.is_running_b = True
         self.is_stopped_b = False
@@ -364,7 +365,7 @@ class ExecutionController:
             progress, state_str=RUNNING_STR, date_str=date_str))
         self.run_step(case, run_analyses(
             case, progress.matrix_path_tuple, self.session().options,
-            date_str, self.folder_index_dict, self.written_set))
+            date_str, self.folder_index_dict, self.written_dict))
 
     def run_step(self, case: Case, step_iterator) -> None:
         """Analyse one more SISO system (LLFR-00357).
