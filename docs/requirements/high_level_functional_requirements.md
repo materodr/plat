@@ -10,7 +10,7 @@ The low-level requirements that refine these are in [low_level_functional_requir
 The main window must show the top panel across its full width, with the filtering panel, the analysis panel, the execute panel and the documentation panel below it, from left to right.
 
 ### HLFR-00002 Top panel groups
-The top panel must show its buttons in three groups: new, save and open in the first, index, envelope filter and criteria table creation in the second, and the MATLAB choice in the third.
+The top panel must show its buttons in three groups: new, save and open in the first, index, envelope filter, criteria table creation and summary table definition in the second, and the MATLAB choice in the third.
 
 ## MATLAB
 
@@ -33,6 +33,12 @@ The open button must restore the choices held in a saved session file.
 
 ### HLFR-00006 Unsaved changes
 The app must ask for confirmation before an action discards unsaved changes.
+
+### HLFR-00166 Automatic save
+The app must save the session automatically when it closes.
+
+### HLFR-00167 Last session
+When the app opens, it must ask the user whether to reopen the last session as it was.
 
 ## Index creation
 
@@ -155,10 +161,33 @@ Each cell matrix of a configuration must hold the flight envelope variables in i
 ### HLFR-00044 Envelope filter file name
 The name of an envelope filter file must be `EnvFilter_` followed by the name that the user chooses.
 
+### HLFR-00157 Name of the opened filter
+The envelope filter creation window must show the name of its envelope filter file at its top.
+
 ## Criteria table creation
 
 ### HLFR-00045 Criteria table placeholder
 The criteria table creation button must be shown disabled.
+
+## Summary table definition
+
+### HLFR-00158 Definition window
+The summary table definition button must open the summary table definition in a separate window.
+
+### HLFR-00159 Variables of the definition
+The summary table definition window must let the user choose the flight condition variables of the summary tables from the variables of an index file.
+
+### HLFR-00165 Order of the definition
+The summary table definition window must let the user change the order of the chosen variables.
+
+### HLFR-00160 Files of the definition
+The summary table definition window must let the user start, open and save a summary table definition.
+
+### HLFR-00161 Definition file
+The summary table definition file must be a `.mat` file with a cell matrix that holds the chosen variables.
+
+### HLFR-00162 Definition file name
+The name of a summary table definition file must be `SummaryTableDefinition_` followed by the name that the user chooses.
 
 ## Filtering panel
 
@@ -224,6 +253,9 @@ The filtering panel must show the names of the chosen model folder, index file a
 
 ### HLFR-00074 Open in the file manager
 The app must let the user open the folder of a chosen file, or a chosen folder, in the file manager of the operating system.
+
+### HLFR-00156 Click on an envelope filter
+A click on the name of a chosen envelope filter or sub-filter must open that filter in the envelope filter creation window.
 
 ## Filter set
 
@@ -329,8 +361,14 @@ The execute panel must let the user remove one analysis from a case of the execu
 ### HLFR-00131 Disable cases
 The execute panel must let the user disable cases of the execution batch without removing them.
 
+### HLFR-00168 Order of the cases
+The execute panel must let the user change the order of the cases of the execution batch by dragging them.
+
 ### HLFR-00107 Columns of the execution batch
 The execution batch must show in separate columns the description of each case, whether its SISO matrix was created and whether its PNG files were created.
+
+### HLFR-00155 Manager of each analysis
+The execution batch must show the name of the analysis model manager before the SISO system on the line of each analysis.
 
 ### HLFR-00099 State of the cases
 The execute panel must show each case with a yellow background while it waits for the execution, a light green one when it is done, a light red one when it failed and a light grey one while it is disabled.
@@ -340,11 +378,11 @@ The execute panel must show each case with a yellow background while it waits fo
 ### HLFR-00100 Start of the execution
 The execute panel must let the user start the execution of the cases with a play button.
 
-### HLFR-00101 Stop of the execution
-The execute panel must let the user stop the execution with a stop button.
+### HLFR-00101 Pause of the execution
+The execute panel must let the user pause the execution with a pause button.
 
 ### HLFR-00102 Execution continued
-After a stop, the play button must continue the execution from the point at which it stopped.
+After a pause, the play button must continue the execution from the point at which it paused.
 
 ### HLFR-00103 Cancel of the execution
 The execute panel must let the user cancel the execution with a cancel button.
@@ -393,6 +431,9 @@ The execution must save the SISO matrix of each case in a `.mat` file, as the ce
 ### HLFR-00115 Information of the SISO matrix
 The SISO matrix file must also hold a cell matrix with the model folder, the index file, the envelope filter file, the configuration and the analyses of the case.
 
+### HLFR-00153 Information of the manager
+The SISO matrix file must also hold the information that the method `get_siso_models` returns about the analysis model manager and its analysis model.
+
 ### HLFR-00119 SISO matrix file name
 The name of a SISO matrix file must start with `Siso_Matrix_`.
 
@@ -422,6 +463,9 @@ The partial KPI matrix must have the linear models in its first column, each SIS
 ### HLFR-00138 Subindex
 The file of the partial KPI matrix must also hold a cell matrix named `subindex`, in the format of the index, with only the linear models that the execution analysed.
 
+### HLFR-00154 Information in the partial KPI matrix
+The file of the partial KPI matrix must also hold the information of its SISO matrix file.
+
 ### HLFR-00124 Margin KPIs
 The KPIs of the Bode and Nichols analyses of a broken loop SISO system must be the lowest gain margin, the lowest phase margin, their frequencies and whether the curve enters the safe margins diamond.
 
@@ -439,6 +483,58 @@ Each plot must show one analysis of one SISO system with the curves of all the l
 
 ### HLFR-00129 Analysis data file
 The execution must save the time and frequency responses of each SISO matrix in a `.mat` file that pitangas_plot can open.
+
+## Documentation panel
+
+### HLFR-00139 Documentation panel blocks
+The documentation panel must show, from top to bottom, one block for the results folder, one for the documents, one for the summary table and one for the generation.
+
+### HLFR-00140 Results folder
+The documentation panel must let the user choose the folder from which the app reads the results.
+
+### HLFR-00141 Format of the documents
+The documentation panel must let the user choose either PDF or Word as the format of the documents.
+
+### HLFR-00142 Summary table option
+The documentation panel must let the user choose whether the app creates the summary tables.
+
+### HLFR-00143 Sub-filter
+The documentation panel must let the user choose an envelope filter file as the sub-filter of the summary tables.
+
+### HLFR-00144 Models of the summary tables
+The summary tables must hold only the linear models of the subindex that pass the sub-filter.
+
+### HLFR-00163 Definition choice
+The documentation panel must let the user choose the definition file of the summary tables.
+
+## Generation of the documentation
+
+### HLFR-00145 Control of the generation
+The documentation panel must let the user start and cancel the generation of the documentation.
+
+### HLFR-00146 Generation progress
+The app must show a progress window with the number of cases already documented while it generates the documentation.
+
+### HLFR-00147 Buttons of the generation progress
+The progress window of the documentation must let the user cancel the generation.
+
+### HLFR-00148 One document for each manager
+The app must create one document for each analysis model manager that has results in the chosen folder.
+
+### HLFR-00149 Sections of a document
+Each document must have one section for each case, with the plots of its analyses.
+
+### HLFR-00150 Navigation of a document
+The navigation panel of the PDF reader and of Word must list the sections of the document.
+
+### HLFR-00151 Introduction of a document
+Each document must start with an introduction that has the version of plat and the origin of the results.
+
+### HLFR-00152 Summary table files
+The app must create one summary table file for each analysis model manager, with one tab for each case.
+
+### HLFR-00164 Columns of a summary table
+The columns of a summary table must be the name of the linear model, the variables of its definition and the KPIs of each SISO system, in this order.
 
 ## Last folders
 

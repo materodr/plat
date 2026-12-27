@@ -60,6 +60,33 @@ class ExecutionOptions:
     saves_data_b: bool = False
 
 
+# LLFR-00435: the formats of the documents.
+PDF_FORMAT_STR = "pdf"
+WORD_FORMAT_STR = "word"
+FORMAT_TUPLE = (PDF_FORMAT_STR, WORD_FORMAT_STR)
+
+
+@dataclasses.dataclass(frozen=True)
+class DocumentationChoice:
+    """The choices of the documentation panel (LLFR-00443).
+
+    Inputs:
+        results_folder_path_str: the folder of the results, or "".
+        format_str: one of FORMAT_TUPLE.
+        creates_tables_b: True to create the summary tables.
+        sub_filter_path_str: the envelope filter file that chooses the
+            linear models of the tables, or "" for all of them.
+        definition_path_str: the summary table definition file, or "".
+    """
+
+    # LLFR-00434, LLFR-00437: PDF, without the tables, at the start.
+    results_folder_path_str: str = ""
+    format_str: str = PDF_FORMAT_STR
+    creates_tables_b: bool = False
+    sub_filter_path_str: str = ""
+    definition_path_str: str = ""
+
+
 @dataclasses.dataclass(frozen=True)
 class Session:
     """Everything that a session file holds.
@@ -82,6 +109,7 @@ class Session:
             the order of their list.
         disabled_case_tuple: those of them that the execution skips, in
             the same order.
+        documentation: the choices of the documentation panel.
     """
 
     # LLFR-00007: the current choices and the elements of the set.
@@ -100,6 +128,8 @@ class Session:
     reuses_matrices_b: bool = False
     # LLFR-00400: the cases that the user disabled.
     disabled_case_tuple: tuple = ()
+    # LLFR-00443: the choices of the documentation panel.
+    documentation: DocumentationChoice = DocumentationChoice()
 
 
 # What a path of a choice leads to, as the user reads it (LLFR-00009).
@@ -108,7 +138,14 @@ INDEX_KIND_STR = "index"
 ENVELOPE_KIND_STR = "envelope filter"
 MANAGER_KIND_STR = "analysis model manager"
 OUTPUT_KIND_STR = "output folder"
-FOLDER_KIND_TUPLE = (FOLDER_KIND_STR, OUTPUT_KIND_STR)
+RESULTS_KIND_STR = "results folder"
+DEFINITION_KIND_STR = "summary table definition"
+FOLDER_KIND_TUPLE = (FOLDER_KIND_STR, OUTPUT_KIND_STR, RESULTS_KIND_STR)
+# LLFR-00444: what each path of the documentation panel leads to.
+DOCUMENTATION_KIND_DICT = {
+    "results_folder_path_str": RESULTS_KIND_STR,
+    "sub_filter_path_str": ENVELOPE_KIND_STR,
+    "definition_path_str": DEFINITION_KIND_STR}
 
 
 def with_cases(session: Session, case_list: list) -> Session:
@@ -146,6 +183,8 @@ def missing_paths(session: Session) -> list:
     path_list += [(path_str, MANAGER_KIND_STR)
                   for path_str in manager_paths(session)]
     path_list.append((session.output_folder_path_str, OUTPUT_KIND_STR))
+    path_list += [(getattr(session.documentation, field_str), kind_str)
+                  for field_str, kind_str in DOCUMENTATION_KIND_DICT.items()]
     missing_list = []
     for path_str, kind_str in path_list:
         exists = (os.path.isdir if kind_str in FOLDER_KIND_TUPLE
@@ -221,6 +260,22 @@ def with_new_paths(session: Session, new_path_dict: dict) -> Session:
                 element.manager_path_str))
             for element in analysis_tuple))
 
+    def moved_documentation(
+            documentation: DocumentationChoice) -> DocumentationChoice:
+        """Replace the paths of the documentation panel (LLFR-00009).
+
+        Inputs:
+            documentation: the choices that the file holds.
+        Outputs: the choices with their new paths.
+        """
+        path_dict = {
+            field_str: getattr(documentation, field_str)
+            for field_str in DOCUMENTATION_KIND_DICT}
+        return dataclasses.replace(documentation, **{
+            field_str: new_path_dict.get(
+                (path_str, DOCUMENTATION_KIND_DICT[field_str]), path_str)
+            for field_str, path_str in path_dict.items()})
+
     # LLFR-00009: the same new path is used wherever the old one was.
     moved_session = dataclasses.replace(
         session,
@@ -231,7 +286,8 @@ def with_new_paths(session: Session, new_path_dict: dict) -> Session:
         output_folder_path_str=new_path_dict.get(
             (session.output_folder_path_str, OUTPUT_KIND_STR),
             session.output_folder_path_str),
-        analysis_set_tuple=moved_analyses(session.analysis_set_tuple))
+        analysis_set_tuple=moved_analyses(session.analysis_set_tuple),
+        documentation=moved_documentation(session.documentation))
     return with_cases(moved_session, [
         (dataclasses.replace(
             case, choice=moved(case.choice),

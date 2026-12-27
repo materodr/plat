@@ -13,7 +13,8 @@ ICON_STROKE_WIDTH_F = 1.75
 
 # LLFR-00188: the pencil of the icons that create or edit a file, drawn in
 # a color of its own.
-PENCIL_ICON_TUPLE = ("create_index", "create_filter", "create_criteria")
+PENCIL_ICON_TUPLE = ("create_index", "create_filter", "create_criteria",
+                     "create_summary")
 PENCIL_SHAPE_TUPLE = (
     ("M", 13.0, 21.5), ("L", 13.75, 18.25), ("L", 19.0, 13.0),
     ("Q", 20.25, 12.0, 21.5, 13.25), ("Q", 22.5, 14.5, 21.5, 15.5),
@@ -95,15 +96,33 @@ ICON_SHAPE_DICT = {
          ("Q", 20.5, 3.5, 20.5, 5.5), ("L", 20.5, 10.0)),
         (("M", 3.0, 8.5), ("L", 20.5, 8.5)),
         (("M", 8.5, 8.5), ("L", 8.5, 19.5))),
+    # LLFR-00188, LLFR-00438: a sigma, with and without the space of the
+    # pencil.
+    "create_summary": (
+        (("M", 16.5, 6.0), ("L", 16.5, 3.5), ("L", 4.0, 3.5),
+         ("L", 10.5, 10.75), ("L", 4.0, 18.5), ("L", 10.5, 18.5)),),
+    "sigma": (
+        (("M", 18.0, 7.0), ("L", 18.0, 4.0), ("L", 6.0, 4.0),
+         ("L", 13.0, 12.0), ("L", 6.0, 20.0), ("L", 18.0, 20.0),
+         ("L", 18.0, 17.0)),),
     # A plus and a minus.
     "add": (
         (("M", 12.0, 5.0), ("L", 12.0, 19.0)),
         (("M", 5.0, 12.0), ("L", 19.0, 12.0))),
     "remove": ((("M", 5.0, 12.0), ("L", 19.0, 12.0)),),
-    # LLFR-00288: a triangle, a square and a cross in a circle.
+    # LLFR-00288: a triangle, two bars and a cross in a circle.
     "play": (
         (("M", 7.0, 4.5), ("L", 19.0, 12.0), ("L", 7.0, 19.5), ("Z",)),),
-    "stop": ((("R", 5.5, 5.5, 13.0, 13.0, 1.5),),),
+    "pause": (
+        (("R", 6.0, 5.0, 4.0, 14.0, 1.0),),
+        (("R", 14.0, 5.0, 4.0, 14.0, 1.0),)),
+    # LLFR-00515: an arrow up and an arrow down.
+    "up": (
+        (("M", 12.0, 19.0), ("L", 12.0, 5.0)),
+        (("M", 6.0, 11.0), ("L", 12.0, 5.0), ("L", 18.0, 11.0))),
+    "down": (
+        (("M", 12.0, 5.0), ("L", 12.0, 19.0)),
+        (("M", 6.0, 13.0), ("L", 12.0, 19.0), ("L", 18.0, 13.0))),
     "cancel": (
         (("O", 12.0, 12.0, 8.5),),
         (("M", 9.0, 9.0), ("L", 15.0, 15.0)),

@@ -160,7 +160,8 @@ class ExecutePanelTest(unittest.TestCase):
         self.assertFalse(any(box.isChecked() for box
                              in self.panel.option_box_dict.values()))
 
-    @covers("LLFR-00265", "LLFR-00269", "LLFR-00270")
+    @covers("LLFR-00510", "LLFR-00512", "LLFR-00265", "LLFR-00269",
+            "LLFR-00270")
     def test_the_rows_of_the_cases(self) -> None:
         """Each one names its models and has all the analyses below it.
 
@@ -180,7 +181,9 @@ class ExecutePanelTest(unittest.TestCase):
             self.assertTrue(item.isExpanded())
             self.assertEqual([item.child(row_i).text(0)
                               for row_i in range(item.childCount())],
-                             ["BL, Bode", "BL, Nichols"])
+                             ["a, BL, Bode", "a, BL, Nichols"])
+            self.assertTrue(all(item.child(row_i).isFirstColumnSpanned()
+                                for row_i in range(item.childCount())))
         item_list[1].setExpanded(False)
         self.add_sets((PLAIN_CHOICE,), ANALYSIS_TUPLE + (
             AnalysisElement("/x/b.m", "BL", "Bode"),))
@@ -439,7 +442,7 @@ class ExecutePanelTest(unittest.TestCase):
         Outputs: none.
         """
         panel = self.panel
-        button_list = [panel.play_button, panel.stop_button,
+        button_list = [panel.play_button, panel.pause_button,
                        panel.cancel_button, panel.add_button,
                        panel.remove_button]
         self.assertEqual(len({button.y() for button in button_list}), 1)
@@ -447,7 +450,9 @@ class ExecutePanelTest(unittest.TestCase):
         self.assertEqual(x_list, sorted(x_list))
         for button in button_list:
             self.assertEqual(button.text(), "")
-        self.assertFalse(panel.stop_button.isEnabled())
+        self.assertEqual(panel.pause_button.icon_name_str, "pause")
+        self.assertIn("Pause", panel.pause_button.toolTip())
+        self.assertFalse(panel.pause_button.isEnabled())
         self.assertFalse(panel.cancel_button.isEnabled())
         self.controller.view.show_problem = mock.Mock()
         panel.play_button.set_available(True)
@@ -495,12 +500,12 @@ class ExecutePanelTest(unittest.TestCase):
         self.assertFalse(panel.remove_button.isEnabled())
         self.assertEqual(panel.case_tree.contextMenuPolicy(),
                          Qt.ContextMenuPolicy.NoContextMenu)
-        self.assertTrue(panel.stop_button.isEnabled())
+        self.assertTrue(panel.pause_button.isEnabled())
         self.assertTrue(panel.cancel_button.isEnabled())
-        panel.stop_button.click()
+        panel.pause_button.click()
         self.assertEqual(item.text(2), "")
         self.assertTrue(all(widget.isEnabled() for widget in widget_list))
-        self.assertFalse(panel.stop_button.isEnabled())
+        self.assertFalse(panel.pause_button.isEnabled())
         self.assertTrue(panel.cancel_button.isEnabled())
         panel.cancel_button.click()
         self.assertFalse(panel.cancel_button.isEnabled())
@@ -580,8 +585,8 @@ class ExecutePanelTest(unittest.TestCase):
         window = self.running_window()
         self.assertTrue(window.isVisible())
         self.assertFalse(window.isModal())
-        self.assertFalse(window.stop_button.hasFocus())
-        self.assertIsNot(window.focusWidget(), window.stop_button)
+        self.assertFalse(window.pause_button.hasFocus())
+        self.assertIsNot(window.focusWidget(), window.pause_button)
         self.assertEqual(window.matrix_label.text(),
                          "20 of 60 linear models")
         self.assertEqual((window.matrix_bar.value(),
@@ -606,9 +611,144 @@ class ExecutePanelTest(unittest.TestCase):
         window.show_time()
         self.assertEqual(window.time_label.text(), "Time: 1:15")
 
+    @covers("LLFR-00527", "LLFR-00528", "LLFR-00529", "LLFR-00530")
+    def test_the_cases_are_dragged(self) -> None:
+        """A case moves with its analyses, and nothing during a run.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import (
+            QEvent, QMimeData, QPoint, QPointF, Qt)
+        from PyQt6.QtGui import QDragMoveEvent, QDropEvent, QMouseEvent
+        from PyQt6.QtTest import QTest
+        self.add_sets((FILTERED_CHOICE, PLAIN_CHOICE))
+        tree = self.panel.case_tree
+        first, second, third = self.controller.progress_dict
+        self.controller.set_progress(second, CaseProgress(DONE_STR, True))
+
+        def drag(event_type, y_i: int, source=tree) -> bool:
+            """Send an event of a drag to the list.
+
+            Inputs:
+                event_type: QDragMoveEvent or QDropEvent.
+                y_i: the height of the mouse in the list.
+                source: where the drag comes from.
+            Outputs: True when the list accepted it.
+            """
+            point = QPointF(10, y_i)
+            if event_type is QDragMoveEvent:
+                point = point.toPoint()
+            mime_data = QMimeData()
+            event = event_type(
+                point, Qt.DropAction.CopyAction, mime_data,
+                Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+            event.source = lambda: source
+            event.ignore()
+            (tree.dragMoveEvent if event_type is QDragMoveEvent
+             else tree.dropEvent)(event)
+            self.application.processEvents()
+            return event.isAccepted()
+
+        # The mouse takes the second case by the line of an analysis.
+        place = tree.visualItemRect(tree.topLevelItem(1).child(1)).center()
+        dragged_list = []
+        with mock.patch.object(
+                tree, "startDrag", side_effect=lambda action:
+                dragged_list.append(tree.selected_positions())):
+            QTest.mousePress(tree.viewport(), Qt.MouseButton.LeftButton,
+                             pos=place)
+            for distance_i in (15, 40):
+                if dragged_list:
+                    # Qt takes the mouse from here until the drop.
+                    break
+                point = place - QPoint(0, distance_i)
+                self.application.sendEvent(tree.viewport(), QMouseEvent(
+                    QEvent.Type.MouseMove, QPointF(point),
+                    QPointF(tree.viewport().mapToGlobal(point)),
+                    Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton,
+                    Qt.KeyboardModifier.NoModifier))
+            QTest.mouseRelease(tree.viewport(), Qt.MouseButton.LeftButton,
+                               pos=place)
+        self.assertEqual(dragged_list[:1], [[1]])
+        plain_image = tree.viewport().grab().toImage()
+        block_rect = tree.block_rect(0)
+        self.assertGreater(block_rect.height(),
+                           2 * tree.visualItemRect(
+                               tree.topLevelItem(0)).height())
+        self.assertTrue(drag(QDragMoveEvent, block_rect.top() + 1))
+        self.assertEqual(tree.drop_row_i, 0)
+        self.assertNotEqual(tree.viewport().grab().toImage(), plain_image)
+        # Below the middle of a case, the line goes under its analyses.
+        drag(QDragMoveEvent, block_rect.bottom() - 1)
+        self.assertEqual(tree.drop_row_i, 1)
+        self.assertTrue(drag(QDropEvent, block_rect.top() + 1))
+        self.assertIsNone(tree.drop_row_i)
+        self.assertEqual(list(self.controller.progress_dict),
+                         [second, first, third])
+        self.assertEqual(self.row_color(tree.topLevelItem(0)),
+                         self.row_color(tree.topLevelItem(0).child(0)))
+        self.assertEqual(tree.topLevelItem(0).text(2), "✓")
+        self.assertEqual(tree.topLevelItem(0).childCount(), 2)
+        self.assertEqual(tree.selected_positions(), [0])
+        # Several cases, one of them closed, go to the end.
+        tree.topLevelItem(1).setExpanded(False)
+        self.assertEqual(tree.block_rect(1),
+                         tree.visualItemRect(tree.topLevelItem(1)))
+        tree.topLevelItem(1).setSelected(True)
+        drag(QDropEvent, tree.viewport().height() - 1)
+        self.assertEqual(list(self.controller.progress_dict),
+                         [third, second, first])
+        self.assertFalse(tree.topLevelItem(2).isExpanded())
+        self.assertFalse(drag(QDropEvent, 1, self.panel))
+        self.controller.is_running_b = True
+        self.controller.show()
+        self.assertFalse(tree.dragEnabled())
+        self.assertFalse(drag(QDropEvent, 1))
+        self.assertEqual(list(self.controller.progress_dict),
+                         [third, second, first])
+        self.controller.is_running_b = False
+        self.controller.show()
+        self.assertTrue(tree.dragEnabled())
+
+    @covers("LLFR-00341", "LLFR-00342", "LLFR-00498")
+    def test_the_progress_window_after_a_pause(self) -> None:
+        """It stays with a continue button, and its time stands still.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        window = self.running_window()
+        self.assertFalse(window.continue_button.isEnabled())
+        self.assertEqual([button.text() for button in window.button_list],
+                         ["Continue", "Pause", "Cancel"])
+        window.start_time_s -= 75
+        window.pause_button.click()
+        self.assertTrue(self.controller.is_paused_b)
+        self.assertIs(self.controller.view.progress_window, window)
+        self.assertTrue(window.isVisible())
+        self.assertTrue(window.continue_button.isEnabled())
+        self.assertFalse(window.pause_button.isEnabled())
+        self.assertTrue(window.cancel_button.isEnabled())
+        self.assertEqual(window.case_label.full_text_str, "Paused")
+        with mock.patch("view.progress_window.time.monotonic",
+                        return_value=1e9):
+            window.show_time()
+        self.assertEqual(window.time_label.text(), "Time: 1:15")
+        with mock.patch.object(self.controller,
+                               "start_execution") as start:
+            window.continue_button.click()
+        start.assert_called_once_with()
+        self.controller.is_running_b = True
+        self.controller.is_paused_b = False
+        self.controller.show()
+        self.assertIs(self.controller.view.progress_window, window)
+        self.assertEqual(window.time_label.text(), "Time: 1:15")
+        self.assertFalse(window.continue_button.isEnabled())
+
     @covers("LLFR-00342", "LLFR-00343", "LLFR-00344")
     def test_the_end_of_the_progress_window(self) -> None:
-        """Its X only hides it; stop, cancel and the end close it.
+        """Its X only hides it; cancel and the end close it.
 
         Inputs: none.
         Outputs: none.
@@ -619,9 +759,11 @@ class ExecutePanelTest(unittest.TestCase):
         self.assertTrue(self.controller.is_running_b)
         self.controller.show()
         self.assertFalse(window.isVisible())
-        window.stop_button.click()
+        window.pause_button.click()
         self.assertFalse(self.controller.is_running_b)
-        self.assertTrue(self.controller.is_stopped_b)
+        self.assertTrue(self.controller.is_paused_b)
+        self.assertFalse(window.isVisible())
+        self.controller.cancel_execution()
         self.assertIsNone(self.controller.view.progress_window)
         for end in (lambda: self.controller.view.progress_window
                     .cancel_button.click(),

@@ -5,7 +5,9 @@ This module is pure Python and has no user interface code (COR-00009).
 
 import dataclasses
 import functools
+import ntpath
 import os
+import re
 
 import scipy.io
 
@@ -23,6 +25,11 @@ ROOT_NAME_STR = "models"
 # LLFR-00311, LLFR-00313: the names of the two cell matrices of a file.
 MATRIX_NAME_STR = "siso_matrix"
 INFORMATION_NAME_STR = "information"
+# LLFR-00500: what the manager says about itself, apart from the rows that
+# the reuse compares.
+MANAGER_INFORMATION_STR = "manager_information"
+# LLFR-00450: the row that only the partial KPI matrix has.
+MATRIX_ROW_STR = "SISO matrix file"
 # LLFR-00351, LLFR-00384: what Python reads of the SISO systems.
 NUMBERS_NAME_STR = "a_b_c_d_matrix"
 TYPES_NAME_STR = "siso_types"
@@ -91,9 +98,11 @@ def base_name(path_str: str) -> str:
 
     Inputs:
         path_str: its path.
-    Outputs: the name.
+    Outputs: the name, also of a file that was used on Windows.
     """
-    return os.path.splitext(os.path.basename(path_str))[0]
+    path_module = (ntpath if re.match(r"[A-Za-z]:[\\/]|\\\\", path_str)
+                   else os.path)
+    return os.path.splitext(path_module.basename(path_str))[0]
 
 
 def parts_of(case: Case) -> list:
@@ -171,19 +180,21 @@ def file_names(folder_name_str: str, part_list: list) -> list:
     return name_list
 
 
-def read_information(path_str: str) -> tuple:
-    """Read the information of a SISO matrix file (LLFR-00313).
+def read_information(path_str: str,
+                     name_str: str = INFORMATION_NAME_STR) -> tuple:
+    """Read the information of a file of results (LLFR-00313).
 
     Inputs:
         path_str: the path of the file.
+        name_str: the name of the cell matrix (LLFR-00500).
     Outputs: tuples (name, value), or () when it can't be read.
     """
     try:
-        content_dict = read_mat_file(path_str, [INFORMATION_NAME_STR])
+        content_dict = read_mat_file(path_str, [name_str])
     except (OSError, FileProblem):
         return ()
     return tuple(tuple(row) for row in cell_rows(
-        content_dict.get(INFORMATION_NAME_STR)))
+        content_dict.get(name_str)))
 
 
 def has_numbers(path_str: str) -> bool:

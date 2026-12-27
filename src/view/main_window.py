@@ -20,8 +20,8 @@ class MainWindow(QMainWindow):
         top_panel, filtering_panel, analysis_panel, execute_panel,
             documentation_panel: the panels.
         may_close: a function without inputs that returns True when the
-            window can close. The app sets it to the question about
-            unsaved changes (LLFR-00011).
+            window can close. The app sets it to the automatic save and
+            the questions about the windows (LLFR-00013, LLFR-00518).
     """
 
     def __init__(self) -> None:
@@ -32,6 +32,8 @@ class MainWindow(QMainWindow):
         """
         super().__init__()
         self.may_close = None
+        self.is_executing_b = False
+        self.is_documenting_b = False
         self.setWindowTitle("plat")
         self.setStyleSheet(theme.style_sheet())
         self.resize(theme.WINDOW_WIDTH_I, theme.WINDOW_HEIGHT_I)
@@ -74,14 +76,36 @@ class MainWindow(QMainWindow):
             is_locked_b: True while an execution runs.
         Outputs: none. The execute panel locks its own parts.
         """
+        self.is_executing_b = is_locked_b
         for widget in (self.filtering_panel, self.analysis_panel,
-                       self.top_panel.new_button,
-                       self.top_panel.open_button,
                        self.top_panel.matlab_button):
             widget.setEnabled(not is_locked_b)
+        self.lock_session()
+
+    def lock_documentation(self, is_locked_b: bool) -> None:
+        """Keep the session from being replaced (LLFR-00478).
+
+        Inputs:
+            is_locked_b: True while the generation of the documentation
+                runs.
+        Outputs: none. The documentation panel locks its own parts.
+        """
+        self.is_documenting_b = is_locked_b
+        self.lock_session()
+
+    def lock_session(self) -> None:
+        """Enable New and Open when nothing runs (LLFR-00299, LLFR-00478).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for button in (self.top_panel.new_button,
+                       self.top_panel.open_button):
+            button.setEnabled(not self.is_executing_b
+                              and not self.is_documenting_b)
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        """Close the window unless the user cancels (LLFR-00011).
+        """Close the window unless the user cancels (LLFR-00013).
 
         Inputs:
             event: the event of Qt, ignored to keep the window open.

@@ -51,6 +51,10 @@ while os.path.isdir(folder):
                 matrix.write(mat_file_bytes({
                     "information": [list(pair) for pair in zip(
                         pieces[::2], pieces[1::2])],
+                    "manager_information": [
+                        ["analysis model manager", name],
+                        ["analysis model", "sample.slx"],
+                        ["analysis model link", ""]],
                     "siso_matrix": rows,
                     # 2 / (s + 1), as {A, B, C, D}.
                     "a_b_c_d_matrix": [rows[0]] + [

@@ -26,6 +26,8 @@ class ElidedLabel(QLabel):
     Attributes:
         path_str: the path of the file or folder shown, or "".
         full_text_str: the whole text that the user reads.
+        open_path: a function of the path that a click on the name calls
+            instead, or None (LLFR-00442).
     """
 
     def __init__(self, text_str: str = "") -> None:
@@ -37,8 +39,9 @@ class ElidedLabel(QLabel):
         """
         super().__init__()
         self.path_str = ""
+        self.open_path = None
         self.setTextFormat(Qt.TextFormat.RichText)
-        self.linkActivated.connect(lambda _: self.show_place())
+        self.linkActivated.connect(lambda _: self.follow_link())
         # LLFR-00168: the name ends where the button beside it ends.
         self.setAlignment(Qt.AlignmentFlag.AlignLeft
                           | Qt.AlignmentFlag.AlignBottom)
@@ -96,6 +99,17 @@ class ElidedLabel(QLabel):
             self.width() - metrics.horizontalAdvance(detail_str))
         self.setText(f"<a href='show'>{file_name_html(name_str)}</a>"
                      + html.escape(detail_str))
+
+    def follow_link(self) -> None:
+        """Do what a click on the name does (LLFR-00179, LLFR-00442).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        if self.open_path is None:
+            self.show_place()
+        else:
+            self.open_path(self.path_str)
 
     def show_place(self) -> None:
         """Open the folder in the file manager (LLFR-00179).

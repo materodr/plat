@@ -121,7 +121,7 @@ class NameAndDialogTest(unittest.TestCase):
         window = app.envelope_window
         for ask, pattern_str in (
                 (panel_view.ask_index_to_use, "(Index_*.mat)"),
-                (window.ask_filter_index, "(Index_*.mat)"),
+                (window.ask_index, "(Index_*.mat)"),
                 (panel_view.ask_filter_to_use, "(EnvFilter_*.mat)"),
                 (window.ask_filter_to_edit, "(EnvFilter_*.mat)")):
             with mock.patch.object(QFileDialog, "getOpenFileName",

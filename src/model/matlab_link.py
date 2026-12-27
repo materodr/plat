@@ -94,13 +94,13 @@ class MatlabLink:
                       "information": [text_str for row_tuple
                                       in part.information_tuple
                                       for text_str in row_tuple]}, math.inf)
-            # A stop never leaves half a file in the output folder.
+            # A pause never leaves half a file in the output folder.
             created_str = self.path_of(MATRIX_FILE_STR)
             with open(created_str, "rb") as created_file:
                 content_bytes = created_file.read()
             os.unlink(created_str)
         if self.is_closed_b:
-            # LLFR-00289: the user stopped the execution meanwhile.
+            # LLFR-00289: the user paused the execution meanwhile.
             raise FileProblem("The app closed this MATLAB.")
         os.makedirs(os.path.dirname(path_str), exist_ok=True)
         write_file(path_str, content_bytes)

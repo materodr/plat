@@ -52,7 +52,7 @@ class ExecutePanel(SidePanel):
         option_box_dict: the tick box of each field of ExecutionOptions.
         level_button_dict: the choice of each level of the match.
         reuse_box: tells whether saved SISO matrices are reused.
-        play_button, stop_button, cancel_button: control the execution.
+        play_button, pause_button, cancel_button: control the execution.
         add_button, remove_button: change the execution batch.
         case_tree: the cases with their progress.
         message_label: the text shown in place of the cases.
@@ -142,9 +142,9 @@ class ExecutePanel(SidePanel):
         self.play_button = small_icon_button(
             "play", "Play", "Start the execution of the cases",
             lambda: self.controller.start_execution())
-        self.stop_button = small_icon_button(
-            "stop", "Stop", "Stop the execution, to continue it later",
-            lambda: self.controller.stop_execution())
+        self.pause_button = small_icon_button(
+            "pause", "Pause", "Pause the execution, to continue it later",
+            lambda: self.controller.pause_execution())
         self.cancel_button = small_icon_button(
             "cancel", "Cancel", "Cancel the execution",
             lambda: self.controller.cancel_execution())
@@ -159,7 +159,7 @@ class ExecutePanel(SidePanel):
         title_layout = QHBoxLayout()
         title_layout.addWidget(titled_label("Execution batch",
                                             "section_title"), 1)
-        for button in (self.play_button, self.stop_button,
+        for button in (self.play_button, self.pause_button,
                        self.cancel_button):
             title_layout.addWidget(button)
         title_layout.addSpacing(theme.EXECUTION_SPACING_I)
@@ -168,6 +168,9 @@ class ExecutePanel(SidePanel):
         self.panel_layout.addLayout(title_layout)
         self.case_tree = CaseTree()
         self.case_tree.setAccessibleName("Execution batch")
+        self.case_tree.cases_placed.connect(
+            lambda position_list, row_i: self.controller.place_cases(
+                position_list, row_i))
         self.case_tree.itemSelectionChanged.connect(
             self.show_remove_button)
         add_remove_menu(self.case_tree, self.remove_selected,
@@ -279,13 +282,15 @@ class ExecutePanel(SidePanel):
         self.case_tree.setContextMenuPolicy(
             Qt.ContextMenuPolicy.NoContextMenu if state.is_running_b
             else Qt.ContextMenuPolicy.CustomContextMenu)
+        # LLFR-00530: the order changes only while nothing runs.
+        self.case_tree.setDragEnabled(not state.is_running_b)
         self.add_button.setEnabled(state.can_add_b
                                    and not state.is_running_b)
         self.play_button.set_available(state.can_start_b)
         # LLFR-00293, LLFR-00294: when each one has something to end.
-        self.stop_button.setEnabled(state.is_running_b)
+        self.pause_button.setEnabled(state.is_running_b)
         self.cancel_button.setEnabled(state.is_running_b
-                                      or state.is_stopped_b)
+                                      or state.is_paused_b)
         self.case_tree.show_cases(state.progress_dict,
                                   state.model_count_dict,
                                   session.options.saves_plots_b,
@@ -345,6 +350,7 @@ class ExecuteView(FileDialogs):
         super().__init__(parent_widget)
         self.panel = panel
         self.progress_window = None
+        self.was_running_b = False
         self.background_runner = BackgroundRunner(panel)
         self.run_in_background = self.background_runner.run_in_background
 
@@ -358,19 +364,25 @@ class ExecuteView(FileDialogs):
         """
         self.panel.show_execution(session, state)
         self.parent_widget.lock_choices(state.is_running_b)
-        if state.is_running_b:
-            # LLFR-00343: a window that the user closed stays closed.
-            if self.progress_window is None:
-                self.progress_window = ProgressWindow(
-                    self.parent_widget, self.panel.stop_button.click,
-                    self.panel.cancel_button.click)
+        if state.is_running_b and self.progress_window is None:
+            self.progress_window = ProgressWindow(
+                self.parent_widget, (self.panel.play_button.click,
+                                     self.panel.pause_button.click,
+                                     self.panel.cancel_button.click))
+        if self.progress_window is None:
+            return
+        if state.is_running_b or state.is_paused_b:
+            # LLFR-00343: a window that the user closed stays closed until
+            # the next click on play.
+            if state.is_running_b and not self.was_running_b:
                 self.progress_window.show()
             self.progress_window.show_progress(state)
-        elif self.progress_window is not None:
+        else:
             # LLFR-00344: there is nothing left to show.
             self.progress_window.close()
             self.progress_window.deleteLater()
             self.progress_window = None
+        self.was_running_b = state.is_running_b
 
     def ask_old_files(self, clear_count_i: int, reused_count_i) -> str:
         """Ask what to do with the old files (HLFR-00136, LLFR-00415).

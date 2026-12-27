@@ -17,8 +17,8 @@ class TopPanel(QFrame):
 
     Attributes:
         new_button, save_button, open_button: the first group.
-        index_button, envelope_filter_button, criteria_table_button: the
-            second group.
+        index_button, envelope_filter_button, criteria_table_button,
+        summary_table_button: the second group.
         matlab_button: the third group.
     """
 
@@ -46,6 +46,9 @@ class TopPanel(QFrame):
         self.criteria_table_button = IconButton(
             "create_criteria", "Criteria table", NOT_AVAILABLE_TEXT_STR)
         self.criteria_table_button.setEnabled(False)
+        self.summary_table_button = IconButton(
+            "create_summary", "Summary table definition",
+            "Choose the variables that the summary tables show")
         # LLFR-00239: the choice of MATLAB, in a group of its own.
         self.matlab_button = IconButton("matlab", "MATLAB", "")
         self.show_matlab(None, False)
@@ -56,7 +59,7 @@ class TopPanel(QFrame):
         for button_list in (
                 [self.new_button, self.save_button, self.open_button],
                 [self.index_button, self.envelope_filter_button,
-                 self.criteria_table_button],
+                 self.criteria_table_button, self.summary_table_button],
                 [self.matlab_button]):
             add_joined_buttons(panel_layout, button_list)
             panel_layout.addSpacing(theme.GROUP_SPACING_I)

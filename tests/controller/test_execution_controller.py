@@ -13,7 +13,7 @@ from controller.execution_controller import ExecutionController
 from controller.session_controller import SessionController
 from model.analysis import AnalysisElement
 from model.execution import (
-    DONE_STR, FAILED_STR, Case, CaseProgress, combine)
+    DONE_STR, FAILED_STR, RUNNING_STR, Case, CaseProgress, combine)
 from model.files import FileProblem
 from model.session import (
     LOW_LEVEL_STR, OUTPUT_KIND_STR, ExecutionOptions, FilterChoice, Session,
@@ -215,6 +215,47 @@ class ExecutionControllerTest(unittest.TestCase):
         self.assertEqual(list(self.controller.progress_dict.items()),
                          [(second, DONE), (first, WAITING),
                           (third, WAITING)])
+
+    @covers("LLFR-00527", "LLFR-00530", "LLFR-00531", "LLFR-00275")
+    def test_the_order_of_the_cases(self) -> None:
+        """Moved cases keep all they have, and run in the new order.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.use_sets((FILTERED_CHOICE, PLAIN_CHOICE))
+        self.controller.add_cases()
+        first, second, third = self.controller.progress_dict
+        self.controller.set_progress(first, DONE)
+        self.controller.disable_cases([1], True)
+        self.session_controller.save_session()
+        for position_list, row_i, order_list in (
+                ([0], 3, [second, third, first]),
+                ([1, 2], 0, [third, first, second]),
+                ([0, 2], 2, [first, third, second]),
+                ([1], 1, [first, third, second]),
+                ([1], 2, [first, third, second])):
+            self.controller.place_cases(position_list, row_i)
+            self.assertEqual(list(self.controller.progress_dict), order_list)
+        self.assertEqual(self.controller.progress_dict[first], DONE)
+        session = self.session_controller.session
+        self.assertEqual(session.disabled_case_tuple, (second,))
+        self.assertTrue(self.session_controller.has_unsaved_changes())
+        self.session_controller.save_session()
+        self.session_view.ask_moved_path.side_effect = (
+            lambda path_str, _: path_str)
+        self.session_controller.open_session()
+        self.assertEqual(self.session_controller.session.case_tuple,
+                         (first, third, second))
+        self.controller.place_cases([1], 0)
+        self.controller.is_running_b = True
+        self.controller.run_next()
+        self.assertEqual(
+            [progress.state_str for progress
+             in self.controller.progress_dict.values()][0], RUNNING_STR)
+        self.controller.place_cases([0], 3)
+        self.assertEqual(list(self.controller.progress_dict),
+                         [third, first, second])
 
     @covers("LLFR-00271", "LLFR-00272", "LLFR-00273", "LLFR-00274",
             "LLFR-00275")

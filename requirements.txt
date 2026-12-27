@@ -4,3 +4,6 @@ PyQt6>=6.5          # user interface (COR-00021)
 numpy>=1.26         # cells of the MAT files
 scipy>=1.11         # MAT files (HLFR-00013) and linear systems (HLFR-00121)
 matplotlib>=3.8     # plots of the analyses, as PNG files (HLFR-00127)
+reportlab>=4.0      # PDF documents with a navigation panel (HLFR-00150)
+python-docx>=1.1    # Word documents (HLFR-00141)
+openpyxl>=3.1       # summary tables (HLFR-00152)

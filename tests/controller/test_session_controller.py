@@ -30,8 +30,9 @@ class SessionControllerTest(unittest.TestCase):
         self.view = mock.Mock(spec=[
             "ask_unsaved_changes", "ask_session_to_save",
             "ask_session_to_open", "ask_moved_path", "show_file_problem",
-            "show_problem"])
+            "show_problem", "ask_last_session"])
         self.controller = SessionController(self.view)
+        self.last_path_str = os.path.join(folder.name, "data", "last.json")
         choice = FilterChoice(folder_path_str=folder.name)
         self.session = Session(choice, (choice,))
         self.other_session = Session(choice)
@@ -241,6 +242,184 @@ class SessionControllerTest(unittest.TestCase):
         self.controller.change_session(self.session)
         self.assertTrue(self.controller.may_leave_session())
         self.view.ask_unsaved_changes.assert_not_called()
+
+    def next_controller(self) -> SessionController:
+        """Close the app and open it again.
+
+        Inputs: none.
+        Outputs: the controller of the new app, with the same view.
+        """
+        self.assertTrue(self.controller.save_last_session())
+        controller = SessionController(self.view, self.last_path_str)
+        controller.reopen_last_session()
+        return controller
+
+    @covers("LLFR-00518", "LLFR-00519", "LLFR-00522")
+    def test_the_last_session_comes_back(self) -> None:
+        """With its file and its unsaved changes, and without a question.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.last_path_str = self.last_path_str
+        self.controller.change_session(self.session)
+        self.view.ask_session_to_save.return_value = self.path_str
+        self.controller.save_session()
+        self.controller.change_session(self.other_session)
+        with open(self.path_str, "rb") as session_file:
+            content_bytes = session_file.read()
+        self.view.ask_last_session.return_value = True
+        controller = self.next_controller()
+        self.view.ask_unsaved_changes.assert_not_called()
+        self.view.ask_last_session.assert_called_once_with(self.path_str)
+        self.assertEqual(controller.session, self.other_session)
+        self.assertEqual(controller.reference_session, self.session)
+        self.assertEqual(controller.session_path_str, self.path_str)
+        self.assertTrue(controller.has_unsaved_changes())
+        # The file of the user only changes with Save.
+        with open(self.path_str, "rb") as session_file:
+            self.assertEqual(session_file.read(), content_bytes)
+        self.controller = controller
+        self.controller.save_session()
+        self.assertFalse(self.next_controller().has_unsaved_changes())
+        # Its session file is gone, so nothing holds the choices.
+        os.unlink(self.path_str)
+        controller = self.next_controller()
+        self.assertEqual(controller.session, self.other_session)
+        self.assertEqual(controller.session_path_str, "")
+        self.assertTrue(controller.has_unsaved_changes())
+
+    @covers("LLFR-00521", "LLFR-00523", "LLFR-00524")
+    def test_the_app_starts_empty(self) -> None:
+        """Without a last session, with an empty one, and after a no.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.last_path_str = self.last_path_str
+        self.controller.reopen_last_session()
+        self.controller = self.next_controller()
+        self.view.ask_last_session.assert_not_called()
+        self.controller.change_session(self.session)
+        self.view.ask_last_session.return_value = False
+        self.controller = self.next_controller()
+        self.view.ask_last_session.assert_called_once_with("")
+        self.assertEqual(self.controller.session, Session())
+        # The next close replaces the last session.
+        self.next_controller()
+        self.view.ask_last_session.assert_called_once_with("")
+
+    @covers("LLFR-00522")
+    def test_a_moved_file_of_the_last_session(self) -> None:
+        """The user says where it is, as for an opened session file.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.last_path_str = self.last_path_str
+        self.controller.change_session(Session(FilterChoice("/gone")))
+        self.view.ask_last_session.return_value = True
+        folder_str = os.path.dirname(self.path_str)
+        self.view.ask_moved_path.return_value = folder_str
+        self.assertEqual(
+            self.next_controller().session.choice.folder_path_str,
+            folder_str)
+
+    @covers("LLFR-00532")
+    def test_a_last_session_that_cannot_be_restored_stays(self) -> None:
+        """An empty session doesn't replace it, and another one does.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.last_path_str = self.last_path_str
+        self.controller.change_session(Session(FilterChoice("/gone")))
+        self.view.ask_last_session.return_value = True
+        self.view.ask_moved_path.return_value = ""
+        for count_i in (1, 2):
+            self.controller = self.next_controller()
+            self.assertEqual(self.controller.session, Session())
+            self.assertEqual(self.view.ask_last_session.call_count, count_i)
+        self.view.ask_moved_path.return_value = os.path.dirname(
+            self.path_str)
+        self.controller = self.next_controller()
+        self.assertNotEqual(self.controller.session, Session())
+        self.controller.change_session(Session())
+        self.next_controller()
+        self.assertEqual(self.view.ask_last_session.call_count, 3)
+        # A file that can't be read stays as it is, too.
+        with open(self.last_path_str, "w", encoding="utf-8") as last_file:
+            last_file.write("{")
+        self.controller = SessionController(self.view, self.last_path_str)
+        self.controller.reopen_last_session()
+        self.assertTrue(self.controller.save_last_session())
+        with open(self.last_path_str, encoding="utf-8") as last_file:
+            self.assertEqual(last_file.read(), "{")
+        self.controller.change_session(self.session)
+        self.assertEqual(self.next_controller().session, self.session)
+
+    @covers("LLFR-00525")
+    def test_a_damaged_last_session(self) -> None:
+        """The user is told why, and the app starts empty.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.last_path_str = self.path_str
+        for text_str in ("{", '{"type": "plat last session", "version": 1}'):
+            with open(self.path_str, "w", encoding="utf-8") as last_file:
+                last_file.write(text_str)
+            self.view.show_problem.reset_mock()
+            self.controller.reopen_last_session()
+            self.view.show_problem.assert_called_once()
+            self.assertEqual(self.controller.session, Session())
+        self.view.ask_last_session.assert_not_called()
+
+    @covers("LLFR-00520")
+    def test_the_automatic_save_fails(self) -> None:
+        """The unsaved changes are then asked about.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        with open(self.path_str, "w", encoding="utf-8"):
+            pass
+        # A file is where the folder should be.
+        self.controller.last_path_str = os.path.join(self.path_str, "a")
+        self.controller.change_session(self.session)
+        for answer_str, closes_b in (("cancel", False), ("discard", True)):
+            self.view.ask_unsaved_changes.return_value = answer_str
+            self.assertIs(self.controller.save_last_session(), closes_b)
+        self.assertEqual(self.view.show_file_problem.call_count, 2)
+
+    @covers("LLFR-00526")
+    def test_the_app_closes_during_the_question(self) -> None:
+        """The last session is still there the next time.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.last_path_str = self.last_path_str
+        self.controller.change_session(self.session)
+        self.assertTrue(self.controller.save_last_session())
+        controller = SessionController(self.view, self.last_path_str)
+
+        def close_app(_) -> bool:
+            """Close the app while the question is open.
+
+            Inputs: the path of the session file, not used.
+            Outputs: False, as Qt answers for the user.
+            """
+            self.assertTrue(controller.save_last_session())
+            return False
+
+        self.view.ask_last_session.side_effect = close_app
+        controller.reopen_last_session()
+        self.view.ask_last_session.side_effect = None
+        self.view.ask_last_session.return_value = True
+        controller = SessionController(self.view, self.last_path_str)
+        controller.reopen_last_session()
+        self.assertEqual(controller.session, self.session)
 
 
 if __name__ == "__main__":

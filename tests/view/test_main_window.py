@@ -1,5 +1,6 @@
 """Tests of the main window and its panels (HLFR-00001, HLFR-00002)."""
 
+import os
 import unittest
 from unittest import mock
 
@@ -73,9 +74,9 @@ class MainWindowTest(unittest.TestCase):
                                      (panel.top(), panel.bottom()))
                 self.assertGreater(left.bottom(), height_i - 40)
 
-    @covers("LLFR-00392", "LLFR-00393")
+    @covers("LLFR-00392")
     def test_the_documentation_panel(self) -> None:
-        """Its title and the text that it isn't available yet.
+        """Its title is at its top.
 
         Inputs: none.
         Outputs: none.
@@ -83,7 +84,6 @@ class MainWindowTest(unittest.TestCase):
         panel = self.window.documentation_panel
         self.assertEqual(panel.title_label.text(), "Documentation")
         self.assertIs(panel.layout().itemAt(0).widget(), panel.title_label)
-        self.assertEqual(panel.message_label.text(), "Not available yet")
 
     @covers("LLFR-00170")
     def test_the_widths_at_the_start(self) -> None:
@@ -192,10 +192,11 @@ class MainWindowTest(unittest.TestCase):
             key=lambda button: button.x())
         self.assertEqual([button.accessibleName() for button in button_list],
                          ["New", "Save", "Open", "Index", "Envelope filter",
-                          "Criteria table", "MATLAB"])
+                          "Criteria table", "Summary table definition",
+                          "MATLAB"])
         gap_list = [right.x() - left.geometry().right() - 1
                     for left, right in zip(button_list, button_list[1:])]
-        self.assertEqual(gap_list, [0, 0, 16, 0, 0, 16])
+        self.assertEqual(gap_list, [0, 0, 16, 0, 0, 0, 16])
         for button in button_list:
             self.assertEqual(button.text(), "")
             self.assertFalse(button.icon().isNull())
@@ -231,14 +232,18 @@ class MainWindowTest(unittest.TestCase):
         """
         from PyQt6.QtWidgets import (
             QFrame, QListWidget, QPushButton, QTableWidget)
+        from view.definition_window import DefinitionWindow
         from view.envelope_window import EnvelopeWindow
         from view.index_window import IndexWindow
         envelope_window = EnvelopeWindow(self.window)
         self.addCleanup(envelope_window.close_without_question)
         index_window = IndexWindow(self.window)
         self.addCleanup(index_window.close)
+        definition_window = DefinitionWindow(self.window)
+        self.addCleanup(definition_window.close_without_question)
         radius_i = corner_width(self.window.filtering_panel)
-        for window in (self.window, envelope_window, index_window):
+        for window in (self.window, envelope_window, index_window,
+                       definition_window):
             window.show()
             self.application.processEvents()
             widget_list = [
@@ -387,20 +392,25 @@ class MainWindowTest(unittest.TestCase):
         panel.new_button.click()
         self.assertEqual(self.controller.session, Session())
 
-    @covers("LLFR-00011")
-    def test_closing_asks_about_unsaved_changes(self) -> None:
-        """Cancel keeps the window open and Discard closes it.
+    @covers("LLFR-00518", "LLFR-00522")
+    def test_closing_saves_the_session(self) -> None:
+        """The next start offers the same session, without a question.
 
         Inputs: none.
         Outputs: none.
         """
-        from model.session import FilterChoice, Session
-        self.controller.change_session(Session(FilterChoice("/models")))
-        self.controller.view.ask_unsaved_changes.return_value = "cancel"
-        self.assertFalse(self.window.close())
-        self.assertTrue(self.window.isVisible())
-        self.controller.view.ask_unsaved_changes.return_value = "discard"
+        import main
+        from model.session import Session
+        session = Session(output_folder_path_str=os.path.dirname(
+            os.path.abspath(__file__)))
+        self.controller.change_session(session)
         self.assertTrue(self.window.close())
+        self.controller.view.ask_unsaved_changes.assert_not_called()
+        controller = main.App().session_controller
+        controller.view = mock.Mock()
+        controller.view.ask_last_session.return_value = True
+        controller.reopen_last_session()
+        self.assertEqual(controller.session, session)
 
 
 @requires_qt
@@ -416,6 +426,37 @@ class SessionDialogsTest(unittest.TestCase):
         self.application = get_qt_application()
         from view.session_dialogs import SessionDialogs
         self.dialogs = SessionDialogs(None)
+
+    @covers("LLFR-00521", "LLFR-00522")
+    def test_the_question_about_the_last_session(self) -> None:
+        """Reopen is the default, and Esc starts an empty session.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import QTimer
+        from PyQt6.QtWidgets import QApplication
+        text_list = []
+
+        def answer(button_i: int) -> None:
+            """Answer the question that is open.
+
+            Inputs:
+                button_i: 0 for the default button, 1 for the Esc key.
+            Outputs: none.
+            """
+            message_box = QApplication.activeModalWidget()
+            text_list.append(message_box.informativeText())
+            if button_i:
+                message_box.reject()
+            else:
+                message_box.defaultButton().click()
+
+        for button_i, path_str in enumerate(("/x/vs.plat", "")):
+            QTimer.singleShot(0, lambda number_i=button_i: answer(number_i))
+            self.assertIs(self.dialogs.ask_last_session(path_str),
+                          button_i == 0)
+        self.assertIn('"vs.plat"', text_list[0])
 
     @covers("LLFR-00011")
     def test_the_answers_to_the_unsaved_changes(self) -> None:

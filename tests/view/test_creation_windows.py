@@ -73,7 +73,7 @@ class FocusTest(CreationWindowTest):
 class ClosingTest(CreationWindowTest):
     """Close the app with an envelope filter that isn't saved."""
 
-    @covers("LLFR-00011", "LLFR-00013")
+    @covers("LLFR-00013", "LLFR-00520")
     def test_the_filter_is_asked_about_once(self) -> None:
         """A cancel keeps both windows, and a second question never comes.
 
@@ -86,7 +86,7 @@ class ClosingTest(CreationWindowTest):
         window.controller.add_configuration_variables(["flap"])
         window.ask_unsaved_filter = mock.Mock(return_value="discard")
         leave_session = mock.Mock(return_value=False)
-        self.app.session_controller.may_leave_session = leave_session
+        self.app.session_controller.save_last_session = leave_session
         self.assertFalse(self.app.main_window.close())
         self.assertTrue(window.isVisible())
         self.assertEqual(
@@ -502,6 +502,30 @@ class EnvelopeWindowTest(CreationWindowTest):
         self.window.controller.index = None
         self.window.controller.refresh()
         self.assertFalse(self.window.autofill_button.isEnabled())
+
+    @covers("LLFR-00051", "LLFR-00054")
+    def test_a_breakpoint_is_added_after_a_click(self) -> None:
+        """The list is filled again while it has a current row.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtTest import QTest
+        self.make_filter()
+        self.application.processEvents()
+        breakpoint_list = self.window.breakpoint_list
+        QTest.mouseClick(
+            breakpoint_list.viewport(), Qt.MouseButton.LeftButton,
+            pos=breakpoint_list.visualItemRect(
+                breakpoint_list.item(1)).center())
+        self.assertIsNotNone(breakpoint_list.currentItem())
+        self.window.breakpoint_box.setText("5")
+        self.window.add_breakpoint_button.click()
+        self.assertEqual(
+            self.window.controller.envelope_filter.breakpoint_dict,
+            {"flap": [0.0, 5.0, 10.0]})
+        self.assertEqual(breakpoint_list.count(), 3)
 
     @covers("LLFR-00079")
     def test_the_rounding_is_told(self) -> None:

@@ -9,7 +9,9 @@ from PyQt6.QtWidgets import (
 from model.envelope_filter_file import ENVELOPE_PREFIX_STR
 from model.model_index import INDEX_PREFIX_STR
 from model.session import (
-    ENVELOPE_KIND_STR, FOLDER_KIND_TUPLE, INDEX_KIND_STR, MANAGER_KIND_STR)
+    DEFINITION_KIND_STR, ENVELOPE_KIND_STR, FOLDER_KIND_TUPLE,
+    INDEX_KIND_STR, MANAGER_KIND_STR)
+from model.table_definition import DEFINITION_PREFIX_STR
 from view import theme
 from view.last_folders import (
     last_folder, own_last_folder, remember_folder)
@@ -20,7 +22,11 @@ INDEX_FILTER_STR = f"Indexes ({INDEX_PREFIX_STR}*.mat)"
 ENVELOPE_FILTER_STR = f"Envelope filters ({ENVELOPE_PREFIX_STR}*.mat)"
 # LLFR-00193: only MATLAB code can be an analysis model manager.
 MANAGER_FILTER_STR = "Analysis model managers (*.m)"
-KIND_FILTER_DICT = {INDEX_KIND_STR: INDEX_FILTER_STR,
+# LLFR-00441: only the files that the app names this way.
+DEFINITION_FILTER_STR = (
+    f"Summary table definitions ({DEFINITION_PREFIX_STR}*.mat)")
+KIND_FILTER_DICT = {DEFINITION_KIND_STR: DEFINITION_FILTER_STR,
+                    INDEX_KIND_STR: INDEX_FILTER_STR,
                     ENVELOPE_KIND_STR: ENVELOPE_FILTER_STR,
                     MANAGER_KIND_STR: MANAGER_FILTER_STR}
 # LLFR-00147: the search for moved files is one operation.
@@ -52,7 +58,8 @@ class FileDialogs:
         Inputs:
             subject_str: what has them: the session (LLFR-00011), the
                 filter set (LLFR-00012), the envelope filter
-                (LLFR-00013) or the analysis set (LLFR-00226).
+                (LLFR-00013), the analysis set (LLFR-00226) or the summary
+                table definition (LLFR-00493).
         Outputs: "save", "discard" or "cancel".
         """
         message_box = QMessageBox(self.parent_widget)

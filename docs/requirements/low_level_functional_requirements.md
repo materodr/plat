@@ -27,11 +27,11 @@ While the mouse is over a border between two side panels or drags it, the app mu
 *Parent: HLFR-00001*
 
 ### LLFR-00190 No focused button at the start
-The main window, the index creation window and the envelope filter creation window must open without the keyboard focus on any of their buttons.
+The main window, the index creation window, the envelope filter creation window and the summary table definition window must open without the keyboard focus on any of their buttons.
 
 Note: The button with the focus has a blue border, which shows the last button that the user clicked or reached with the Tab key.
 
-*Parent: HLFR-00001, HLFR-00007, HLFR-00019*
+*Parent: HLFR-00001, HLFR-00007, HLFR-00019, HLFR-00158*
 
 ### LLFR-00003 Title of the analysis panel
 The analysis panel must show its title at its top.
@@ -44,7 +44,7 @@ The first group of the top panel must hold the buttons "New", "Save" and "Open",
 *Parent: HLFR-00002*
 
 ### LLFR-00005 Creation buttons
-The second group of the top panel must hold the buttons "Index", "Envelope filter" and "Criteria table", in this order.
+The second group of the top panel must hold the buttons "Index", "Envelope filter", "Criteria table" and "Summary table definition", in this order.
 
 *Parent: HLFR-00002*
 
@@ -64,9 +64,9 @@ Each button of the top panel must show an icon in place of its name.
 *Parent: HLFR-00002*
 
 ### LLFR-00188 Pencil of the creation buttons
-The icons of the "Index", "Envelope filter" and "Criteria table" buttons of the top panel must be a list, a funnel and a table, each with a pencil in its bottom right corner that is blue while the button is enabled.
+The icons of the "Index", "Envelope filter", "Criteria table" and "Summary table definition" buttons of the top panel must be a list, a funnel, a table and a sigma, each with a pencil in its bottom right corner that is blue while the button is enabled.
 
-Note: The pencil means to create or edit a file. The buttons that load a file have the icons without it (LLFR-00176, LLFR-00178).
+Note: The pencil means to create or edit a file. The buttons that load a file have the icons without it (LLFR-00176, LLFR-00178, LLFR-00438).
 
 *Parent: HLFR-00002*
 
@@ -169,9 +169,67 @@ When the user doesn't say where a missing file or folder is (LLFR-00009), the ap
 *Parent: HLFR-00005, HLFR-00066*
 
 ### LLFR-00011 Unsaved session
-When the current choices or the filter set differ from those of the last saved or opened session, or from the empty initial state when there is none, the app must ask for confirmation before it starts a new session, opens a session or closes.
+When the current choices or the filter set differ from those of the last saved or opened session, or from the empty initial state when there is none, the app must ask for confirmation before it starts a new session or opens a session.
 
 *Parent: HLFR-00006*
+
+### LLFR-00518 Contents of the automatic save
+The automatic save must hold the current session, the path of its session file and the session as it was last saved or opened.
+
+*Parent: HLFR-00166*
+
+### LLFR-00519 Place of the automatic save
+The app must keep the automatic save in a file of its own, in the folder that the operating system gives for the data of the app.
+
+Note: The session files of the user only change with the save button.
+
+*Parent: HLFR-00166*
+
+### LLFR-00520 Automatic save that can't be written
+When the automatic save can't be written, the app must ask about the unsaved changes, as in LLFR-00011, before it closes.
+
+*Parent: HLFR-00166, HLFR-00006*
+
+### LLFR-00521 No session to reopen
+When there is no last session or the last session was empty, the app must open without the question of HLFR-00167.
+
+*Parent: HLFR-00167*
+
+### LLFR-00522 Reopened session
+When the user reopens the last session, the app must restore it as an opened session file (LLFR-00008 to LLFR-00010), with the path of its session file and its unsaved changes.
+
+Note: The cases wait for the execution, as in LLFR-00271.
+
+*Parent: HLFR-00167*
+
+### LLFR-00523 Last session not reopened
+When the user doesn't reopen the last session, the app must start in its empty initial state.
+
+Note: The next automatic save then replaces the last session.
+
+*Parent: HLFR-00167*
+
+### LLFR-00524 Session file that no longer exists
+When the session file of a reopened session no longer exists, the app must treat all its choices as unsaved.
+
+*Parent: HLFR-00167, HLFR-00006*
+
+### LLFR-00525 Last session that can't be read
+When the last session can't be read, the app must say why in a message.
+
+*Parent: HLFR-00167, HLFR-00067*
+
+### LLFR-00532 Last session that couldn't be restored
+When the last session can't be read or the user doesn't say where one of its missing files is, the app must keep it while the current session is empty.
+
+Note: For example, a session whose files are on a disk that isn't connected. The app then offers it again at the next start.
+
+*Parent: HLFR-00167*
+
+### LLFR-00526 Closing during the question
+When the app closes while the question of HLFR-00167 is open, it must keep the last session as it was.
+
+*Parent: HLFR-00167*
 
 ### LLFR-00012 Unsaved filter set
 When the filter set has changes that are saved neither in a filter set file nor in a session file, the app must ask for confirmation before it opens a filter set file.
@@ -697,12 +755,125 @@ When the name that the user chooses for an envelope filter file doesn't start wi
 
 *Parent: HLFR-00044*
 
+### LLFR-00511 Filter without a file
+While its envelope filter has no file, the envelope filter creation window must show the text "New filter" in place of the name.
+
+*Parent: HLFR-00157*
+
+### LLFR-00504 Filter that is already open
+When the envelope filter that the user clicks is already open in the envelope filter creation window, the app must bring that window to the front with its changes.
+
+*Parent: HLFR-00156*
+
+### LLFR-00505 Another filter in the window
+When the user clicks an envelope filter while the envelope filter creation window has unsaved changes to another one, the app must ask for confirmation before it opens the filter.
+
+*Parent: HLFR-00156, HLFR-00006*
+
 ## Criteria table creation
 
 ### LLFR-00094 Criteria table button tip
 While the mouse is over the "Criteria table" button, the app must show a tip that says that the function isn't available yet.
 
 *Parent: HLFR-00045*
+
+## Summary table definition
+
+### LLFR-00484 Title of the definition window
+When the user clicks "Summary table definition", the app must open a window with the title "Summary table definition".
+
+*Parent: HLFR-00158*
+
+### LLFR-00485 Variables to choose
+The summary table definition window must list the variables of the chosen index that aren't in the definition, with the search of LLFR-00142.
+
+*Parent: HLFR-00159*
+
+### LLFR-00486 Place of an added variable
+The window must put each variable that the user adds at the end of the definition.
+
+Note: The user adds with a button or drags the variables between the two lists.
+
+*Parent: HLFR-00159*
+
+### LLFR-00513 Variables dragged in the definition
+When the user drops variables of the definition at another place of their list, the window must move them to that place.
+
+Note: The variable at the top is the column next to the name of the linear model (HLFR-00164).
+
+*Parent: HLFR-00165*
+
+### LLFR-00514 Line of the new place
+While the user drags variables of the definition over their list, the window must show a blue line at the place where they would go.
+
+*Parent: HLFR-00165*
+
+### LLFR-00515 Buttons of the order
+The window must have two buttons that move the selected variables of the definition one place up and one place down.
+
+*Parent: HLFR-00165*
+
+### LLFR-00516 Moved variables still selected
+After the user moves variables of the definition, the window must keep them selected.
+
+*Parent: HLFR-00165*
+
+### LLFR-00487 Removed variables
+The window must let the user remove the selected variables from the definition.
+
+*Parent: HLFR-00159*
+
+### LLFR-00488 Definition without an index
+The window must let the user remove the variables of an opened definition while no index file is chosen.
+
+*Parent: HLFR-00159, HLFR-00160*
+
+### LLFR-00489 Another index for the definition
+When the user chooses another index file, the window must keep the variables of the definition.
+
+*Parent: HLFR-00159*
+
+### LLFR-00490 Buttons of the definition file
+The window must show its new, save and open buttons with the icons and the style of those of the top panel.
+
+*Parent: HLFR-00160*
+
+### LLFR-00491 Name of the definition file
+The summary table definition window must show the name of its definition file beside its new, save and open buttons.
+
+Note: A click on it shows the file in its folder (LLFR-00179).
+
+*Parent: HLFR-00160*
+
+### LLFR-00492 Variables needed in a definition
+The app must save a summary table definition only when it has at least one variable.
+
+*Parent: HLFR-00160, HLFR-00161*
+
+### LLFR-00493 Unsaved definition
+When the definition has changes that aren't saved, its window must ask for confirmation before it starts a new one, opens one or closes.
+
+*Parent: HLFR-00006, HLFR-00160*
+
+### LLFR-00494 Name of the definition matrix
+The cell matrix of a summary table definition file must have the name `summary_table_definition`, with the text `variable` in its first row and one variable in each other row.
+
+*Parent: HLFR-00161*
+
+### LLFR-00495 Invalid definition file
+When a file opened as a summary table definition doesn't have the format of LLFR-00494, the app must refuse it with a message that says why.
+
+*Parent: HLFR-00160, HLFR-00163, HLFR-00067*
+
+### LLFR-00496 Prefix of the definition file
+When the name that the user chooses for a summary table definition file doesn't start with `SummaryTableDefinition_`, the app must add `SummaryTableDefinition_` before it.
+
+*Parent: HLFR-00162*
+
+### LLFR-00497 Replacing a definition file
+When the name of a summary table definition file, with its prefix (LLFR-00496), is that of an existing file, the app must ask for confirmation before it replaces the file.
+
+*Parent: HLFR-00160*
 
 ## Filtering panel
 
@@ -966,7 +1137,7 @@ The box that holds the tick boxes must have a height of at most 110 pixels.
 *Parent: HLFR-00058*
 
 ### LLFR-00179 Click on a name
-When the user clicks the name of a chosen file or folder that is beside its button, the app must open a folder in Finder, in Explorer or in the file manager of another system.
+When the user clicks the name of a chosen file or folder that is beside its button, the app must open a folder in Finder, in Explorer or in the file manager of another system, except as in HLFR-00156 and LLFR-00442.
 
 *Parent: HLFR-00074*
 
@@ -1109,7 +1280,7 @@ The app must start MATLAB in the background the first time that it reads an anal
 ### LLFR-00200 One MATLAB for all the managers
 The app must read every analysis model manager with the same MATLAB, from its start until the app closes it.
 
-Note: The app closes it with itself, when the user chooses another MATLAB (LLFR-00244) and when the user stops or cancels the execution (LLFR-00326).
+Note: The app closes it with itself, when the user chooses another MATLAB (LLFR-00244) and when the user pauses or cancels the execution (LLFR-00326).
 
 *Parent: HLFR-00076*
 
@@ -1323,7 +1494,7 @@ Note: For example, a session file saved before the analysis panel was built.
 *Parent: HLFR-00005*
 
 ### LLFR-00233 Unsaved analysis choices
-When the analysis model manager or the analysis set differ from those of the last saved or opened session, or from the empty initial state when there is none, the app must ask for confirmation before it starts a new session, opens a session or closes.
+When the analysis model manager or the analysis set differ from those of the last saved or opened session, or from the empty initial state when there is none, the app must ask for confirmation before it starts a new session or opens a session.
 
 *Parent: HLFR-00006*
 
@@ -1504,10 +1675,55 @@ When the user enables a case, the app must show it again in the state that it ha
 
 *Parent: HLFR-00131, HLFR-00099*
 
+### LLFR-00527 Cases dragged in the execution batch
+When the user drops cases of the execution batch at another place of the list, the app must move the selected cases to that place.
+
+Note: Each one keeps its state, its check marks and whether it is disabled. The order is part of the session (LLFR-00272), so a new one is an unsaved change (LLFR-00275).
+
+*Parent: HLFR-00168*
+
+### LLFR-00528 Line of the new place of the cases
+While the user drags cases over the execution batch, the app must show a blue line at the place where they would go.
+
+Note: The line is always between two cases, or at an end of the list.
+
+*Parent: HLFR-00168*
+
+### LLFR-00529 Case dragged by an analysis
+When the user drags the line of an analysis, the app must move its whole case.
+
+Note: The analyses keep their order inside the case.
+
+*Parent: HLFR-00168*
+
+### LLFR-00530 Order during the execution
+While the execution runs, the app must keep the order of the cases.
+
+Note: The user can change it after a pause.
+
+*Parent: HLFR-00168, HLFR-00106*
+
+### LLFR-00531 Order of the execution
+The execution must run the cases in the order of the list.
+
+Note: First come the SISO matrices of all of them (LLFR-00424).
+
+*Parent: HLFR-00168, HLFR-00100*
+
 ### LLFR-00285 Titles of the columns
 The columns of the execution batch must have the titles "Case", "Linear models", "SISO matrix" and "PNG", in this order.
 
 *Parent: HLFR-00107*
+
+### LLFR-00510 Text of an analysis of a case
+The line of each analysis of a case must have the name of the manager without `.m`, the name of the SISO system and the name of the analysis, separated by commas.
+
+*Parent: HLFR-00155*
+
+### LLFR-00512 Width of an analysis of a case
+The text of each analysis of a case must have the full width of the execution batch.
+
+*Parent: HLFR-00155*
 
 ### LLFR-00286 Check marks
 The execution batch must show a check mark in the column of the SISO matrix or of the PNG files of a case from the moment that those files are created.
@@ -1544,7 +1760,7 @@ When the user clicks the play button or ticks the reuse box, the app must count 
 ## Execution
 
 ### LLFR-00288 Place of the execution buttons
-The execute panel must show the play, stop and cancel buttons as icons on the line of the title of the execution batch.
+The execute panel must show the play, pause and cancel buttons as icons on the line of the title of the execution batch.
 
 *Parent: HLFR-00100, HLFR-00101, HLFR-00103*
 
@@ -1555,20 +1771,20 @@ Note: The work in MATLAB is then done all at once. A case shows the check mark o
 
 *Parent: HLFR-00121, HLFR-00112*
 
-### LLFR-00425 SISO matrices kept by a stop
-When the play button continues a stopped execution, the app must use the SISO matrices that this execution already created.
+### LLFR-00425 SISO matrices kept by a pause
+When the play button continues a paused execution, the app must use the SISO matrices that this execution already created.
 
 *Parent: HLFR-00102*
 
-### LLFR-00289 Case interrupted by a stop
-When the user stops the execution, the app must return the case that is running to its waiting state at once, without the check mark of the PNG files.
+### LLFR-00289 Case interrupted by a pause
+When the user pauses the execution, the app must return the case that is running to its waiting state at once, without the check mark of the PNG files.
 
 *Parent: HLFR-00101, HLFR-00102*
 
-### LLFR-00290 Cases run after a stop
-After a stop, the play button must run only the cases that wait for the execution.
+### LLFR-00290 Cases run after a pause
+After a pause, the play button must run only the cases that wait for the execution.
 
-Note: A case that was interrupted during its SISO matrix or its analyses starts that part again, and those that the user added after the stop run too.
+Note: A case that was interrupted during its SISO matrix or its analyses starts that part again, and those that the user added after the pause run too.
 
 *Parent: HLFR-00102*
 
@@ -1582,13 +1798,13 @@ When the user cancels the execution, the app must keep the files that it created
 
 *Parent: HLFR-00103*
 
-### LLFR-00293 Stop button available
-The stop button must be available only while the execution runs.
+### LLFR-00293 Pause button available
+The pause button must be available only while the execution runs.
 
 *Parent: HLFR-00101*
 
 ### LLFR-00294 Cancel button available
-The cancel button must be available only while the execution runs or is stopped.
+The cancel button must be available only while the execution runs or is paused.
 
 *Parent: HLFR-00103*
 
@@ -1639,8 +1855,8 @@ The app must keep the files of the cases of the list that don't run now, whateve
 
 *Parent: HLFR-00136*
 
-### LLFR-00413 No question after a stop
-When the play button continues a stopped execution, the app must keep all the files without a question.
+### LLFR-00413 No question after a pause
+When the play button continues a paused execution, the app must keep all the files without a question.
 
 *Parent: HLFR-00136, HLFR-00102*
 
@@ -1697,8 +1913,8 @@ While the app creates the SISO matrix or the PNG files of a case, their column m
 
 *Parent: HLFR-00107*
 
-### LLFR-00326 MATLAB closed by a stop
-When the user stops or cancels the execution, the app must close the MATLAB that it started in the background.
+### LLFR-00326 MATLAB closed by a pause
+When the user pauses or cancels the execution, the app must close the MATLAB that it started in the background.
 
 Note: This ends the case at once. The MATLAB that the user opened is another program, which the app never touches.
 
@@ -1742,14 +1958,19 @@ The progress window must show the name of the running case with the number of it
 *Parent: HLFR-00120*
 
 ### LLFR-00341 Time of the execution
-The progress window must show the time since the click on the play button.
+The progress window must show how long the execution has run, without the time during which it was paused.
 
 *Parent: HLFR-00120*
 
 ### LLFR-00342 Buttons of the progress window
-The progress window must have a stop button and a cancel button that do the same as those of the execute panel.
+The progress window must have a pause button and a cancel button that do the same as those of the execute panel.
 
 *Parent: HLFR-00120, HLFR-00101, HLFR-00103*
+
+### LLFR-00498 Continue button of the progress window
+The progress window must have a continue button, available only after a pause, that does the same as the play button of the execute panel.
+
+*Parent: HLFR-00120, HLFR-00102*
 
 ### LLFR-00343 Progress window closed by the user
 When the user closes the progress window, the app must go on with the execution.
@@ -1757,7 +1978,7 @@ When the user closes the progress window, the app must go on with the execution.
 *Parent: HLFR-00120*
 
 ### LLFR-00344 End of the progress window
-The app must close the progress window when the execution ends, is stopped or is cancelled.
+The app must close the progress window when the execution ends or is cancelled.
 
 *Parent: HLFR-00120*
 
@@ -1813,6 +2034,33 @@ All the files that an execution creates for a case must have in their names the 
 Note: A SISO matrix that is reused keeps its own date.
 
 *Parent: HLFR-00134*
+
+### LLFR-00499 Second output of the manager
+The app must take the information of HLFR-00153 from the second output of the method `get_siso_models`.
+
+*Parent: HLFR-00153*
+
+### LLFR-00500 Name of the information of the manager
+The cell matrix with the information of the manager must have the name `manager_information` in the file, with the name of each piece in its first column and its value in the second.
+
+*Parent: HLFR-00153*
+
+### LLFR-00501 Manager without information
+When the method `get_siso_models` has only one output, the information of the manager must hold only the name of the manager.
+
+*Parent: HLFR-00153*
+
+### LLFR-00502 Invalid information of the manager
+When the second output of the method `get_siso_models` isn't a cell matrix with a text and a text or number in each row, the case must fail.
+
+*Parent: HLFR-00153, HLFR-00105*
+
+### LLFR-00503 Contents of the information
+The managers of the repository must give the name, the version control, the link and the revision of their file and of their analysis model.
+
+Note: They are in `models/nasa_gtm`. The version control is Git, SVN or none. The revision is that of the last change of the file, and says when the file has changes that aren't committed.
+
+*Parent: HLFR-00153*
 
 ### LLFR-00310 One file for each manager
 The execution must save one SISO matrix file for each analysis model manager of a case.
@@ -2064,6 +2312,13 @@ When the index file of a case can't be read for the subindex, the case must fail
 
 *Parent: HLFR-00138, HLFR-00105*
 
+### LLFR-00450 SISO matrix of a partial KPI matrix
+The information in the file of the partial KPI matrix must also have the name of its SISO matrix file.
+
+Note: The cell matrices are `information` and `manager_information`, as in the SISO matrix file.
+
+*Parent: HLFR-00154*
+
 ### LLFR-00364 Lowest margin
 The lowest margin must be the one with the smallest absolute value among all the crossings of the curve, with its sign.
 
@@ -2232,7 +2487,7 @@ When the user clicks "New", the app must clear the output folder, the options an
 *Parent: HLFR-00003*
 
 ### LLFR-00275 Unsaved execute choices
-When the output folder, the options or the cases differ from those of the last saved or opened session, or from the empty initial state when there is none, the app must ask for confirmation before it starts a new session, opens a session or closes.
+When the output folder, the options or the cases differ from those of the last saved or opened session, or from the empty initial state when there is none, the app must ask for confirmation before it starts a new session or opens a session.
 
 *Parent: HLFR-00006*
 
@@ -2255,10 +2510,317 @@ The documentation panel must show the title "Documentation" at its top.
 
 *Parent: HLFR-00001*
 
-### LLFR-00393 Documentation not available
-The documentation panel must show a text that says that the documentation isn't available yet.
+### LLFR-00393 DELETED
+DELETED
 
-*Parent: HLFR-00001*
+### LLFR-00430 Lines between the documentation blocks
+The documentation panel must separate its blocks with thin lines.
+
+*Parent: HLFR-00139*
+
+### LLFR-00431 Icon of the results folder
+The button that chooses the results folder must show only the icon of an open folder, with its name in a tip.
+
+*Parent: HLFR-00140*
+
+### LLFR-00432 Text without a results folder
+While no results folder is chosen, the documentation panel must show in place of its name a text that says that it is missing.
+
+*Parent: HLFR-00140*
+
+### LLFR-00433 Results folder name without its path
+The documentation panel must show the name of the results folder without the path that leads to it.
+
+*Parent: HLFR-00140*
+
+### LLFR-00434 Format at the start
+The format of the documents must be PDF at the start, in a new session and in an opened session file that holds none.
+
+*Parent: HLFR-00141, HLFR-00003, HLFR-00005*
+
+### LLFR-00435 Choice of the format
+The formats must be two choices on one line, "PDF" and "Word", of which exactly one is marked.
+
+*Parent: HLFR-00141*
+
+### LLFR-00436 Summary table tick box
+The tick box of the summary tables must have the text "Create the summary tables", below the choice of the format.
+
+*Parent: HLFR-00142*
+
+### LLFR-00437 Summary tables at the start
+The tick box of the summary tables must start unticked.
+
+*Parent: HLFR-00142*
+
+### LLFR-00438 Icons of the summary table choices
+The buttons that choose the sub-filter and the definition must show only the icons of a funnel and of a sigma, with their names in tips.
+
+*Parent: HLFR-00143, HLFR-00163*
+
+### LLFR-00439 Sub-filter and definition removed
+The sub-filter and the definition must each have a button that removes the choice.
+
+Note: Both are optional. Without a sub-filter every linear model passes, and without a definition the tables have no flight condition variables.
+
+*Parent: HLFR-00143, HLFR-00163*
+
+### LLFR-00440 Invalid sub-filter
+When the file that the user chooses as the sub-filter isn't an envelope filter (LLFR-00116), the app must refuse it with a message that says why.
+
+*Parent: HLFR-00143, HLFR-00067*
+
+### LLFR-00441 Files offered as a definition
+The dialogs that open a summary table definition must offer only the `.mat` files whose names start with `SummaryTableDefinition_`.
+
+*Parent: HLFR-00163, HLFR-00160*
+
+### LLFR-00442 Click on a definition
+A click on the name of the chosen definition must open it in the summary table definition window.
+
+*Parent: HLFR-00163*
+
+### LLFR-00443 Documentation panel in the session file
+The session file must also hold the results folder, the format, the tick of the summary tables, the sub-filter and the definition.
+
+*Parent: HLFR-00004*
+
+### LLFR-00444 Documentation panel restored
+When the user opens a session file, the app must replace the choices of the documentation panel with those of the file.
+
+*Parent: HLFR-00005*
+
+### LLFR-00445 New session clears the documentation panel
+When the user clicks "New", the app must clear every choice of the documentation panel.
+
+*Parent: HLFR-00003*
+
+### LLFR-00446 Unsaved documentation choices
+When the choices of the documentation panel differ from those of the last saved or opened session, or from the empty initial state when there is none, the app must ask for confirmation before it starts a new session or opens a session.
+
+*Parent: HLFR-00006*
+
+### LLFR-00447 Session file without the documentation panel
+When an opened session file holds no choices of the documentation panel, the app must clear them.
+
+*Parent: HLFR-00005*
+
+## Generation of the documentation
+
+### LLFR-00469 Place of the generation buttons
+The documentation panel must show the play and cancel buttons as icons on the line of the title of the generation block.
+
+*Parent: HLFR-00145*
+
+### LLFR-00470 What the generation needs
+The generation must be unable to start while no results folder is chosen or the execution runs.
+
+*Parent: HLFR-00145*
+
+### LLFR-00471 Generation that can't start
+When the user clicks the play button of the documentation while the generation can't start (LLFR-00470), the app must say why.
+
+*Parent: HLFR-00145, HLFR-00067*
+
+### LLFR-00472 DELETED
+DELETED
+
+### LLFR-00473 DELETED
+DELETED
+
+### LLFR-00474 Cancel of the generation
+When the user cancels the generation, the app must stop it without creating a file.
+
+Note: The files are only written once all the cases are ready.
+
+*Parent: HLFR-00145*
+
+### LLFR-00475 Folder without results
+When the chosen folder has no results, the app must say so in a message.
+
+*Parent: HLFR-00145, HLFR-00067*
+
+### LLFR-00478 Choices during the generation
+While the generation runs, the app must keep the choices of the documentation panel from being changed.
+
+*Parent: HLFR-00145*
+
+### LLFR-00479 Execution during the generation
+While the generation runs, the execution must be unable to start.
+
+Note: The execution could clear the files that the generation reads.
+
+*Parent: HLFR-00145, HLFR-00104*
+
+### LLFR-00482 Closing during the generation
+When the user closes the app during the generation, the app must ask for confirmation before it cancels the generation.
+
+*Parent: HLFR-00145*
+
+### LLFR-00483 End of the generation
+When the generation ends, the documentation panel must show the names of the files that it created.
+
+*Parent: HLFR-00145*
+
+### LLFR-00480 Bar of the generation
+The progress window of the documentation must show a bar with the number of cases already documented and their total number.
+
+*Parent: HLFR-00146*
+
+### LLFR-00481 Running case of the generation
+The progress window of the documentation must show the name of the running case.
+
+*Parent: HLFR-00146*
+
+### LLFR-00506 Generation window closed by the user
+When the user closes the progress window of the documentation, the app must go on with the generation.
+
+*Parent: HLFR-00146*
+
+### LLFR-00507 End of the generation window
+The app must close the progress window of the documentation when the generation ends or is cancelled.
+
+*Parent: HLFR-00146*
+
+### LLFR-00508 Cancel button of the generation window
+The cancel button of the progress window of the documentation must do the same as that of the documentation panel.
+
+*Parent: HLFR-00147*
+
+### LLFR-00448 Results of a folder
+The generation must take the cases from the partial KPI matrix files that are in the results folder and in its subfolders of every depth.
+
+*Parent: HLFR-00140, HLFR-00148*
+
+### LLFR-00449 Most recent results of a case
+When a folder has several partial KPI matrix files whose names differ only in their dates, the generation must use only the most recent one.
+
+*Parent: HLFR-00149*
+
+### LLFR-00517 Cases of the same name
+When cases of different subfolders have the same name, the documentation must show the path of its subfolder before the name of each one.
+
+Note: For example, `run_2/EnvFilter_new_FlapsLIB_pos15`. The path starts at the results folder and leaves out the subfolder that has the name of the case. A tab of a summary table may have no room for it (LLFR-00462); the tabs follow the order of the sections of the document.
+
+*Parent: HLFR-00149, HLFR-00152*
+
+### LLFR-00451 Partial KPI matrix without its SISO matrix
+When the file of a partial KPI matrix doesn't have the name of LLFR-00450, the generation must use the most recent SISO matrix file of the same name that isn't newer than it.
+
+Note: The files saved by version 0.031 don't have it.
+
+*Parent: HLFR-00149*
+
+### LLFR-00452 Manager of a case
+The generation must tell the managers apart by the path of their files.
+
+*Parent: HLFR-00148, HLFR-00152*
+
+### LLFR-00453 Name of a document
+The name of a document must be `Documentation_` followed by the name of its manager and by the date of LLFR-00406.
+
+*Parent: HLFR-00148*
+
+### LLFR-00454 Name of a summary table file
+The name of a summary table file must be `SummaryTable_` followed by the name of its manager and by the date of LLFR-00406.
+
+*Parent: HLFR-00152*
+
+### LLFR-00455 Managers of the same name
+When two managers of different folders have the same name, the app must add a number before the date in the names of the files of the second one.
+
+*Parent: HLFR-00148, HLFR-00152*
+
+### LLFR-00533 Files of the documentation that already exist
+When a file that the generation would create for a manager already exists, the app must add a number before the date in the names of the files of that manager.
+
+Note: For example, a second generation in the same minute.
+
+*Parent: HLFR-00148, HLFR-00152*
+
+### LLFR-00456 Folder of the documentation
+The app must save the documents and the summary tables in the results folder.
+
+*Parent: HLFR-00148, HLFR-00152*
+
+### LLFR-00509 Types of the files
+The documents must be `.pdf` or `.docx` files, and the summary tables `.xlsx` files.
+
+*Parent: HLFR-00148, HLFR-00152*
+
+### LLFR-00457 Pages of a PDF document
+A PDF document must show each plot on a page of its own.
+
+*Parent: HLFR-00149*
+
+### LLFR-00458 Titles in a document
+The title of a section must be the name of its case, and that of a plot the names of its SISO system and of its analysis.
+
+*Parent: HLFR-00149*
+
+### LLFR-00459 Levels of the navigation
+The navigation panel must list the introduction and the cases, with the plots of each case below it.
+
+*Parent: HLFR-00150*
+
+### LLFR-00460 Contents of the introduction
+The introduction must have the version of plat, the date, the results folder, the manager with its information (LLFR-00500) and the list of the cases.
+
+*Parent: HLFR-00151*
+
+### LLFR-00461 Cases in the introduction
+The introduction must give for each case its model folder, index, envelope filter, configuration, number of linear models and date.
+
+*Parent: HLFR-00151*
+
+### LLFR-00476 Case that can't be documented
+When the files of a case can't be used, the generation must go on without that case.
+
+*Parent: HLFR-00149*
+
+### LLFR-00477 Message about the cases left out
+When the generation ends, the app must name in a message each case that it left out, with the reason.
+
+*Parent: HLFR-00149, HLFR-00067*
+
+### LLFR-00462 Name of a tab
+The name of a tab must be that of its case, without its start when it has more than 31 characters.
+
+Note: 31 characters is the limit of Excel. A number tells two equal names apart.
+
+*Parent: HLFR-00152*
+
+### LLFR-00465 Name of a linear model in the table
+A summary table must show the name of each linear model without its folder and its extension.
+
+*Parent: HLFR-00164*
+
+### LLFR-00463 Titles of the columns of a table
+The title of a column of KPIs must be the name of the SISO system and the name of the KPI with its unit, separated by a comma.
+
+Note: For example, `BL_at_elevator, gain margin (dB)`.
+
+*Parent: HLFR-00164*
+
+### LLFR-00464 KPIs of Bode and Nichols
+A summary table must show the KPIs that the Bode and Nichols analyses of a SISO system share only once.
+
+*Parent: HLFR-00164*
+
+### LLFR-00466 Values that Excel doesn't have
+A summary table must show an infinite value and a KPI that doesn't exist as the texts `Inf`, `-Inf` and `NaN`.
+
+*Parent: HLFR-00152, HLFR-00164*
+
+### LLFR-00467 Variable missing from a subindex
+When the subindex of a case lacks a variable of the definition or of the sub-filter, the app must leave out the summary table file of its manager.
+
+*Parent: HLFR-00152, HLFR-00144*
+
+### LLFR-00468 Message about a missing variable
+When the app leaves out a summary table file (LLFR-00467), it must name the case and the variables in a message.
+
+*Parent: HLFR-00152, HLFR-00067*
 
 ## Errors
 
@@ -2277,7 +2839,7 @@ Note: The same button or the same kind of file is the same operation, and so is 
 *Parent: HLFR-00069*
 
 ### LLFR-00186 Folder of a file that was already saved
-The dialog that saves a session, a filter set, an analysis set or an envelope filter that already has a file must start in the folder of that file.
+The dialog that saves a session, a filter set, an analysis set, an envelope filter or a summary table definition that already has a file must start in the folder of that file.
 
 *Parent: HLFR-00069*
 

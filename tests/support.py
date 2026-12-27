@@ -85,6 +85,8 @@ def isolate_settings() -> None:
     settings_str = os.path.join(folder.name, "settings.ini")
     last_folders.open_settings = lambda: QSettings(
         settings_str, QSettings.Format.IniFormat)
+    last_folders.last_session_path = lambda: os.path.join(
+        folder.name, "last_session.json")
 
 
 def wait_until(predicate, timeout_ms_i: int) -> bool:

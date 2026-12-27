@@ -1,0 +1,227 @@
+"""The cases whose results are in a folder (HLFR-00140).
+
+This module has no user interface code (COR-00009).
+"""
+
+import dataclasses
+import os
+import re
+
+from model.analysis import ANALYSIS_NAME_TUPLE
+from model.analysis_manager import (
+    KPI_MATRIX_NAME_STR, column_title, information_matrices)
+from model.files import FileProblem
+from model.mat_cells import cell_rows, read_mat_file
+from model.model_index import SUBINDEX_NAME_STR
+from model.result_files import (
+    KPI_PREFIX_STR, MATRIX_PREFIX_STR, date_of, without_date)
+from model.siso_matrix import (
+    INFORMATION_NAME_STR, MANAGER_INFORMATION_STR, MANAGER_ROW_STR,
+    MATRIX_ROW_STR, base_name)
+
+
+@dataclasses.dataclass(frozen=True)
+class ResultCase:
+    """The results of a case with one analysis model manager.
+
+    Inputs:
+        name_str: the name of the case.
+        kpi_path_str: the path of its partial KPI matrix file.
+        matrix_path_str: the path of its SISO matrix file.
+        manager_path_str: the path of the manager (LLFR-00452).
+        information_tuple: tuples (name, value) about the case.
+        manager_tuple: the same about the manager and its analysis model.
+        kpi_array: the partial KPI matrix, as SciPy reads it.
+        subindex_list: the rows of the subindex.
+    """
+
+    name_str: str
+    kpi_path_str: str
+    matrix_path_str: str
+    manager_path_str: str
+    information_tuple: tuple
+    manager_tuple: tuple
+    kpi_array: object
+    subindex_list: list
+
+    def analysis_dict(self) -> dict:
+        """List the analyses of each SISO system (LLFR-00458).
+
+        Inputs: none.
+        Outputs: the names of the analyses, by the name of the SISO
+            system, in the order of the columns.
+        """
+        result_dict = {}
+        for title in cell_rows(self.kpi_array)[0][1:]:
+            siso_str, analysis_str = split_title(title)
+            result_dict.setdefault(siso_str, []).append(analysis_str)
+        return result_dict
+
+
+def split_title(title) -> tuple:
+    """Split the title of a column of KPIs (LLFR-00361).
+
+    Inputs:
+        title: the title, such as "BL_at_elevator_Bode".
+    Outputs: a tuple (SISO system, analysis). Raises FileProblem when it
+        isn't such a title.
+    """
+    for analysis_str in ANALYSIS_NAME_TUPLE:
+        end_str = column_title("", analysis_str)
+        if isinstance(title, str) and title.endswith(end_str):
+            return title[:-len(end_str)], analysis_str
+    raise FileProblem(f"Its column {title} isn't one of an analysis.")
+
+
+def find_kpi_files(folder_path_str: str) -> list:
+    """List the results that a folder has (LLFR-00448, LLFR-00449).
+
+    Inputs:
+        folder_path_str: the results folder.
+    Outputs: the paths of the partial KPI matrix files of the folder and
+        of its subfolders of every depth, only the most recent of each
+        name in each folder. Raises OSError when the folder can't be read.
+    """
+    # os.walk leaves out the folders that can't be read, also the first.
+    os.listdir(folder_path_str)
+    newest_dict = {}
+    for folder_str, subfolder_list, name_list in os.walk(folder_path_str):
+        subfolder_list.sort()
+        for name_str in sorted(name_list):
+            if (name_str.startswith(KPI_PREFIX_STR)
+                    and name_str.lower().endswith(".mat")):
+                path_str = os.path.join(folder_str, name_str)
+                old_str = newest_dict.setdefault(without_date(path_str),
+                                                 path_str)
+                if date_of(path_str) > date_of(old_str):
+                    newest_dict[without_date(path_str)] = path_str
+    return list(newest_dict.values())
+
+
+def folder_prefixes(folder_path_str: str, path_list: list) -> dict:
+    """Tell the cases of the same name apart (LLFR-00517).
+
+    Inputs:
+        folder_path_str: the results folder.
+        path_list: the paths that find_kpi_files gave.
+    Outputs: what comes before the name of each case, by its path: a text
+        such as "run_2/", or "" when no other subfolder has that name.
+    """
+    folder_dict = {}
+    name_dict = {}
+    for path_str in path_list:
+        folder_str = os.path.dirname(path_str)
+        # A manager can end the name of the file, but not of the subfolder.
+        name_dict[path_str] = {case_name(path_str),
+                               os.path.basename(folder_str)}
+        for name_str in name_dict[path_str]:
+            folder_dict.setdefault(name_str, set()).add(folder_str)
+    prefix_dict = {}
+    for path_str in path_list:
+        prefix_dict[path_str] = ""
+        if any(len(folder_dict[name_str]) > 1
+               for name_str in name_dict[path_str]):
+            part_list = os.path.relpath(
+                os.path.dirname(path_str), folder_path_str).split(os.sep)
+            if (part_list == [os.curdir]
+                    or case_name(path_str).startswith(part_list[-1])):
+                part_list.pop()
+            prefix_dict[path_str] = "".join(
+                f"{part_str}/" for part_str in part_list)
+    return prefix_dict
+
+
+def find_matrix(kpi_path_str: str) -> str:
+    """Find the SISO matrix of older results (LLFR-00451).
+
+    Inputs:
+        kpi_path_str: the path of a partial KPI matrix file.
+    Outputs: the path of the most recent SISO matrix file of the same
+        name that isn't newer. Raises FileProblem when there is none.
+    """
+    folder_str, name_str = os.path.split(without_date(kpi_path_str))
+    end_str = base_name(name_str)[len(KPI_PREFIX_STR):]
+    # LLFR-00429: a number may tell two cases of one matrix apart.
+    for own_str in (end_str, re.sub(r"_\d+$", "", end_str)):
+        path_list = [
+            os.path.join(folder_str, other_str)
+            for other_str in os.listdir(folder_str)
+            if without_date(other_str) == f"{MATRIX_PREFIX_STR}{own_str}.mat"
+            and date_of(other_str) <= date_of(kpi_path_str)]
+        if path_list:
+            return max(path_list, key=date_of)
+    raise FileProblem("Its SISO matrix file wasn't found.")
+
+
+def case_name(kpi_path_str: str, manager_path_str: str = "") -> str:
+    """Name a case from its file (LLFR-00458).
+
+    Inputs:
+        kpi_path_str: the path of its partial KPI matrix file.
+        manager_path_str: the path of its manager, whose name ends that
+            of the file when the case has several.
+    Outputs: a name such as "EnvFilter_new_flap15".
+    """
+    name_str = base_name(without_date(kpi_path_str))[len(KPI_PREFIX_STR):]
+    end_str = f"_{base_name(manager_path_str)}"
+    if manager_path_str and name_str.endswith(end_str):
+        return name_str[:-len(end_str)]
+    return name_str
+
+
+def read_case(kpi_path_str: str, prefix_str: str = "") -> ResultCase:
+    """Read the results of a case (HLFR-00149).
+
+    Inputs:
+        kpi_path_str: the path of its partial KPI matrix file.
+        prefix_str: what comes before its name (LLFR-00517).
+    Outputs: the ResultCase. Raises OSError when a file can't be read and
+        FileProblem when it can't be used (LLFR-00476).
+    """
+    content_dict = read_mat_file(kpi_path_str, [
+        KPI_MATRIX_NAME_STR, SUBINDEX_NAME_STR, INFORMATION_NAME_STR,
+        MANAGER_INFORMATION_STR])
+    kpi_array = content_dict.get(KPI_MATRIX_NAME_STR)
+    kpi_list = cell_rows(kpi_array)
+    if len(kpi_list) < 2 or len(kpi_list[0]) < 2:
+        raise FileProblem("It has no partial KPI matrix.")
+    information_list = cell_rows(content_dict.get(INFORMATION_NAME_STR))
+    manager_list = cell_rows(content_dict.get(MANAGER_INFORMATION_STR))
+    matrix_str = dict_of(information_list).get(MATRIX_ROW_STR)
+    if matrix_str:
+        # LLFR-00450: the file is in the same folder (LLFR-00358).
+        matrix_path_str = os.path.join(os.path.dirname(kpi_path_str),
+                                       matrix_str)
+        if not os.path.isfile(matrix_path_str):
+            raise FileProblem(f"Its SISO matrix file, {matrix_str}, wasn't "
+                              "found.")
+    else:
+        matrix_path_str = find_matrix(kpi_path_str)
+        row_dict = information_matrices(matrix_path_str)
+        information_list = row_dict[INFORMATION_NAME_STR]
+        manager_list = row_dict.get(MANAGER_INFORMATION_STR, [])
+    manager_path_str = dict_of(information_list).get(MANAGER_ROW_STR)
+    if not manager_path_str:
+        raise FileProblem("It doesn't say which analysis model manager its "
+                          "results are from.")
+    if not isinstance(manager_path_str, str) or not all(
+            row and row[0] and isinstance(row[0], str)
+            for row in manager_list):
+        raise FileProblem("The information of its analysis model manager "
+                          "is damaged.")
+    return ResultCase(
+        prefix_str + case_name(kpi_path_str, manager_path_str), kpi_path_str,
+        matrix_path_str, manager_path_str,
+        tuple(map(tuple, information_list)),
+        tuple(map(tuple, manager_list)), kpi_array,
+        cell_rows(content_dict.get(SUBINDEX_NAME_STR)))
+
+
+def dict_of(row_list: list) -> dict:
+    """Turn the rows of an information into a dict (LLFR-00313).
+
+    Inputs:
+        row_list: rows (name, value).
+    Outputs: the value of each name; rows of another length are left out.
+    """
+    return {row[0]: row[1] for row in row_list if len(row) == 2}

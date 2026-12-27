@@ -2,17 +2,22 @@
 
 import sys
 
+from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication
 
 from controller.analysis_controller import AnalysisController
+from controller.documentation_controller import DocumentationController
 from controller.envelope_controller import EnvelopeController
 from controller.execution_controller import ExecutionController
 from controller.filtering_controller import FilteringController
 from controller.index_controller import IndexController
 from controller.matlab_controller import MatlabController
 from controller.session_controller import SessionController
-from view import theme
+from controller.table_definition_controller import TableDefinitionController
+from view import last_folders, theme
 from view.analysis_panel import AnalysisView
+from view.definition_window import DefinitionWindow
+from view.documentation_panel import DocumentationView
 from view.envelope_window import EnvelopeWindow
 from view.execute_panel import ExecuteView
 from view.filtering_panel import FilteringView
@@ -28,11 +33,12 @@ class App:
     Attributes:
         main_window: the main window, not shown yet.
         session_controller, filtering_controller, matlab_controller,
-        analysis_controller, execution_controller: its controllers.
-        analysis_view, execute_view: the analysis and the execute panels
-            with their dialogs.
-        index_window, envelope_window: the creation windows, or None
-            until the user opens them.
+        analysis_controller, execution_controller,
+        documentation_controller: its controllers.
+        analysis_view, execute_view, documentation_view: the panels with
+            their dialogs.
+        index_window, envelope_window, definition_window: the creation
+            windows, or None until the user opens them.
     """
 
     def __init__(self) -> None:
@@ -43,9 +49,11 @@ class App:
         """
         self.index_window = None
         self.envelope_window = None
+        self.definition_window = None
         self.main_window = MainWindow()
         self.session_controller = SessionController(
-            SessionDialogs(self.main_window))
+            SessionDialogs(self.main_window),
+            last_folders.last_session_path())
         panel = self.main_window.filtering_panel
         self.filtering_controller = FilteringController(
             self.session_controller, FilteringView(self.main_window, panel))
@@ -65,6 +73,18 @@ class App:
             self.session_controller, self.matlab_controller,
             self.execute_view)
         execute_panel.connect_controller(self.execution_controller)
+        documentation_panel = self.main_window.documentation_panel
+        self.documentation_view = DocumentationView(self.main_window,
+                                                    documentation_panel)
+        self.documentation_controller = DocumentationController(
+            self.session_controller, self.execution_controller,
+            self.documentation_view)
+        documentation_panel.connect_controller(self.documentation_controller)
+        # HLFR-00156, LLFR-00442: these names open what they name.
+        panel.envelope_label.open_path = self.open_envelope_filter
+        documentation_panel.sub_filter_label.open_path = (
+            self.open_envelope_filter)
+        documentation_panel.definition_label.open_path = self.open_definition
         # LLFR-00004, LLFR-00005, LLFR-00239: what each button does.
         for button, action in (
                 (top_panel.new_button, self.session_controller.new_session),
@@ -73,10 +93,12 @@ class App:
                 (top_panel.index_button, self.open_index_window),
                 (top_panel.envelope_filter_button,
                  self.open_envelope_window),
+                (top_panel.summary_table_button,
+                 self.open_definition_window),
                 (top_panel.matlab_button,
                  self.matlab_controller.choose_matlab)):
             button.connect_action(action)
-        # LLFR-00011: closing the app is one way to lose unsaved changes.
+        # LLFR-00013, LLFR-00518: what happens before the app closes.
         self.main_window.may_close = self.may_close
 
     def open_index_window(self) -> None:
@@ -109,31 +131,74 @@ class App:
                 self.envelope_window)
         show_window(self.envelope_window)
 
-    def may_close(self) -> bool:
-        """Ask before the app loses unsaved changes.
+    def open_envelope_filter(self, path_str: str) -> None:
+        """Edit the filter whose name was clicked (LLFR-00504, LLFR-00505).
+
+        Inputs:
+            path_str: the path of its file.
+        Outputs: none.
+        """
+        self.open_envelope_window()
+        self.envelope_window.act(
+            self.envelope_window.controller.open_path, path_str)
+
+    def open_definition_window(self) -> None:
+        """Open the summary table definition, or bring it to the front.
 
         Inputs: none.
-        Outputs: True when neither the envelope filter being edited
-            (LLFR-00013) nor the session (LLFR-00011) keeps the app open.
+        Outputs: none (LLFR-00484).
         """
-        # LLFR-00300: an execution that runs would be lost too.
-        if not self.execution_controller.may_close():
+        if (self.definition_window is None
+                or not self.definition_window.isVisible()):
+            self.definition_window = DefinitionWindow(self.main_window)
+            self.definition_window.controller = TableDefinitionController(
+                self.definition_window)
+            self.definition_window.controller.refresh()
+            self.main_window.top_panel.summary_table_button.follow_window(
+                self.definition_window)
+        show_window(self.definition_window)
+
+    def open_definition(self, path_str: str) -> None:
+        """Edit the definition whose name was clicked (LLFR-00442).
+
+        Inputs:
+            path_str: the path of its file.
+        Outputs: none.
+        """
+        self.open_definition_window()
+        self.definition_window.controller.open_path(path_str)
+
+    def may_close(self) -> bool:
+        """Save the session and ask about what is still being edited.
+
+        Inputs: none.
+        Outputs: True when what is being edited (LLFR-00013, LLFR-00493)
+            doesn't keep the app open. The session is saved without a
+            question (LLFR-00518).
+        """
+        # LLFR-00300, LLFR-00482: what runs would be lost too.
+        if not (self.execution_controller.may_close()
+                and self.documentation_controller.may_close()):
             return False
-        if (self.envelope_window is not None
-                and self.envelope_window.isVisible()
-                and not self.envelope_window.may_close()):
+        window_list = [window for window in (self.envelope_window,
+                                             self.definition_window)
+                       if window is not None]
+        if not all(window.may_close() for window in window_list
+                   if window.isVisible()):
             return False
-        if not self.session_controller.may_leave_session():
+        if not self.session_controller.save_last_session():
             return False
-        # Qt closes the other windows after the main one. The filter was
-        # already asked about, so its window closes without a question.
-        if self.envelope_window is not None:
-            self.envelope_window.close_without_question()
+        # Qt closes the other windows after the main one. The user already
+        # answered about them, so they close without a question.
+        for window in window_list:
+            window.close_without_question()
+        self.documentation_controller.cancel_generation()
         # LLFR-00200: the MATLAB of the app closes with it.
         self.execution_controller.interrupt(False)
         self.matlab_controller.close_with_app()
         self.analysis_view.background_runner.wait_for_all()
         self.execute_view.background_runner.wait_for_all()
+        self.documentation_view.background_runner.wait_for_all()
         return True
 
 
@@ -160,6 +225,8 @@ def main() -> int:
     theme.apply_light_palette(application)
     app = App()
     app.main_window.show()
+    # LLFR-00521: the question comes over the window that is already there.
+    QTimer.singleShot(0, app.session_controller.reopen_last_session)
     return application.exec()
 
 

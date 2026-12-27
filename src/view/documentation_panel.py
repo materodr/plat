@@ -1,27 +1,307 @@
 """The documentation panel, on the right of the execute panel."""
 
 from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (
+    QCheckBox, QHBoxLayout, QRadioButton, QVBoxLayout, QWidget)
 
+from model.documentation import DocumentationState
+from model.session import (
+    PDF_FORMAT_STR, WORD_FORMAT_STR, DocumentationChoice)
 from view import theme
+from view.background import BackgroundRunner
+from view.file_dialogs import (
+    DEFINITION_FILTER_STR, ENVELOPE_FILTER_STR, FileDialogs)
+from view.icon_button import small_icon_button
+from view.progress_window import DocumentationWindow
 from view.side_panels import SidePanel
-from view.widgets import titled_label
+from view.widgets import ElidedLabel, titled_label
+
+NO_FOLDER_STR = "No results folder chosen"
+NO_SUB_FILTER_STR = "No sub-filter"
+NO_DEFINITION_STR = "No definition"
+FORMAT_TEXT_TUPLE = ((PDF_FORMAT_STR, "PDF"), (WORD_FORMAT_STR, "Word"))
 
 
 class DocumentationPanel(SidePanel):
-    """The panel for the documentation, which isn't available yet.
+    """The panel that generates the documentation (HLFR-00139).
+
+    connect_controller gives it the controller that its parts call.
 
     Attributes:
-        message_label: the text that says so.
+        folder_button, folder_label: choose the results folder and show it.
+        format_button_dict: the choice of each format.
+        tables_box: tells whether the summary tables are created.
+        sub_filter_button, sub_filter_label, remove_sub_filter_button:
+            the sub-filter.
+        definition_button, definition_label, remove_definition_button:
+            the summary table definition.
+        play_button, cancel_button: control the generation.
+        created_label_list: the names of the files of the last one.
     """
 
     def __init__(self) -> None:
-        """Create the title and the text (LLFR-00392, LLFR-00393).
+        """Create the four blocks (LLFR-00392, LLFR-00430).
 
         Inputs: none.
         Outputs: none.
         """
         super().__init__("documentation_panel", "Documentation")
         self.setMinimumWidth(theme.DOCUMENTATION_MINIMUM_WIDTH_I)
-        self.message_label = titled_label("Not available yet", "hint")
-        self.message_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.panel_layout.addWidget(self.message_label, 1)
+        self.controller = None
+        self.created_label_list = []
+        self.panel_layout.setSpacing(theme.BLOCK_SPACING_I)
+        # LLFR-00431: the results folder.
+        self.folder_button = small_icon_button(
+            "open", "Results folder",
+            "Choose the folder from which the results are read",
+            lambda: self.controller.choose_results_folder())
+        self.folder_label = ElidedLabel(NO_FOLDER_STR)
+        self.add_choice(self.folder_button, self.folder_label)
+        self.add_line()
+        self.create_documents()
+        self.add_line()
+        self.create_summary_table()
+        self.add_line()
+        self.create_generation()
+
+    def add_choice(self, *widget_tuple) -> None:
+        """Add the line of a file or folder (LLFR-00433, LLFR-00439).
+
+        Inputs:
+            widget_tuple: its button, its name and the button that removes
+                it, if there is one.
+        Outputs: none.
+        """
+        choice_layout = QHBoxLayout()
+        for widget in widget_tuple:
+            choice_layout.addWidget(widget,
+                                    int(isinstance(widget, ElidedLabel)))
+        self.panel_layout.addLayout(choice_layout)
+
+    def create_documents(self) -> None:
+        """Create the formats and the tick box (LLFR-00435, LLFR-00436).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.panel_layout.addWidget(titled_label("Documents",
+                                                 "section_title"))
+        self.format_button_dict = {}
+        format_layout = QHBoxLayout()
+        format_layout.setSpacing(theme.LEVEL_SPACING_I)
+        for format_str, text_str in FORMAT_TEXT_TUPLE:
+            # Qt marks exactly one of the two.
+            format_button = QRadioButton(text_str)
+            format_button.clicked.connect(
+                lambda _, name_str=format_str:
+                self.controller.change_choice(format_str=name_str))
+            self.format_button_dict[format_str] = format_button
+            format_layout.addWidget(format_button)
+        format_layout.addStretch()
+        self.panel_layout.addLayout(format_layout)
+        self.tables_box = QCheckBox("Create the summary tables")
+        # On macOS, Qt would put it 2 pixels to the left of the titles.
+        self.tables_box.setAttribute(
+            Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
+        self.tables_box.toggled.connect(
+            lambda is_ticked_b: self.controller.change_choice(
+                creates_tables_b=is_ticked_b))
+        self.panel_layout.addWidget(self.tables_box)
+
+    def create_summary_table(self) -> None:
+        """Create the sub-filter and the definition (LLFR-00438).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.panel_layout.addWidget(titled_label("Summary table",
+                                                 "section_title"))
+        self.sub_filter_button = small_icon_button(
+            "envelope_filter", "Sub-filter",
+            "Choose the envelope filter of the summary tables.\n"
+            "Without one, they have all the linear models.",
+            lambda: self.controller.choose_sub_filter())
+        self.sub_filter_label = ElidedLabel(NO_SUB_FILTER_STR)
+        self.remove_sub_filter_button = small_icon_button(
+            "remove", "Remove", "Remove the sub-filter",
+            lambda: self.controller.change_choice(sub_filter_path_str=""))
+        self.add_choice(self.sub_filter_button, self.sub_filter_label,
+                        self.remove_sub_filter_button)
+        self.definition_button = small_icon_button(
+            "sigma", "Summary table definition",
+            "Choose the variables of the summary tables.\n"
+            "Without a definition, they have only the KPIs.",
+            lambda: self.controller.choose_definition())
+        self.definition_label = ElidedLabel(NO_DEFINITION_STR)
+        self.remove_definition_button = small_icon_button(
+            "remove", "Remove", "Remove the definition",
+            lambda: self.controller.change_choice(definition_path_str=""))
+        self.add_choice(self.definition_button, self.definition_label,
+                        self.remove_definition_button)
+
+    def create_generation(self) -> None:
+        """Create the buttons and the created files (LLFR-00469).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.play_button = small_icon_button(
+            "play", "Play", "Generate the documentation",
+            lambda: self.controller.start_generation())
+        self.cancel_button = small_icon_button(
+            "cancel", "Cancel", "Cancel the documentation",
+            lambda: self.controller.cancel_generation())
+        title_layout = QHBoxLayout()
+        title_layout.addWidget(titled_label("Generation", "section_title"),
+                               1)
+        for button in (self.play_button, self.cancel_button):
+            title_layout.addWidget(button)
+        self.panel_layout.addLayout(title_layout)
+        self.created_title_label = titled_label("Created files:", "hint")
+        self.panel_layout.addWidget(self.created_title_label)
+        self.created_layout = QVBoxLayout()
+        self.panel_layout.addLayout(self.created_layout)
+        self.panel_layout.addStretch(1)
+
+    def connect_controller(self, controller) -> None:
+        """Set what the buttons and the choices call (LLFR-00431).
+
+        Inputs:
+            controller: the DocumentationController.
+        Outputs: none.
+        """
+        self.controller = controller
+
+    def show_documentation(self, choice: DocumentationChoice,
+                           state: DocumentationState) -> None:
+        """Show the choices and the generation (LLFR-00444).
+
+        Inputs:
+            choice: the choices of the session.
+            state: what the user can do.
+        Outputs: none.
+        """
+        # LLFR-00432, LLFR-00433: the names, with the paths in the tips.
+        for label, path_str, empty_str in (
+                (self.folder_label, choice.results_folder_path_str,
+                 NO_FOLDER_STR),
+                (self.sub_filter_label, choice.sub_filter_path_str,
+                 NO_SUB_FILTER_STR),
+                (self.definition_label, choice.definition_path_str,
+                 NO_DEFINITION_STR)):
+            label.show_path(path_str, empty_str)
+        self.format_button_dict[choice.format_str].setChecked(True)
+        self.tables_box.blockSignals(True)
+        self.tables_box.setChecked(choice.creates_tables_b)
+        self.tables_box.blockSignals(False)
+        # LLFR-00478: nothing changes until the generation ends.
+        is_free_b = not state.is_running_b
+        for widget in (self.folder_button, self.tables_box,
+                       *self.format_button_dict.values(),
+                       self.sub_filter_button, self.definition_button):
+            widget.setEnabled(is_free_b)
+        self.remove_sub_filter_button.setEnabled(
+            is_free_b and bool(choice.sub_filter_path_str))
+        self.remove_definition_button.setEnabled(
+            is_free_b and bool(choice.definition_path_str))
+        # LLFR-00471: a click still says what is missing.
+        self.play_button.set_available(state.can_start_b)
+        self.play_button.setEnabled(is_free_b)
+        self.cancel_button.setEnabled(not is_free_b)
+        self.show_created(state.created_tuple)
+
+    def show_created(self, path_tuple: tuple) -> None:
+        """Show the names of the created files (LLFR-00483).
+
+        Inputs:
+            path_tuple: their paths.
+        Outputs: none. A click on a name opens the folder.
+        """
+        self.created_title_label.setVisible(bool(path_tuple))
+        if path_tuple == tuple(label.path_str
+                               for label in self.created_label_list):
+            return
+        for label in self.created_label_list:
+            self.created_layout.removeWidget(label)
+            label.hide()
+            label.deleteLater()
+        self.created_label_list = []
+        for path_str in path_tuple:
+            label = ElidedLabel()
+            label.show_path(path_str)
+            self.created_layout.addWidget(label)
+            self.created_label_list.append(label)
+
+
+class DocumentationView(FileDialogs):
+    """The panel with its dialogs, as DocumentationController needs them.
+
+    Inputs:
+        parent_widget: the main window.
+        panel: its documentation panel.
+    """
+
+    def __init__(self, parent_widget: QWidget,
+                 panel: DocumentationPanel) -> None:
+        """Keep the panel (LLFR-00444).
+
+        Inputs:
+            parent_widget, panel: see the class.
+        Outputs: none.
+        """
+        super().__init__(parent_widget)
+        self.panel = panel
+        self.progress_window = None
+        self.background_runner = BackgroundRunner(panel)
+        self.run_in_background = self.background_runner.run_in_background
+
+    def show_documentation(self, choice: DocumentationChoice,
+                           state: DocumentationState) -> None:
+        """Show the generation in the whole window (LLFR-00478).
+
+        Inputs:
+            choice, state: see DocumentationPanel.show_documentation.
+        Outputs: none.
+        """
+        self.panel.show_documentation(choice, state)
+        self.parent_widget.lock_documentation(state.is_running_b)
+        if state.is_running_b and self.progress_window is None:
+            # LLFR-00508: the same as the button of the panel.
+            self.progress_window = DocumentationWindow(
+                self.parent_widget, self.panel.cancel_button.click)
+            # LLFR-00506: a window that the user closed stays closed until
+            # the next generation.
+            self.progress_window.show()
+        if state.is_running_b:
+            self.progress_window.show_progress(state)
+        elif self.progress_window is not None:
+            # LLFR-00507: there is nothing left to show.
+            self.progress_window.close()
+            self.progress_window.deleteLater()
+            self.progress_window = None
+
+    def ask_results_folder(self) -> str:
+        """Ask for the results folder (LLFR-00431).
+
+        Inputs: none.
+        Outputs: its path, or "" when the user cancels.
+        """
+        return self.ask_folder("Choose the results folder")
+
+    def ask_sub_filter(self) -> str:
+        """Ask for the sub-filter (LLFR-00183, LLFR-00438).
+
+        Inputs: none.
+        Outputs: its path, or "" when the user cancels.
+        """
+        return self.ask_open_path("Choose the sub-filter",
+                                  ENVELOPE_FILTER_STR)
+
+    def ask_definition(self) -> str:
+        """Ask for the summary table definition (LLFR-00441).
+
+        Inputs: none.
+        Outputs: its path, or "" when the user cancels.
+        """
+        return self.ask_open_path("Choose the summary table definition",
+                                  DEFINITION_FILTER_STR)

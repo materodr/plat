@@ -67,19 +67,22 @@ classdef vs_analysis_model_manager
                      commands     repmat({'command'},numel(commands),1)];
         end
 
-        function models = get_siso_models(manager,plant_files,siso_names)
+        function [models,information] = get_siso_models(manager,plant_files,siso_names)
         %GET_SISO_MODELS SISO models of a list of plant linear models.
         %
-        %   models = manager.get_siso_models(plant_files,siso_names)
+        %   [models,information] = manager.get_siso_models(plant_files,siso_names)
         %
         % Inputs:
         %   plant_files - cell with the full paths of the plant linear models
         %   siso_names  - cell with names given by get_siso_model_names
         %
-        % Output:
+        % Outputs:
         %   models - cell matrix. The first row has the names of the SISO
         %            models, the first column the file names of the plants, and
         %            the other cells the state-space models.
+        %   information - cell matrix with the names and the versions of this
+        %            class and of the analysis model, as version_information
+        %            gives them.
         %
         % Each plant is loaded only once: all its SISO models are taken before
         % the next plant. The analysis model is left as it was.
@@ -93,6 +96,12 @@ classdef vs_analysis_model_manager
             end
 
             models = cell(numel(plant_files)+1,numel(siso_names)+1);
+            here = fileparts(mfilename('fullpath'));
+            information = [
+                version_information('analysis model manager', ...
+                    fullfile(here,[mfilename '.m']))
+                version_information('analysis model', ...
+                    fullfile(here,[manager.MODEL '.slx']))];
             models{1,1} = 'model';
             models(1,2:end) = siso_names;
             restore = manager.open_model(); %#ok<NASGU> runs when it is cleared
