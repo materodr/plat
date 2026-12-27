@@ -1,0 +1,407 @@
+"""Tests of the documents and the summary tables (HLFR-00145 to 00164)."""
+
+import io
+import math
+import os
+import tempfile
+import unittest
+import zipfile
+
+import docx
+import openpyxl
+
+from tests.mat_samples import write_cells, write_sample_filter
+from tests.result_samples import DATE_STR, write_results
+from tests.support import covers
+
+from model.documentation import DocumentationRun, date_words
+from model.files import FileProblem
+from model.mat_cells import cell_rows, read_mat_file
+from model.result_cases import (
+    case_name, find_kpi_files, read_case, split_title)
+from model.session import WORD_FORMAT_STR, DocumentationChoice
+from model.summary_table import excel_value, tab_names
+from model.table_definition import read_definition, write_definition
+from model.version import read_version
+
+NEW_DATE_STR = "_Jan-02-2027_08h00"
+
+
+def pdf_outline(content_bytes: bytes) -> list:
+    """Read what the navigation panel of a PDF lists.
+
+    Inputs:
+        content_bytes: the content of the file.
+    Outputs: tuples (level, title), or None when Qt can't read PDF files
+        here.
+    """
+    try:
+        from PyQt6.QtCore import QBuffer, QByteArray, QModelIndex
+        from PyQt6.QtPdf import QPdfBookmarkModel, QPdfDocument
+    except ImportError:
+        return None
+    from tests.support import get_qt_application
+    get_qt_application()
+    buffer = QBuffer()
+    buffer.setData(QByteArray(content_bytes))
+    buffer.open(QBuffer.OpenModeFlag.ReadOnly)
+    document = QPdfDocument(None)
+    document.load(buffer)
+    model = QPdfBookmarkModel(None)
+    model.setDocument(document)
+    result_list = []
+
+    def add_rows(parent: QModelIndex, level_i: int) -> None:
+        """Add the titles below another one.
+
+        Inputs:
+            parent: that title.
+            level_i: their level.
+        Outputs: none.
+        """
+        for row_i in range(model.rowCount(parent)):
+            index = model.index(row_i, 0, parent)
+            result_list.append((level_i, model.data(
+                index, QPdfBookmarkModel.Role.Title.value)))
+            add_rows(index, level_i + 1)
+
+    add_rows(QModelIndex(), 0)
+    result_list.append(document.pageCount())
+    return result_list
+
+
+class DocumentationTest(unittest.TestCase):
+    """Generate the documentation of small results."""
+
+    def setUp(self) -> None:
+        """Make a folder for the results.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root_str = folder.name
+
+    def generate(self, **field_dict) -> DocumentationRun:
+        """Generate the documentation of the folder.
+
+        Inputs:
+            field_dict: fields of DocumentationChoice.
+        Outputs: the run, which wrote no file.
+        """
+        run = DocumentationRun(DocumentationChoice(
+            self.root_str, **field_dict), NEW_DATE_STR)
+        for _ in run.steps():
+            pass
+        return run
+
+    def names(self, run: DocumentationRun) -> list:
+        """List the files of a run.
+
+        Inputs:
+            run: the DocumentationRun.
+        Outputs: their names, sorted; all of them in the results folder.
+        """
+        for path_str in run.file_dict:
+            self.assertEqual(os.path.dirname(path_str), self.root_str)
+        return sorted(map(os.path.basename, run.file_dict))
+
+    def table(self, run: DocumentationRun, manager_str: str = "a"):
+        """Open a summary table of a run.
+
+        Inputs:
+            run: the DocumentationRun.
+            manager_str: the name of the manager.
+        Outputs: the workbook of openpyxl.
+        """
+        return openpyxl.load_workbook(io.BytesIO(run.file_dict[os.path.join(
+            self.root_str, f"SummaryTable_{manager_str}{NEW_DATE_STR}"
+            ".xlsx")]))
+
+    @covers("LLFR-00452", "LLFR-00453", "LLFR-00454", "LLFR-00455",
+            "LLFR-00456", "LLFR-00509")
+    def test_the_files_of_each_manager(self) -> None:
+        """One document and one table each, with a number for equal names.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for manager_str, index_str in (
+                ("/x/a.m", "Index_1.mat"), ("/x/a.m", "Index_2.mat"),
+                ("/x/b.m", "Index_3.mat"), ("/y/a.m", "Index_4.mat")):
+            write_results(self.root_str, manager_str, index_str,
+                          [("BL", "Bode")])
+        run = self.generate(creates_tables_b=True)
+        end_list = [f"a_2{NEW_DATE_STR}", f"a{NEW_DATE_STR}",
+                    f"b{NEW_DATE_STR}"]
+        self.assertEqual(self.names(run), sorted(
+            [f"Documentation_{end_str}.pdf" for end_str in end_list]
+            + [f"SummaryTable_{end_str}.xlsx" for end_str in end_list]))
+        self.assertEqual(self.table(run).sheetnames, ["Index_1", "Index_2"])
+        self.assertEqual(self.names(self.generate(
+            format_str=WORD_FORMAT_STR)), sorted(
+                f"Documentation_{end_str}.docx" for end_str in end_list))
+
+    @covers("LLFR-00457", "LLFR-00458", "LLFR-00459")
+    def test_the_pdf_document(self) -> None:
+        """A page for each plot, which the navigation panel lists.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_results(self.root_str)
+        content_bytes, = self.generate().file_dict.values()
+        self.assertTrue(content_bytes.startswith(b"%PDF"))
+        outline_list = pdf_outline(content_bytes)
+        if outline_list is None:
+            self.skipTest("Qt can't read PDF files here")
+        self.assertEqual(outline_list, [
+            (0, "Introduction"), (0, "Index_i"), (1, "BL, Bode"),
+            (1, "BL, Nichols"), (1, "cmd, Step input"), 4])
+
+    @covers("LLFR-00458", "LLFR-00459", "LLFR-00460", "LLFR-00461")
+    def test_the_word_document(self) -> None:
+        """Its headings, its plots and its introduction.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_results(self.root_str)
+        content_bytes, = self.generate(
+            format_str=WORD_FORMAT_STR).file_dict.values()
+        document = docx.Document(io.BytesIO(content_bytes))
+        self.assertEqual(
+            [(paragraph.style.name, paragraph.text)
+             for paragraph in document.paragraphs
+             if paragraph.style.name.startswith("Heading")], [
+                ("Heading 1", "Introduction"), ("Heading 1", "Index_i"),
+                ("Heading 2", "BL, Bode"), ("Heading 2", "BL, Nichols"),
+                ("Heading 2", "cmd, Step input")])
+        self.assertEqual(len(document.inline_shapes), 3)
+        with zipfile.ZipFile(io.BytesIO(content_bytes)) as archive:
+            self.assertEqual(len([
+                name_str for name_str in archive.namelist()
+                if name_str.endswith(".png")]), 3)
+        origin_dict, case_dict = [
+            {row.cells[0].text: row.cells[1].text for row in table.rows}
+            for table in document.tables]
+        self.assertEqual(origin_dict, {
+            "Version of plat": read_version(),
+            "Date": "Jan-02-2027 08:00", "Results folder": self.root_str,
+            "File of the manager": "/x/a.m",
+            "Analysis model manager": "a.m", "Analysis model": "sample.slx",
+            "Analysis model link": "none", "Analysis model revision": "12"})
+        self.assertEqual(case_dict, {
+            "Model folder": "/models",
+            "Index": os.path.join(self.root_str, "Index_i.mat"),
+            "Envelope filter": "none", "Configuration": "none",
+            "Linear models": "2", "Date": "Dec-27-2026 13:05"})
+
+    @covers("LLFR-00463", "LLFR-00464", "LLFR-00465", "LLFR-00466")
+    def test_the_columns_of_a_table(self) -> None:
+        """The name, the variables of the definition and each KPI once.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_results(self.root_str, analysis_list=[
+            ("BL", "Bode"), ("BL", "Nichols"), ("BL", "Poles map"),
+            ("cmd", "Step input")])
+        definition_str = os.path.join(self.root_str, "definition.mat")
+        write_definition(definition_str, ["Alt", "flap"])
+        run = self.generate(creates_tables_b=True,
+                            definition_path_str=definition_str)
+        title_tuple, *row_list = self.table(run)["Index_i"].values
+        self.assertEqual(title_tuple[:5], (
+            "linear model", "Alt", "flap", "BL, gain margin (dB)",
+            "BL, gain margin frequency (rad/s)"))
+        self.assertEqual(len(title_tuple), 3 + 5 + 3)
+        self.assertEqual(len(set(title_tuple)), len(title_tuple))
+        self.assertTrue(title_tuple[-1].startswith("cmd, "))
+        self.assertEqual([row_tuple[:5] for row_tuple in row_list], [
+            ("plm_a", 100, 0, "Inf", "NaN"),
+            ("plm_b", 200, 10, "Inf", "NaN")])
+        self.assertEqual([excel_value(value) for value in (
+            -math.inf, None, 2.5, "=a")], ["-Inf", "NaN", 2.5, "=a"])
+
+    @covers("LLFR-00440", "LLFR-00467", "LLFR-00468")
+    def test_the_sub_filter_and_the_missing_variables(self) -> None:
+        """It leaves models out; without a variable there is no table.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_results(self.root_str, analysis_list=[("BL", "Bode")])
+        filter_str = os.path.join(self.root_str, "EnvFilter_s.mat")
+        write_sample_filter(filter_str, [0.0, 10.0], (150.0, 1000.0))
+        run = self.generate(creates_tables_b=True,
+                            sub_filter_path_str=filter_str)
+        self.assertEqual([row_tuple[0] for row_tuple in
+                          self.table(run)["Index_i"].values],
+                         ["linear model", "plm_b"])
+        self.assertEqual(run.missing_list, [])
+        definition_str = os.path.join(self.root_str, "definition.mat")
+        write_definition(definition_str, ["Alt", "mach", "eas"])
+        run = self.generate(creates_tables_b=True,
+                            definition_path_str=definition_str)
+        self.assertEqual(run.missing_list, [("Index_i", "mach, eas")])
+        self.assertEqual(self.names(run),
+                         [f"Documentation_a{NEW_DATE_STR}.pdf"])
+
+    @covers("LLFR-00448", "LLFR-00449", "LLFR-00475")
+    def test_the_results_of_a_folder(self) -> None:
+        """The folder and its subfolders, with the newest of each case.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        with self.assertRaises(FileProblem):
+            self.generate()
+        for date_str in (NEW_DATE_STR, DATE_STR):
+            matrix_str = write_results(self.root_str, date_str=date_str)
+        folder_str = os.path.dirname(matrix_str)
+        path_list = find_kpi_files(self.root_str)
+        self.assertEqual(path_list, [os.path.join(
+            folder_str, f"PartialKPIMatrix_Index_i{NEW_DATE_STR}.mat")])
+        # The subfolder of a case can be chosen too.
+        self.assertEqual(find_kpi_files(folder_str), path_list)
+        self.assertEqual(self.generate().name_list, ["Index_i"])
+
+    @covers("LLFR-00448", "LLFR-00517")
+    def test_the_results_of_deep_subfolders(self) -> None:
+        """Cases of the same name keep the path of their subfolder.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for part_tuple in ((), ("run_1",), ("run_2", "again")):
+            folder_str = os.path.join(self.root_str, *part_tuple)
+            os.makedirs(folder_str, exist_ok=True)
+            write_results(folder_str)
+        write_results(os.path.join(self.root_str, "run_2", "again"),
+                      index_name_str="Index_other.mat")
+        name_list = ["Index_i", "run_1/Index_i", "run_2/again/Index_i",
+                     "Index_other"]
+        run = self.generate()
+        self.assertEqual(run.name_list, name_list)
+        section_list, = run.section_dict.values()
+        self.assertEqual([section.title_str for section in section_list],
+                         name_list)
+        self.assertEqual(run.left_out_list, [])
+
+    @covers("LLFR-00451")
+    def test_results_that_do_not_name_their_matrix(self) -> None:
+        """The newest matrix that isn't newer than the KPIs is used.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for date_str in ("_Dec-20-2026_10h00", DATE_STR, NEW_DATE_STR):
+            matrix_str = write_results(self.root_str, date_str=date_str,
+                                       manager_row_list=[])
+        folder_str = os.path.dirname(matrix_str)
+        kpi_str = os.path.join(folder_str,
+                               f"PartialKPIMatrix_Index_i{DATE_STR}.mat")
+        content_dict = read_mat_file(kpi_str, ["partial_kpi_matrix",
+                                               "subindex"])
+        write_cells(kpi_str, {
+            "partial_kpi_matrix": [["model", "BL_Bode"],
+                                   ["plm_a.mat", "no KPIs"]],
+            "subindex": cell_rows(content_dict["subindex"])[:2]})
+        case = read_case(kpi_str)
+        self.assertEqual(case.matrix_path_str, os.path.join(
+            folder_str, f"Siso_Matrix_Index_i{DATE_STR}.mat"))
+        self.assertEqual(case.manager_path_str, "/x/a.m")
+        self.assertEqual(case.manager_tuple,
+                         (("analysis model manager", "a.m"),))
+        for name_str in os.listdir(folder_str):
+            if name_str.startswith("Siso") and NEW_DATE_STR not in name_str:
+                os.unlink(os.path.join(folder_str, name_str))
+        with self.assertRaises(FileProblem):
+            read_case(kpi_str)
+
+    @covers("LLFR-00476")
+    def test_a_case_that_cannot_be_used(self) -> None:
+        """The others go on, and it is named with its reason.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for index_str in ("Index_1.mat", "Index_2.mat"):
+            matrix_str = write_results(self.root_str,
+                                       index_name_str=index_str,
+                                       analysis_list=[("BL", "Bode")])
+        os.unlink(matrix_str)
+        folder_str = os.path.join(self.root_str, "bad")
+        os.makedirs(folder_str)
+        with open(os.path.join(folder_str, "PartialKPIMatrix_bad.mat"),
+                  "w", encoding="utf-8") as bad_file:
+            bad_file.write("text")
+        run = self.generate(creates_tables_b=True)
+        self.assertEqual([name_str for name_str, _ in run.left_out_list],
+                         ["Index_2", "bad"])
+        self.assertIn("wasn't found", run.left_out_list[0][1])
+        self.assertEqual(self.table(run).sheetnames, ["Index_1"])
+
+    @covers("LLFR-00440", "LLFR-00495")
+    def test_choices_that_became_invalid(self) -> None:
+        """The reason has the name of the file.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_results(self.root_str, analysis_list=[("BL", "Bode")])
+        for field_str in ("sub_filter_path_str", "definition_path_str"):
+            with self.assertRaisesRegex(FileProblem, "lost.mat"):
+                self.generate(creates_tables_b=True,
+                              **{field_str: "/x/lost.mat"})
+
+    @covers("LLFR-00458", "LLFR-00461", "LLFR-00462")
+    def test_the_names(self) -> None:
+        """Those of the cases, of the tabs and of the columns.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.assertEqual(case_name(
+            f"/r/PartialKPIMatrix_EnvFilter_f_flap10_a{DATE_STR}.mat",
+            "/x/a.m"), "EnvFilter_f_flap10")
+        self.assertEqual(split_title("BL_Bode_Pole_zero_map"),
+                         ("BL_Bode", "Pole-zero map"))
+        with self.assertRaises(FileProblem):
+            split_title("BL_other")
+        self.assertEqual(date_words("PartialKPIMatrix_x.mat"), "none")
+        long_str = "EnvFilter_new_with_a_long_name_FlapsLIB_pos15"
+        tab_list = tab_names([long_str, "other_" + long_str, "a:b", "A:B"])
+        self.assertEqual(tab_list[0], long_str[-31:])
+        self.assertTrue(all(len(tab_str) <= 31 for tab_str in tab_list))
+        self.assertTrue(tab_list[1].endswith("FlapsLIB_pos15_2"))
+        self.assertEqual(tab_list[2:], ["a_b", "A_B_2"])
+
+    @covers("LLFR-00494", "LLFR-00495")
+    def test_the_definition_file(self) -> None:
+        """The variables come back in order; other files are refused.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        path_str = os.path.join(self.root_str, "d.mat")
+        write_definition(path_str, ["eas", "Alt"])
+        self.assertEqual(read_definition(path_str), ["eas", "Alt"])
+        self.assertEqual(cell_rows(read_mat_file(path_str)[
+            "summary_table_definition"]), [["variable"], ["eas"], ["Alt"]])
+        for matrix_dict in (
+                {"other": [["variable"], ["eas"]]},
+                {"summary_table_definition": [["variable"]]},
+                {"summary_table_definition": [["name"], ["eas"]]},
+                {"summary_table_definition": [["variable"], [3.0]]},
+                {"summary_table_definition": [["variable"], ["a"], ["a"]]}):
+            write_cells(path_str, matrix_dict)
+            with self.subTest(matrix_dict=matrix_dict), \
+                    self.assertRaises(FileProblem):
+                read_definition(path_str)
+
+
+if __name__ == "__main__":
+    unittest.main()

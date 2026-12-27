@@ -150,13 +150,13 @@ def add_joined_buttons(layout: QHBoxLayout, button_list: list) -> None:
 
     Inputs:
         layout: a row without spacing.
-        button_list: three IconButton objects, or a single one.
+        button_list: the IconButton objects, at least one.
     Outputs: none.
     """
-    segment_tuple = ("first", "middle", "last")
+    segment_list = ["first", *["middle"] * (len(button_list) - 2), "last"]
     if len(button_list) == 1:
-        segment_tuple = ("single",)
-    for button, segment_str in zip(button_list, segment_tuple):
+        segment_list = ["single"]
+    for button, segment_str in zip(button_list, segment_list):
         button.setProperty("segment", segment_str)
         layout.addWidget(button)
 

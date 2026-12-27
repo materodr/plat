@@ -25,7 +25,9 @@ from model.result_files import (
     without_date)
 from model.session import ExecutionOptions
 from model.siso_matrix import (
-    NUMBERS_NAME_STR, TYPES_NAME_STR, base_name, file_names, parts_of)
+    INFORMATION_NAME_STR, MANAGER_INFORMATION_STR, MANAGER_ROW_STR,
+    MATRIX_ROW_STR, NUMBERS_NAME_STR, TYPES_NAME_STR, base_name, file_names,
+    parts_of, read_information)
 
 KPI_MATRIX_NAME_STR = "partial_kpi_matrix"
 NO_KPIS_STR = "no KPIs"
@@ -108,12 +110,15 @@ class AnalysisManager:
         return self.partial_kpi_matrix()
 
     def run_system(self, siso_name_str: str,
-                   options: ExecutionOptions = ExecutionOptions()) -> dict:
+                   options: ExecutionOptions = ExecutionOptions(),
+                   extracts_kpis_b: bool = True) -> dict:
         """Run the analyses of one SISO system (LLFR-00357).
 
         Inputs:
             siso_name_str: its name.
             options: which files are saved (HLFR-00111).
+            extracts_kpis_b: False when only the plots are needed
+                (HLFR-00149).
         Outputs: the content of the PNG file of each analysis, by the
             title of its column, or {} without that option. Raises FileProblem
             when the matrix lacks the system (LLFR-00386) or it can't be
@@ -136,10 +141,11 @@ class AnalysisManager:
                         analysis.get_response(system)
                         for system in system_list]
                 response_list = response_dict[analysis.kind_str]
-                self.column_dict[title_str] = [
-                    [list(kpi_tuple) for kpi_tuple in analysis.extract_kpis(
-                        response)] or NO_KPIS_STR
-                    for response in response_list]
+                if extracts_kpis_b:
+                    self.column_dict[title_str] = [
+                        [list(kpi_tuple) for kpi_tuple
+                         in analysis.extract_kpis(response)] or NO_KPIS_STR
+                        for response in response_list]
                 if options.saves_plots_b:
                     plot_dict[title_str] = plot_bytes(functools.partial(
                         analysis.plot, response_list=response_list,
@@ -248,7 +254,7 @@ def result_paths(matrix_path_str: str, date_str: str, case: Case,
         path_list = [os.path.join(folder_str, with_date(
             f"{prefix_str}{end_str}{number_str}.mat", date_str))
             for prefix_str in (KPI_PREFIX_STR, DATA_PREFIX_STR)]
-        # After a stop, a case may write its own files again.
+        # After a pause, a case may write its own files again.
         if all(written_dict.get(path_str, case) == case
                for path_str in path_list):
             written_dict.update(dict.fromkeys(path_list, case))
@@ -278,6 +284,28 @@ def index_of(case: Case, folder_index_dict: dict) -> ModelIndex:
     if folder_str not in folder_index_dict:
         folder_index_dict[folder_str] = create_folder_index(folder_str)
     return folder_index_dict[folder_str]
+
+
+def information_matrices(matrix_path_str: str) -> dict:
+    """Copy the information of a SISO matrix file (HLFR-00154).
+
+    Inputs:
+        matrix_path_str: the path of the file.
+    Outputs: the rows of the two cell matrices, by their names. A file of
+        an earlier version only has the path of its manager.
+    """
+    row_list = [list(row) for row in read_information(matrix_path_str)]
+    manager_list = [
+        list(row) for row in read_information(matrix_path_str,
+                                              MANAGER_INFORMATION_STR)] or [
+        [MANAGER_ROW_STR, os.path.basename(path_str)]
+        for name_str, path_str in row_list if name_str == MANAGER_ROW_STR]
+    # LLFR-00450: where the plots of a document come from.
+    matrix_dict = {INFORMATION_NAME_STR: [
+        *row_list, [MATRIX_ROW_STR, os.path.basename(matrix_path_str)]]}
+    if manager_list:
+        matrix_dict[MANAGER_INFORMATION_STR] = manager_list
+    return matrix_dict
 
 
 def run_analyses(case: Case, matrix_path_tuple: tuple,
@@ -329,6 +357,7 @@ def run_analyses(case: Case, matrix_path_tuple: tuple,
         write_file(kpi_path_str,
                    mat_file_bytes({
                        KPI_MATRIX_NAME_STR: manager.partial_kpi_matrix(),
+                       **information_matrices(path_str),
                        **subindex_matrices(
                            index, manager.siso_matrix.model_name_tuple)}))
         if manager.signal_dict:

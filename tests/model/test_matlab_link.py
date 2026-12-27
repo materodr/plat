@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 from tests.matlab_samples import write_matlab
-from tests.support import covers
+from tests.support import REPOSITORY_ROOT_STR, covers
 
 from model import matlab_link, matlab_program
 from model.analysis import SisoModel
@@ -251,6 +251,53 @@ class MatlabLinkTest(unittest.TestCase):
         for text_str in ("siso_matrix(2:end,1)", "siso_matrix(1,2:end)",
                          "in the order in which plat asked for them."):
             self.assertIn(text_str, SERVER_CODE_STR)
+
+    @covers("LLFR-00499", "LLFR-00501", "LLFR-00502")
+    def test_the_matlab_code_reads_the_second_output(self) -> None:
+        """The name of the manager is there when it has only one.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        place_list = [SERVER_CODE_STR.index(call_str) for call_str in (
+            "    manager_information = {'analysis model manager',",
+            "        if returns_information",
+            "            [siso_matrix,manager_information] = ...",
+            "    manager_information = read_information(",
+            "    save(file,'information','manager_information',")]
+        self.assertEqual(place_list, sorted(place_list))
+        self.assertIn("numel(methods(1).OutputNames) > 1", SERVER_CODE_STR)
+        self.assertIn("error('plat:manager',['The second output of its ",
+                      SERVER_CODE_STR)
+
+    @covers("LLFR-00503")
+    def test_the_managers_of_the_repository(self) -> None:
+        """Both give their information, and no command waits for a key.
+
+        Git shows a log in a pager, which would stop MATLAB for good.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        folder_str = os.path.join(
+            REPOSITORY_ROOT_STR, "models", "nasa_gtm",
+            "new_files_created_to_test_plat", "model_manager")
+        text_dict = {}
+        for name_str in ("vs_analysis_model_manager",
+                         "alt_analysis_model_manager",
+                         "version_information"):
+            with open(os.path.join(folder_str, f"{name_str}.m"),
+                      encoding="utf-8") as code_file:
+                text_dict[name_str] = code_file.read()
+        code_str = text_dict.pop("version_information")
+        for text_str in text_dict.values():
+            self.assertIn("[models,information] = get_siso_models",
+                          text_str)
+            for kind_str in ("analysis model manager", "analysis model"):
+                self.assertIn(f"version_information('{kind_str}'", text_str)
+        self.assertIn("git --no-pager", code_str)
+        self.assertIn("</dev/null", code_str)
+        self.assertNotIn("ask(folder,'git", code_str)
 
     @covers("LLFR-00195", "LLFR-00199")
     def test_the_matlab_code_and_the_environment(self) -> None:

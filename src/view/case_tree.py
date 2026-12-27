@@ -3,8 +3,9 @@
 import os
 
 from PyQt6.QtCore import (
-    QEvent, QItemSelectionModel, QModelIndex, QPoint, QRect, Qt)
-from PyQt6.QtGui import QBrush, QColor, QPainter
+    QEvent, QItemSelectionModel, QModelIndex, QPoint, QRect, Qt, QTimer,
+    pyqtSignal)
+from PyQt6.QtGui import QBrush, QColor, QDropEvent, QPainter
 from PyQt6.QtWidgets import (
     QAbstractItemView, QHeaderView, QStyleOptionViewItem, QTreeWidget,
     QTreeWidgetItem)
@@ -13,6 +14,7 @@ from model.execution import (
     DONE_STR, FAILED_STR, RUNNING_STR, WAITING_STR, Case,
     CaseProgress)
 from view import theme
+from view.block_order import BlockOrder
 from view.widgets import name_of
 
 # How a disabled case looks, whatever its state is (LLFR-00396).
@@ -36,13 +38,20 @@ MATRIX_COLUMN_I = 2
 UNKNOWN_NUMBER_STR = "–"
 
 
-class CaseTree(QTreeWidget):
+class CaseTree(BlockOrder, QTreeWidget):
     """One row for each case, with its analyses below it.
+
+    Signals:
+        cases_placed(list, int): the positions of the cases that the user
+            dropped, and the position before which they go. The list
+            itself doesn't change.
 
     Attributes:
         progress_dict: the CaseProgress of each Case that is shown.
         disabled_tuple: those that are disabled.
     """
+
+    cases_placed = pyqtSignal(list, int)
 
     def __init__(self) -> None:
         """Create the empty list (LLFR-00265).
@@ -67,6 +76,9 @@ class CaseTree(QTreeWidget):
         self.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.setSelectionMode(
             QAbstractItemView.SelectionMode.ExtendedSelection)
+        # LLFR-00527: the user changes the order of the cases.
+        self.setDragDropMode(QAbstractItemView.DragDropMode.DragDrop)
+        self.setDropIndicatorShown(False)
         # A double click would close a case by accident.
         self.setExpandsOnDoubleClick(False)
         # LLFR-00282: the whole case changes its look.
@@ -103,6 +115,9 @@ class CaseTree(QTreeWidget):
                 item = self.topLevelItem(row_i)
                 item.setExpanded(case not in closed_set)
                 item.setSelected(case in selected_set)
+                for child_i in range(item.childCount()):
+                    # LLFR-00512: its other columns are empty.
+                    item.child(child_i).setFirstColumnSpanned(True)
             self.blockSignals(False)
             self.verticalScrollBar().setValue(scroll_i)
         self.progress_dict = progress_dict
@@ -152,6 +167,89 @@ class CaseTree(QTreeWidget):
         return sorted({
             self.indexOfTopLevelItem(item.parent() or item)
             for item in self.selectedItems()})
+
+    def block_count(self) -> int:
+        """Return the number of cases (LLFR-00527).
+
+        Inputs: none.
+        Outputs: the number.
+        """
+        return self.topLevelItemCount()
+
+    def block_rect(self, row_i: int) -> QRect:
+        """Return the place of a case with its analyses (LLFR-00529).
+
+        Inputs:
+            row_i: its position.
+        Outputs: its rectangle in the viewport.
+        """
+        item = self.topLevelItem(row_i)
+        rect = self.visualItemRect(item)
+        if item.isExpanded() and item.childCount():
+            rect = rect.united(self.visualItemRect(
+                item.child(item.childCount() - 1)))
+        return rect
+
+    def startDrag(self, action: Qt.DropAction) -> None:
+        """Start a drag that only copies (LLFR-00527).
+
+        Qt would delete the rows itself after a move.
+
+        Inputs:
+            action: the actions that Qt proposes, not used.
+        Outputs: none.
+        """
+        super().startDrag(Qt.DropAction.CopyAction)
+
+    def accept_cases(self, event: QDropEvent) -> bool:
+        """Accept only the cases of this list (LLFR-00527).
+
+        Inputs:
+            event: a drag over the list, or a drop.
+        Outputs: True when it was accepted, which never happens during
+            the execution (LLFR-00530).
+        """
+        is_accepted_b = event.source() is self and self.dragEnabled()
+        if is_accepted_b:
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+        else:
+            event.ignore()
+        return is_accepted_b
+
+    def dragEnterEvent(self, event: QDropEvent) -> None:
+        """See a drag that enters the list (LLFR-00527).
+
+        Inputs:
+            event: the event of Qt.
+        Outputs: none.
+        """
+        self.accept_cases(event)
+
+    def dragMoveEvent(self, event: QDropEvent) -> None:
+        """Show where the cases would go (LLFR-00528).
+
+        Inputs:
+            event: the event of Qt.
+        Outputs: none.
+        """
+        if self.accept_cases(event):
+            self.follow_drag(event)
+
+    def dropEvent(self, event: QDropEvent) -> None:
+        """Tell which cases were dropped, and where (LLFR-00527).
+
+        Inputs:
+            event: the event of Qt.
+        Outputs: none. The signal waits until the drag is over, because
+            the list is then filled again.
+        """
+        self.show_drop_row(None)
+        if self.accept_cases(event):
+            position_list = self.selected_positions()
+            row_i = self.drop_position(event)
+            QTimer.singleShot(
+                0, lambda: self.cases_placed.emit(position_list, row_i))
 
     def disabled_positions(self) -> list:
         """Return the disabled cases (LLFR-00395).
@@ -253,13 +351,10 @@ def case_item(case: Case) -> QTreeWidgetItem:
     item = QTreeWidgetItem([case_text(case)])
     for column_i in range(1, len(COLUMN_TUPLE)):
         item.setTextAlignment(column_i, Qt.AlignmentFlag.AlignCenter)
-    # The manager is named only when it tells two analyses apart.
-    has_managers_b = len({element.manager_path_str for element
-                          in case.analysis_tuple}) > 1
     for element in case.analysis_tuple:
-        text_list = [element.siso_name_str, element.analysis_name_str]
-        if has_managers_b:
-            text_list.insert(0, base_name(element.manager_path_str))
+        # LLFR-00510: the manager comes first on every line.
+        text_list = [base_name(element.manager_path_str),
+                     element.siso_name_str, element.analysis_name_str]
         child_item = QTreeWidgetItem(item, [", ".join(text_list)])
         child_item.setToolTip(
             0, f"{', '.join(text_list)}\n{element.manager_path_str}")

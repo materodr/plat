@@ -6,12 +6,14 @@ with the functions that SessionController lists.
 """
 
 import dataclasses
+import os
 
 from model.files import FileProblem, reason_of
 from model.filtering import FilterData, load_choice
 from model.session import Session, missing_paths, with_new_paths
 from model.session_file import (
-    has_removed_analysis, read_session, write_session)
+    has_removed_analysis, read_last_session, read_session,
+    write_last_session, write_session)
 
 # The answers to the question about unsaved changes (LLFR-00011).
 SAVE_ANSWER_STR = "save"
@@ -28,8 +30,11 @@ class SessionController:
             ask_session_to_save(path_str) -> the path chosen, or "";
             ask_session_to_open() -> the path chosen, or "";
             ask_moved_path(path_str, kind_str) -> the new path, or "";
+            ask_last_session(path_str) -> True to reopen the last session;
             show_file_problem(path_str, reason_str) and
             show_problem(title_str, text_str) -> none.
+        last_path_str: the path of the file of the automatic save, or ""
+            for none.
 
     Attributes:
         session: the current session; the panels change it with
@@ -45,16 +50,19 @@ class SessionController:
         reference_session: the session that was last saved or opened, or
             the empty one.
         session_path_str: the path of the file of that session, or "".
+        is_asking_b: True while the user is asked about the last session.
     """
 
-    def __init__(self, view) -> None:
+    def __init__(self, view, last_path_str: str = "") -> None:
         """Start with the empty initial state (LLFR-00006).
 
         Inputs:
-            view: see the class.
+            view, last_path_str: see the class.
         Outputs: none.
         """
         self.view = view
+        self.last_path_str = last_path_str
+        self.is_asking_b = False
         self.session = Session()
         self.reference_session = Session()
         self.session_path_str = ""
@@ -140,23 +148,88 @@ class SessionController:
         except (OSError, FileProblem) as error:
             self.view.show_file_problem(path_str, reason_of(error))
             return
+        if (self.restore_session(saved_session, saved_session, path_str)
+                and has_removed_analysis(path_str)):
+            # LLFR-00383: the user knows why something is missing.
+            self.view.show_problem(
+                "Analyses left out", "The handling qualities analysis "
+                "doesn't exist any more. The file was opened without it.")
+
+    def restore_session(self, saved_session: Session,
+                        reference_session: Session, path_str: str) -> bool:
+        """Use a session that a file holds (LLFR-00008, LLFR-00522).
+
+        Inputs:
+            saved_session: the session.
+            reference_session, path_str: see use_session.
+        Outputs: True when it was used, False when a missing file wasn't
+            found (LLFR-00010).
+        """
         session = self.find_moved_files(saved_session)
         if session is None:
-            return
+            return False
         # LLFR-00135: a file that can't be used leaves the choices.
         usable_choice, filter_data, problem_list = load_choice(
             session.choice)
         session = dataclasses.replace(session, choice=usable_choice)
         self.replaced_count_i += 1
         # LLFR-00011: new paths make the session differ from its file.
-        self.use_session(session, saved_session, path_str, filter_data)
+        self.use_session(session, reference_session, path_str, filter_data)
         for problem_tuple in problem_list:
             self.view.show_file_problem(*problem_tuple)
-        if has_removed_analysis(path_str):
-            # LLFR-00383: the user knows why something is missing.
-            self.view.show_problem(
-                "Analyses left out", "The handling qualities analysis "
-                "doesn't exist any more. The file was opened without it.")
+        return True
+
+    def reopen_last_session(self) -> None:
+        """Offer the session with which the app closed (LLFR-00521).
+
+        Inputs: none.
+        Outputs: none. The session stays empty when the user doesn't want
+            it (LLFR-00523).
+        """
+        if not os.path.isfile(self.last_path_str):
+            return
+        try:
+            session, reference_session, path_str = read_last_session(
+                self.last_path_str)
+        except (OSError, FileProblem) as error:
+            # LLFR-00525: the user knows why there is no question.
+            self.view.show_problem("The last session can't be reopened",
+                                   reason_of(error))
+            return
+        if session == Session():
+            return
+        if path_str and not os.path.isfile(path_str):
+            # LLFR-00524: nothing holds these choices any more.
+            reference_session, path_str = Session(), ""
+        self.is_asking_b = True
+        try:
+            if self.view.ask_last_session(path_str):
+                self.restore_session(session, reference_session, path_str)
+        finally:
+            self.is_asking_b = False
+
+    def save_last_session(self) -> bool:
+        """Save the session before the app closes (LLFR-00518).
+
+        Inputs: none.
+        Outputs: True when the app can close.
+        """
+        if self.is_asking_b:
+            # LLFR-00526: the user didn't choose yet.
+            return True
+        if not self.last_path_str:
+            return self.may_leave_session()
+        try:
+            os.makedirs(os.path.dirname(self.last_path_str), exist_ok=True)
+            write_last_session(self.last_path_str, self.session,
+                               self.reference_session,
+                               self.session_path_str)
+        except OSError as error:
+            # LLFR-00520: the user can still save it in another file.
+            self.view.show_file_problem(self.last_path_str,
+                                        reason_of(error))
+            return self.may_leave_session()
+        return True
 
     def find_moved_files(self, session: Session):
         """Ask where the missing files of a session are (LLFR-00009).
@@ -177,8 +250,8 @@ class SessionController:
     def may_leave_session(self) -> bool:
         """Ask before unsaved changes are lost (LLFR-00011).
 
-        The app calls it before a new session, before it opens a session
-        and before it closes.
+        The app calls it before a new session and before it opens a
+        session.
 
         Inputs: none.
         Outputs: True when the current session can be left: it has no

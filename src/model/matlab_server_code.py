@@ -72,11 +72,18 @@ function create_siso_matrix(file,request)
 % Save the SISO matrix of a manager with the information of the case.
     back = pwd;
     restore = onCleanup(@() cd(back));
-    manager = create_manager(request.manager);
+    [manager,returns_information] = create_manager(request.manager);
     models = cellstr(request.models);
     siso_names = cellstr(request.siso_names);
+    [~,name,extension] = fileparts(request.manager);
+    manager_information = {'analysis model manager',[name extension]};
     try
-        siso_matrix = manager.get_siso_models(models(:)',siso_names(:)');
+        if returns_information
+            [siso_matrix,manager_information] = ...
+                manager.get_siso_models(models(:)',siso_names(:)');
+        else
+            siso_matrix = manager.get_siso_models(models(:)',siso_names(:)');
+        end
     catch problem
         error('plat:manager','Its method get_siso_models failed: %s', ...
             problem.message);
@@ -88,6 +95,7 @@ function create_siso_matrix(file,request)
             'one column for each SISO system, besides their names.']);
     end
     check_names(siso_matrix,models,siso_names);
+    manager_information = read_information(manager_information);
     information = reshape(cellstr(request.information),2,[])';
     a_b_c_d_matrix = read_numbers(siso_matrix,models,siso_names);
     [names,types] = read_siso_models(request.manager);
@@ -98,8 +106,31 @@ function create_siso_matrix(file,request)
     end
     types = types(:);
     siso_types = [siso_names(:) types(places)];
-    save(file,'information','siso_matrix','a_b_c_d_matrix', ...
-        'siso_types','-mat','-v7');
+    save(file,'information','manager_information','siso_matrix', ...
+        'a_b_c_d_matrix','siso_types','-mat','-v7');
+end
+
+function rows = read_information(rows)
+% Check the information about the manager, and write its texts as char.
+    is_text = @(value) (ischar(value) && (isrow(value) || ...
+        isempty(value))) || (isstring(value) && isscalar(value) && ...
+        ~ismissing(value));
+    is_value = @(value) is_text(value) || ...
+        (isnumeric(value) && isscalar(value) && isreal(value));
+    if ~iscell(rows) || ~ismatrix(rows) || size(rows,2) ~= 2 || ...
+            isempty(rows) || ~all(cellfun(is_text,rows(:,1))) || ...
+            ~all(cellfun(is_value,rows(:,2)))
+        error('plat:manager',['The second output of its method ' ...
+            'get_siso_models isn''t a cell matrix with a name and a ' ...
+            'text or number in each row.']);
+    end
+    for place = 1:numel(rows)
+        if isnumeric(rows{place})
+            rows{place} = double(rows{place});
+        else
+            rows{place} = char(rows{place});
+        end
+    end
 end
 
 function check_names(siso_matrix,models,siso_names)
@@ -160,8 +191,9 @@ function a_b_c_d_matrix = read_numbers(siso_matrix,models,siso_names)
     end
 end
 
-function manager = create_manager(manager_file)
-% Create the object of a manager, in whose folder MATLAB then is.
+function [manager,returns_information] = create_manager(manager_file)
+% Create the object of a manager, in whose folder MATLAB then is. The second
+% output tells whether get_siso_models has a second output.
     [manager_folder,name] = fileparts(manager_file);
     cd(manager_folder);
     clear(name);
@@ -177,6 +209,9 @@ function manager = create_manager(manager_file)
             strjoin(missing,' and no method '));
     end
     manager = feval(name);
+    methods = class.MethodList(strcmp({class.MethodList.Name}, ...
+        'get_siso_models'));
+    returns_information = numel(methods(1).OutputNames) > 1;
 end
 
 function [names,types] = read_siso_models(manager_file)

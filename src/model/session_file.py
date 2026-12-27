@@ -13,12 +13,14 @@ from model.analysis import (
 from model.execution import Case
 from model.files import FileProblem, write_file
 from model.session import (
-    HIGH_LEVEL_STR, LEVEL_TUPLE, ExecutionOptions, FilterChoice, Session,
-    with_cases)
+    FORMAT_TUPLE, HIGH_LEVEL_STR, LEVEL_TUPLE, DocumentationChoice,
+    ExecutionOptions, FilterChoice, Session, with_cases)
 
 # Marks what a file holds, and tells its format apart from those of later
 # versions.
 SESSION_TYPE_STR = "plat session"
+# LLFR-00518: the session that the app saves when it closes.
+LAST_SESSION_TYPE_STR = "plat last session"
 # The sets were called batches before version 0.031. The files keep those
 # names, so that they open in every version.
 SET_TYPE_STR = "plat filter batch"
@@ -40,6 +42,14 @@ DISABLED_KEY_STR = "disabled"
 ANALYSES_KEY_STR = "analyses"
 LEVEL_KEY_STR = "match_level"
 REUSE_KEY_STR = "reuse_matrices"
+DOCUMENTATION_KEY_STR = "documentation"
+# LLFR-00443: the key of each field of DocumentationChoice.
+DOCUMENTATION_KEY_DICT = {
+    "results_folder_path_str": "results_folder",
+    "format_str": "format",
+    "creates_tables_b": "create_summary_tables",
+    "sub_filter_path_str": "sub_filter_file",
+    "definition_path_str": "summary_table_definition_file"}
 # LLFR-00272: the key of each field of ExecutionOptions.
 # LLFR-00391: the keys of the options of earlier versions are ignored.
 OPTION_KEY_DICT = {"saves_plots_b": "save_plots_as_png",
@@ -47,15 +57,24 @@ OPTION_KEY_DICT = {"saves_plots_b": "save_plots_as_png",
 
 
 def write_session(path_str: str, session: Session) -> None:
-    """Write a session file.
+    """Write a session file (LLFR-00007).
 
     Inputs:
         path_str: the path of the session file.
         session: the session to write.
     Outputs: none. Raises OSError when the file can't be written.
     """
-    # LLFR-00007: the contents of a session file.
-    write_json(path_str, SESSION_TYPE_STR, {
+    write_json(path_str, SESSION_TYPE_STR, session_to_dict(session))
+
+
+def session_to_dict(session: Session) -> dict:
+    """Turn a session into what a file holds (LLFR-00007).
+
+    Inputs:
+        session: the session.
+    Outputs: a dict that JSON can write.
+    """
+    return {
         "choices": choice_to_dict(session.choice),
         "filter_batch": [choice_to_dict(choice)
                          for choice in session.filter_set_tuple],
@@ -76,19 +95,68 @@ def write_session(path_str: str, session: Session) -> None:
             for case in session.case_tuple],
         # LLFR-00325: how strict the reuse is.
         LEVEL_KEY_STR: session.match_level_str,
-        REUSE_KEY_STR: session.reuses_matrices_b})
+        REUSE_KEY_STR: session.reuses_matrices_b,
+        # LLFR-00443: the choices of the documentation panel.
+        DOCUMENTATION_KEY_STR: {
+            key_str: getattr(session.documentation, field_str)
+            for field_str, key_str in DOCUMENTATION_KEY_DICT.items()}}
+
+
+def write_last_session(path_str: str, session: Session,
+                       reference_session: Session,
+                       session_path_str: str) -> None:
+    """Write the session with which the app closes (LLFR-00518).
+
+    Inputs:
+        path_str: the path of the file of the automatic save.
+        session: the current session.
+        reference_session: the session as it was last saved or opened.
+        session_path_str: the path of its session file, or "".
+    Outputs: none. Raises OSError when the file can't be written.
+    """
+    write_json(path_str, LAST_SESSION_TYPE_STR, {
+        "session": session_to_dict(session),
+        "saved_session": session_to_dict(reference_session),
+        "session_file": session_path_str})
+
+
+def read_last_session(path_str: str) -> tuple:
+    """Read what write_last_session wrote (LLFR-00522).
+
+    Inputs:
+        path_str: the path of the file of the automatic save.
+    Outputs: a tuple (session, session as it was last saved or opened,
+        path of its session file). Raises OSError when the file can't be
+        read and FileProblem when it is damaged (LLFR-00525).
+    """
+    content_dict = read_json(path_str, LAST_SESSION_TYPE_STR)
+    session_list = []
+    for key_str in ("session", "saved_session"):
+        if not isinstance(content_dict.get(key_str), dict):
+            raise FileProblem("It is damaged.")
+        session_list.append(session_from_dict(content_dict[key_str]))
+    return (*session_list, path_from_dict(content_dict, "session_file"))
 
 
 def read_session(path_str: str) -> Session:
-    """Read a session file.
+    """Read a session file (LLFR-00008).
 
     Inputs:
         path_str: the path of the session file.
     Outputs: the session that the file holds. Raises OSError when the
         file can't be read and FileProblem when it isn't a session file.
     """
-    # LLFR-00008: the whole file is checked before the app uses it.
-    content_dict = read_json(path_str, SESSION_TYPE_STR)
+    return session_from_dict(read_json(path_str, SESSION_TYPE_STR))
+
+
+def session_from_dict(content_dict: dict) -> Session:
+    """Read a session from the content of a file (LLFR-00008).
+
+    Inputs:
+        content_dict: the content.
+    Outputs: the session. Raises FileProblem when a part is damaged.
+    """
+    # The whole content is checked before the app uses it.
     session = Session(
         choice_from_dict(content_dict.get("choices")),
         filter_set_from_dict(content_dict),
@@ -99,7 +167,8 @@ def read_session(path_str: str) -> Session:
         path_from_dict(content_dict, OUTPUT_KEY_STR),
         options_from_dict(content_dict),
         match_level_str=level_from_dict(content_dict),
-        reuses_matrices_b=reuse_from_dict(content_dict))
+        reuses_matrices_b=reuse_from_dict(content_dict),
+        documentation=documentation_from_dict(content_dict))
     return with_cases(session, cases_from_dict(content_dict))
 
 
@@ -245,6 +314,29 @@ def options_from_dict(content_dict: dict) -> ExecutionOptions:
                for value in dataclasses.astuple(options)):
         raise FileProblem("Its options are damaged.")
     return options
+
+
+def documentation_from_dict(content_dict: dict) -> DocumentationChoice:
+    """Read the choices of the documentation panel (LLFR-00444).
+
+    Inputs:
+        content_dict: the content of the file.
+    Outputs: the choices, those of the start when the file has none
+        (LLFR-00447). Raises FileProblem when they are damaged.
+    """
+    value_dict = content_dict.get(DOCUMENTATION_KEY_STR, {})
+    empty = DocumentationChoice()
+    if not isinstance(value_dict, dict):
+        raise FileProblem("Its choices of the documentation are damaged.")
+    choice = DocumentationChoice(**{
+        field_str: value_dict.get(key_str, getattr(empty, field_str))
+        for field_str, key_str in DOCUMENTATION_KEY_DICT.items()})
+    if (choice.format_str not in FORMAT_TUPLE or not all(
+            isinstance(value, type(empty_value)) for value, empty_value
+            in zip(dataclasses.astuple(choice),
+                   dataclasses.astuple(empty)))):
+        raise FileProblem("Its choices of the documentation are damaged.")
+    return choice
 
 
 def reuse_from_dict(content_dict: dict) -> bool:

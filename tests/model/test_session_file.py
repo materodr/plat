@@ -12,7 +12,8 @@ from tests.support import covers
 from model.analysis import AnalysisElement
 from model.files import FileProblem
 from model.session import (
-    FilterChoice, Session, missing_paths, with_new_paths)
+    WORD_FORMAT_STR, DocumentationChoice, FilterChoice, Session,
+    missing_paths, with_new_paths)
 from model.session_file import (
     elements_from_list, read_filter_set, read_session, write_filter_set,
     write_session)
@@ -48,6 +49,38 @@ class SessionFileTest(unittest.TestCase):
         for session in (FULL_SESSION, Session()):
             write_session(self.path_str, session)
             self.assertEqual(read_session(self.path_str), session)
+
+    @covers("LLFR-00434", "LLFR-00443", "LLFR-00444", "LLFR-00447")
+    def test_the_choices_of_the_documentation(self) -> None:
+        """They come back, are those of the start or are refused.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        session = Session(documentation=DocumentationChoice(
+            "/results", WORD_FORMAT_STR, True, "/x/EnvFilter_s.mat",
+            "/x/SummaryTableDefinition_d.mat"))
+        write_session(self.path_str, session)
+        self.assertEqual(read_session(self.path_str), session)
+        with open(self.path_str, encoding="utf-8") as session_file:
+            content_dict = json.load(session_file)
+        for value, is_valid_b in (
+                (None, True), ({}, True), ([], False),
+                ({"format": "txt"}, False), ({"format": ["pdf"]}, False),
+                ({"create_summary_tables": "yes"}, False),
+                ({"results_folder": 3}, False)):
+            with self.subTest(value=value):
+                content_dict.pop("documentation", None)
+                if value is not None:
+                    content_dict["documentation"] = value
+                with open(self.path_str, "w",
+                          encoding="utf-8") as session_file:
+                    json.dump(content_dict, session_file)
+                if is_valid_b:
+                    self.assertEqual(read_session(self.path_str), Session())
+                else:
+                    with self.assertRaises(FileProblem):
+                        read_session(self.path_str)
 
     @covers("LLFR-00007")
     def test_the_file_holds_the_five_contents(self) -> None:
@@ -217,6 +250,27 @@ class MissingPathsTest(unittest.TestCase):
             new_choice = FilterChoice(folder_str, "/new/Index_a.mat")
             self.assertEqual(found,
                              Session(new_choice, (present, new_choice)))
+
+    @covers("LLFR-00009", "LLFR-00444")
+    def test_the_moved_files_of_the_documentation(self) -> None:
+        """The three paths of its panel are found and replaced.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        session = Session(documentation=DocumentationChoice(
+            "/lost/r", sub_filter_path_str="/lost/f",
+            definition_path_str="/lost/d"))
+        lost_list = missing_paths(session)
+        self.assertEqual(lost_list, [
+            ("/lost/r", "results folder"), ("/lost/f", "envelope filter"),
+            ("/lost/d", "summary table definition")])
+        found = with_new_paths(session, {
+            lost_tuple: lost_tuple[0].replace("lost", "new")
+            for lost_tuple in lost_list})
+        self.assertEqual(found.documentation, DocumentationChoice(
+            "/new/r", sub_filter_path_str="/new/f",
+            definition_path_str="/new/d"))
 
     @covers("LLFR-00009")
     def test_a_file_in_place_of_a_folder_is_missing(self) -> None:

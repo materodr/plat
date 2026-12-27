@@ -1,0 +1,301 @@
+"""Controller of the documentation panel.
+
+It never imports Qt (COR-00010): the view is any object with the
+functions that DocumentationController lists.
+"""
+
+import dataclasses
+import datetime
+import functools
+
+from controller.execution_controller import ExecutionController
+from controller.session_controller import SessionController
+from model.documentation import DocumentationRun, DocumentationState
+from model.envelope_filter_file import read_envelope_filter
+from model.files import FileProblem, reason_of, write_file
+from model.result_files import date_text
+from model.session import DocumentationChoice
+from model.table_definition import read_definition
+
+NO_FOLDER_STR = "Choose the folder of the results."
+EXECUTION_RUNS_STR = "Wait for the end of the execution, or pause it."
+GENERATION_RUNS_STR = "Wait for the end of the documentation, or cancel it."
+
+
+class DocumentationController:
+    """Keep the choices of the panel and generate the documentation.
+
+    Inputs:
+        session_controller: holds the session that the choices change.
+        execution_controller: the execution, which never runs at the same
+            time (LLFR-00470, LLFR-00479).
+        view: an object with these functions:
+            ask_results_folder(), ask_sub_filter() and ask_definition()
+                -> a path, or "" when the user cancels;
+            show_documentation(choice, state) -> none, with a
+                DocumentationChoice and a DocumentationState;
+            show_problem(title_str, text_str) and
+            show_file_problem(path_str, reason_str) -> none;
+            confirm(title_str, question_str, button_str) -> True when the
+                user goes on;
+            run_in_background(task, when_done) -> none, as in
+                AnalysisController.
+
+    Attributes:
+        run: the DocumentationRun, or None when none runs.
+        created_tuple: the paths of the files of the last generation.
+        run_i: the number of the current run. What an earlier run still
+            gives is ignored.
+    """
+
+    def __init__(self, session_controller: SessionController,
+                 execution_controller: ExecutionController, view) -> None:
+        """Follow the session and the execution (LLFR-00444, LLFR-00470).
+
+        Inputs:
+            session_controller, execution_controller, view: see the class.
+        Outputs: none.
+        """
+        self.session_controller = session_controller
+        self.execution_controller = execution_controller
+        self.view = view
+        self.run = None
+        self.step_iterator = None
+        self.created_tuple = ()
+        self.run_i = 0
+        self.shown_folder_str = ""
+        session_controller.session_listener_list.append(self.show)
+        execution_controller.execution_listener_list.append(self.show)
+        execution_controller.busy_reason = self.busy_reason
+        self.show()
+
+    def choice(self) -> DocumentationChoice:
+        """Return the choices of the panel (LLFR-00443).
+
+        Inputs: none.
+        Outputs: the choices of the current session.
+        """
+        return self.session_controller.session.documentation
+
+    def busy_reason(self) -> str:
+        """Say why the execution has to wait (LLFR-00479).
+
+        Inputs: none.
+        Outputs: a sentence, or "" when no generation runs.
+        """
+        return GENERATION_RUNS_STR if self.run is not None else ""
+
+    def missing_list(self) -> list:
+        """List what the generation still needs (LLFR-00470).
+
+        Inputs: none.
+        Outputs: a sentence for each missing thing.
+        """
+        missing_list = []
+        if not self.choice().results_folder_path_str:
+            missing_list.append(NO_FOLDER_STR)
+        if self.execution_controller.is_running_b:
+            missing_list.append(EXECUTION_RUNS_STR)
+        return missing_list
+
+    def show(self) -> None:
+        """Give the view what it shows (LLFR-00480, LLFR-00483).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        choice = self.choice()
+        if choice.results_folder_path_str != self.shown_folder_str:
+            # The files of another folder say nothing about this one.
+            self.shown_folder_str = choice.results_folder_path_str
+            self.created_tuple = ()
+        done_i, name_list = 0, []
+        if self.run is not None:
+            done_i, name_list = self.run.done_i, self.run.name_list
+        self.view.show_documentation(choice, DocumentationState(
+            not self.missing_list(), self.run is not None, done_i,
+            len(name_list),
+            name_list[done_i] if done_i < len(name_list) else "",
+            self.created_tuple))
+
+    def show_all(self) -> None:
+        """Show also whether the execution can start (LLFR-00479).
+
+        Inputs: none.
+        Outputs: none. The execution then calls show.
+        """
+        self.execution_controller.show()
+
+    # The choices
+
+    def change_choice(self, **field_dict) -> None:
+        """Change some choices of the panel (LLFR-00446).
+
+        Inputs:
+            field_dict: the new values of fields of DocumentationChoice.
+        Outputs: none. Nothing changes during a generation (LLFR-00478).
+        """
+        if self.run is None:
+            session = self.session_controller.session
+            self.session_controller.change_session(dataclasses.replace(
+                session, documentation=dataclasses.replace(
+                    session.documentation, **field_dict)))
+
+    def choose_results_folder(self) -> None:
+        """Let the user choose the results folder (LLFR-00431).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        path_str = self.view.ask_results_folder()
+        if path_str:
+            self.change_choice(results_folder_path_str=path_str)
+
+    def choose_sub_filter(self) -> None:
+        """Let the user choose the sub-filter (LLFR-00438, LLFR-00440).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.choose_file(self.view.ask_sub_filter(), read_envelope_filter,
+                         "sub_filter_path_str")
+
+    def choose_definition(self) -> None:
+        """Let the user choose the definition (LLFR-00441, LLFR-00495).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.choose_file(self.view.ask_definition(), read_definition,
+                         "definition_path_str")
+
+    def choose_file(self, path_str: str, read, field_str: str) -> None:
+        """Take a file that can be used (LLFR-00440, LLFR-00495).
+
+        Inputs:
+            path_str: the path that the user chose, or "".
+            read: the function that reads the file.
+            field_str: the field of DocumentationChoice.
+        Outputs: none. The user is told why a file is refused.
+        """
+        if not path_str:
+            return
+        try:
+            read(path_str)
+        except (OSError, FileProblem) as error:
+            self.view.show_file_problem(path_str, reason_of(error))
+            return
+        self.change_choice(**{field_str: path_str})
+
+    # The generation
+
+    def start_generation(self) -> None:
+        """Start the generation (HLFR-00145, LLFR-00471).
+
+        Inputs: none.
+        Outputs: none. The user is told why when it can't start.
+        """
+        if self.run is not None:
+            return
+        missing_list = self.missing_list()
+        if missing_list:
+            self.show()
+            self.view.show_problem("The documentation can't start yet",
+                                   "\n".join(missing_list))
+            return
+        self.run = DocumentationRun(
+            self.choice(), date_text(datetime.datetime.now()))
+        self.step_iterator = self.run.steps()
+        self.created_tuple = ()
+        self.show_all()
+        self.run_step()
+
+    def run_step(self) -> None:
+        """Prepare the next case away from the window (LLFR-00480).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.view.run_in_background(
+            functools.partial(next, self.step_iterator, None),
+            functools.partial(self.step_ended, self.run_i))
+
+    def step_ended(self, run_i: int, has_step_b: bool,
+                   error: Exception) -> None:
+        """Go on or end after a step (LLFR-00480).
+
+        Inputs:
+            run_i: the run that the step belongs to.
+            has_step_b: True after a step, None after the last one.
+            error: why nothing can be generated, or None.
+        Outputs: none.
+        """
+        if run_i != self.run_i:
+            # LLFR-00474: the user cancelled it.
+            return
+        if error is not None:
+            self.cancel_generation()
+            self.view.show_problem("The documentation wasn't created",
+                                   reason_of(error))
+        elif has_step_b is None:
+            self.end_generation()
+        else:
+            self.show()
+            self.run_step()
+
+    def cancel_generation(self) -> None:
+        """End the generation without its files (LLFR-00474).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        if self.run is None:
+            return
+        self.run_i += 1
+        self.run = None
+        self.step_iterator = None
+        self.show_all()
+
+    def end_generation(self) -> None:
+        """Write the files and name what was left out (LLFR-00483).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        run = self.run
+        problem_list, created_list = [], []
+        for path_str, content_bytes in run.file_dict.items():
+            try:
+                write_file(path_str, content_bytes)
+                created_list.append(path_str)
+            except OSError as error:
+                problem_list.append(f"{path_str} wasn't written:\n"
+                                    f"{reason_of(error)}")
+        # LLFR-00477, LLFR-00468: each case with its reason.
+        problem_list += [f"{name_str} was left out:\n{reason_str}"
+                         for name_str, reason_str in run.left_out_list]
+        if run.missing_list:
+            # The same case can come from several managers.
+            problem_list.append("\n".join([
+                "Summary tables weren't created, because the subindex of "
+                "these cases lacks variables:"] + list(dict.fromkeys(
+                    f"{name_str}: {variable_str}"
+                    for name_str, variable_str in run.missing_list))))
+        self.created_tuple = tuple(created_list)
+        self.cancel_generation()
+        if problem_list:
+            self.view.show_problem(
+                "Parts of the documentation are missing" if created_list
+                else "The documentation wasn't created",
+                "\n\n".join(problem_list))
+
+    def may_close(self) -> bool:
+        """Ask before closing the app ends the generation (LLFR-00482).
+
+        Inputs: none.
+        Outputs: True when the app can close.
+        """
+        return self.run is None or self.view.confirm(
+            "Cancel the documentation?",
+            "The documentation isn't ready yet. It is cancelled if plat "
+            "closes.", "Cancel the documentation and close")

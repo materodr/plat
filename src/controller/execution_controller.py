@@ -17,6 +17,7 @@ from model.execution import (
     ExecutionState, combine, missing_for_execution)
 from model.files import reason_of
 from model.matlab_link import MatlabProblem
+from model.order import place_items
 from model.result_files import (
     date_text, files_of_run, find_results, remove_empty_folders)
 from model.session import (
@@ -53,10 +54,14 @@ class ExecutionController:
             the order of the list.
         model_count_dict: the number of linear models of each case, or
             None when its files can't be used.
-        is_running_b, is_stopped_b: True while the execution runs, and
-            after a stop.
+        is_running_b, is_paused_b: True while the execution runs, and
+            after a pause.
         folder_index_dict: the indexes that this execution created, by
             the path of their folder (LLFR-00421).
+        execution_listener_list: functions without inputs, called after
+            the execution or its cases change.
+        busy_reason: a function without inputs that says which other task
+            keeps the execution from starting, or "" (LLFR-00479).
         written_dict: the case of each file of results that it gave
             (LLFR-00429).
         run_i: the number of the current run. What an earlier run still
@@ -77,8 +82,10 @@ class ExecutionController:
         self.progress_dict = {}
         self.model_count_dict = {}
         self.is_running_b = False
-        self.is_stopped_b = False
+        self.is_paused_b = False
         self.run_i = 0
+        self.execution_listener_list = []
+        self.busy_reason = str
         self.folder_index_dict = {}
         self.written_dict = {}
         self.reuse_tuple = ()
@@ -119,7 +126,7 @@ class ExecutionController:
             self.replaced_count_i = self.session_controller.replaced_count_i
             self.progress_dict = {}
             self.model_count_dict = {}
-            self.is_stopped_b = False
+            self.is_paused_b = False
         session = self.session()
         reuse_tuple = (session.output_folder_path_str,
                        session.match_level_str, session.reuses_matrices_b)
@@ -159,8 +166,11 @@ class ExecutionController:
         """
         self.view.show_execution(self.session(), ExecutionState(
             self.progress_dict, bool(self.new_cases()),
-            not self.missing_list(), self.is_running_b, self.is_stopped_b,
+            not self.missing_list(), self.is_running_b, self.is_paused_b,
             self.model_count_dict, self.session().disabled_case_tuple))
+        # LLFR-00470: the documentation waits for the execution.
+        for listener in self.execution_listener_list:
+            listener()
 
     def waiting_list(self) -> list:
         """List what the execution still has to run (LLFR-00290).
@@ -200,8 +210,10 @@ class ExecutionController:
         Inputs: none.
         Outputs: a sentence for each missing thing.
         """
-        return missing_for_execution(
+        missing_list = missing_for_execution(
             self.session(), self.matlab_controller.find_matlab() is not None)
+        busy_str = self.busy_reason()
+        return missing_list + ([busy_str] if busy_str else [])
 
     def start_execution(self) -> None:
         """Start or continue the execution (LLFR-00290, LLFR-00295).
@@ -221,7 +233,7 @@ class ExecutionController:
         old_progress_dict = self.progress_dict
         run_list = self.waiting_list()
         # LLFR-00413: the files are those of this same execution.
-        continues_b = self.is_stopped_b and bool(run_list)
+        continues_b = self.is_paused_b and bool(run_list)
         run_list = run_list or self.enabled_list()
         if self.session().reuses_matrices_b:
             # LLFR-00350: what was reused may not match any more.
@@ -243,7 +255,7 @@ class ExecutionController:
             self.written_dict = {}
         self.run_i += 1
         self.is_running_b = True
-        self.is_stopped_b = False
+        self.is_paused_b = False
         self.run_next()
 
     def settle_old_files(self, run_list: list,
@@ -328,7 +340,7 @@ class ExecutionController:
         Outputs: none.
         """
         if run_i != self.run_i:
-            # LLFR-00289, LLFR-00291: the user stopped or cancelled it.
+            # LLFR-00289, LLFR-00291: the user paused or cancelled it.
             return
         if isinstance(error, MatlabProblem):
             self.matlab_failed(str(error))
@@ -373,7 +385,7 @@ class ExecutionController:
         Inputs:
             case: the case.
             step_iterator: what run_analyses gave. Each step runs away
-                from the window, so that a stop ends it soon.
+                from the window, so that a pause ends it soon.
         Outputs: none.
         """
         self.view.run_in_background(
@@ -435,7 +447,7 @@ class ExecutionController:
         """
         self.is_running_b = False
         self.show()
-        # Also those that failed before a stop.
+        # Also those that failed before a pause.
         failed_list = [case for case in self.enabled_list()
                        if self.progress_dict[case].state_str == FAILED_STR]
         if failed_list:
@@ -457,24 +469,24 @@ class ExecutionController:
         self.matlab_controller.report_start(True)
         self.view.show_problem("MATLAB can't be started", reason_str)
 
-    def interrupt(self, is_stopped_b: bool) -> None:
+    def interrupt(self, is_paused_b: bool) -> None:
         """End the run at once (LLFR-00289).
 
         Inputs:
-            is_stopped_b: True when it can continue later.
+            is_paused_b: True when it can continue later.
         Outputs: none. The case that was running waits again.
         """
         self.run_i += 1
         self.is_running_b = False
-        self.is_stopped_b = is_stopped_b
+        self.is_paused_b = is_paused_b
         self.progress_dict = {
-            case: progress.waiting_again(is_stopped_b)
+            case: progress.waiting_again(is_paused_b)
             if progress.state_str == RUNNING_STR else progress
             for case, progress in self.progress_dict.items()}
         self.show()
 
-    def stop_execution(self) -> None:
-        """Stop the execution, to continue it later (LLFR-00290).
+    def pause_execution(self) -> None:
+        """Pause the execution, to continue it later (LLFR-00290).
 
         Inputs: none.
         Outputs: none.
@@ -619,6 +631,21 @@ class ExecutionController:
             case for position_i, case
             in enumerate(self.session().case_tuple)
             if position_i not in position_list))
+
+    def place_cases(self, position_list: list, row_i: int) -> None:
+        """Move cases to another place of the list (LLFR-00527).
+
+        Inputs:
+            position_list: their positions.
+            row_i: the position before which they go, or the number of
+                cases.
+        Outputs: none. Nothing moves during the execution (LLFR-00530).
+        """
+        case_list = list(self.session().case_tuple)
+        if not self.is_running_b:
+            self.change_cases(tuple(place_items(
+                case_list, {case_list[position_i]
+                            for position_i in position_list}, row_i)))
 
     def remove_analysis(self, case_i: int, analysis_i: int) -> None:
         """Remove one analysis from one case (LLFR-00401).

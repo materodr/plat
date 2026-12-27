@@ -239,6 +239,46 @@ class ExecutionTest(unittest.TestCase):
             ["analysis", "BL, Bode"], ["analysis", "BL, Nichols"]])
         self.view.show_problem.assert_not_called()
 
+    @covers("LLFR-00450", "LLFR-00500")
+    def test_the_information_of_the_manager(self) -> None:
+        """Both files have it, and the KPIs name their SISO matrix.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(self.name_list[0]))
+        self.run_all()
+        name_str = f"EnvFilter_f_{self.name_list[0]}"
+        matrix_dict, kpi_dict = [
+            read_mat_file(os.path.join(
+                self.output_str, name_str,
+                f"{prefix_str}{name_str}{self.date_str}.mat"))
+            for prefix_str in ("Siso_Matrix_", "PartialKPIMatrix_")]
+        for content_dict in (matrix_dict, kpi_dict):
+            self.assertEqual(cell_rows(content_dict["manager_information"]), [
+                ["analysis model manager", "a.m"],
+                ["analysis model", "sample.slx"],
+                ["analysis model link", ""]])
+        self.assertEqual(
+            cell_rows(kpi_dict["information"]),
+            cell_rows(matrix_dict["information"]) + [
+                ["SISO matrix file",
+                 f"Siso_Matrix_{name_str}{self.date_str}.mat"]])
+
+    @covers("LLFR-00479")
+    def test_another_task_keeps_it_from_starting(self) -> None:
+        """The play button says which one.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(self.name_list[0]))
+        self.controller.busy_reason = lambda: "Wait for the other."
+        self.controller.start_execution()
+        self.assertFalse(self.controller.is_running_b)
+        self.assertEqual(self.view.show_problem.call_args[0][1],
+                         "Wait for the other.")
+
     @covers("LLFR-00308", "LLFR-00309", "LLFR-00310", "LLFR-00327")
     def test_the_names_of_the_subfolders(self) -> None:
         """Another case of the same name gets a number.
@@ -434,7 +474,7 @@ class ExecutionTest(unittest.TestCase):
         self.view.ask_old_files.return_value = "keep"
         self.controller.start_execution()
         self.run_case()
-        self.controller.stop_execution()
+        self.controller.pause_execution()
         self.background_list.clear()
         self.view.ask_old_files.reset_mock()
         self.run_all()
@@ -501,10 +541,10 @@ class ExecutionTest(unittest.TestCase):
         self.assertTrue(self.last_state().is_running_b)
         link = self.matlab_controller.link
         self.assertTrue(link.is_running())
-        self.controller.stop_execution()
+        self.controller.pause_execution()
         self.assertFalse(link.is_running())
         self.assertEqual(self.states(), [WAITING_STR, WAITING_STR])
-        self.assertTrue(self.last_state().is_stopped_b)
+        self.assertTrue(self.last_state().is_paused_b)
         # What the stopped run still gives changes nothing.
         self.run_task()
         self.assertEqual(self.states(), [WAITING_STR, WAITING_STR])
@@ -515,7 +555,7 @@ class ExecutionTest(unittest.TestCase):
             self.run_task()
         self.assertEqual(self.states(), [DONE_STR, DONE_STR])
         self.assertFalse(self.last_state().is_running_b)
-        self.assertFalse(self.last_state().is_stopped_b)
+        self.assertFalse(self.last_state().is_paused_b)
 
     @covers("LLFR-00424", "LLFR-00407")
     def test_the_matrices_come_before_the_analyses(self) -> None:
@@ -557,7 +597,7 @@ class ExecutionTest(unittest.TestCase):
             self.add(self.choice(*self.name_list[:2]))
             self.controller.start_execution()
             self.run_task()
-            self.controller.stop_execution()
+            self.controller.pause_execution()
             self.background_list.clear()
             self.assertEqual(
                 [progress.has_matrix_b for progress
@@ -570,7 +610,7 @@ class ExecutionTest(unittest.TestCase):
             self.run_task()
             # A stop during the analyses keeps the matrices too.
             self.assertEqual(self.states(), [RUNNING_STR, WAITING_STR])
-            self.controller.stop_execution()
+            self.controller.pause_execution()
             self.background_list.clear()
             with mock.patch("controller.execution_controller."
                             "create_matrices") as create_mock:
@@ -599,7 +639,7 @@ class ExecutionTest(unittest.TestCase):
                 ):
             self.controller.start_execution()
             self.run_task()
-            self.controller.stop_execution()
+            self.controller.pause_execution()
             self.background_list.clear()
             first = next(iter(self.controller.progress_dict.values()))
             change(first.matrix_path_tuple[0])
@@ -624,12 +664,12 @@ class ExecutionTest(unittest.TestCase):
         self.assertEqual(self.states(), [WAITING_STR] * 2)
         self.assertFalse(any(progress.has_matrix_b for progress
                              in self.controller.progress_dict.values()))
-        self.assertFalse(self.last_state().is_stopped_b)
+        self.assertFalse(self.last_state().is_paused_b)
         self.assertEqual(len(self.saved_names()), 1)
         self.controller.start_execution()
-        self.controller.stop_execution()
+        self.controller.pause_execution()
         self.controller.cancel_execution()
-        self.assertFalse(self.last_state().is_stopped_b)
+        self.assertFalse(self.last_state().is_paused_b)
 
     @covers("LLFR-00331", "LLFR-00303")
     def test_a_matlab_that_cannot_start(self) -> None:
@@ -953,7 +993,7 @@ class ExecutionTest(unittest.TestCase):
         self.run_task()
         self.assertEqual(self.states(),
                          [FAILED_STR, RUNNING_STR, WAITING_STR])
-        self.controller.stop_execution()
+        self.controller.pause_execution()
         self.background_list.clear()
         self.view.show_problem.assert_not_called()
         self.run_all()
@@ -1037,7 +1077,7 @@ class ExecutionTest(unittest.TestCase):
         self.assertEqual(self.last_state().model_numbers(), (1, 1, 1))
         self.assertEqual(self.reused_at(LOW_LEVEL_STR), [True])
         self.controller.start_execution()
-        self.controller.stop_execution()
+        self.controller.pause_execution()
         self.background_list.clear()
         self.assertEqual(self.states(), [WAITING_STR])
         self.assertEqual(self.reused(), [True])
@@ -1126,7 +1166,7 @@ class ExecutionTest(unittest.TestCase):
         self.controller.start_execution()
         self.run_task()
         self.run_task()
-        self.controller.stop_execution()
+        self.controller.pause_execution()
         # The step that was running still writes the files.
         self.run_task()
         self.run_all()

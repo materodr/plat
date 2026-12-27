@@ -89,7 +89,7 @@ class ExecutionState:
         can_add_b: True when the sets form a case (LLFR-00279).
         can_start_b: True when the execution can start (LLFR-00297).
         is_running_b: True while it runs (LLFR-00293).
-        is_stopped_b: True after a stop (LLFR-00294).
+        is_paused_b: True after a pause (LLFR-00294).
         model_count_dict: the number of linear models of each Case, or
             None when it can't be known (LLFR-00333, LLFR-00334).
         disabled_case_tuple: the cases that the execution skips.
@@ -100,7 +100,7 @@ class ExecutionState:
     can_add_b: bool = False
     can_start_b: bool = False
     is_running_b: bool = False
-    is_stopped_b: bool = False
+    is_paused_b: bool = False
     model_count_dict: dict = dataclasses.field(default_factory=dict)
     disabled_case_tuple: tuple = ()
 
