@@ -85,10 +85,59 @@ function create_siso_matrix(file,request)
     if ~iscell(siso_matrix) || ~isequal(size(siso_matrix),expected)
         error('plat:manager',['Its method get_siso_models doesn''t ' ...
             'return a cell matrix with one row for each linear model and ' ...
-            'one column for each SISO model, besides their names.']);
+            'one column for each SISO system, besides their names.']);
     end
     information = reshape(cellstr(request.information),2,[])';
-    save(file,'information','siso_matrix','-mat','-v7');
+    a_b_c_d_matrix = read_numbers(siso_matrix,models,siso_names);
+    [names,types] = read_siso_models(request.manager);
+    [is_known,places] = ismember(siso_names(:),names(:));
+    if ~all(is_known)
+        error('plat:manager','It has no SISO system %s.', ...
+            strjoin(siso_names(~is_known),', '));
+    end
+    types = types(:);
+    siso_types = [siso_names(:) types(places)];
+    save(file,'information','siso_matrix','a_b_c_d_matrix', ...
+        'siso_types','-mat','-v7');
+end
+
+function a_b_c_d_matrix = read_numbers(siso_matrix,models,siso_names)
+% Write each SISO system as {A,B,C,D}, which plat can read.
+    a_b_c_d_matrix = cell(size(siso_matrix));
+    a_b_c_d_matrix{1,1} = 'model';
+    for row = 1:numel(models)
+        [~,name,extension] = fileparts(models{row});
+        a_b_c_d_matrix{row+1,1} = [name extension];
+        for column = 1:numel(siso_names)
+            a_b_c_d_matrix{1,column+1} = siso_names{column};
+            where = sprintf('%s of %s',siso_names{column},[name extension]);
+            try
+                system = ss(siso_matrix{row+1,column+1});
+            catch problem
+                error('plat:system','%s isn''t a linear system: %s', ...
+                    where,problem.message);
+            end
+            if ~isequal(size(system),[1 1])
+                error('plat:system', ...
+                    '%s doesn''t have one input and one output.',where);
+            elseif system.Ts ~= 0
+                error('plat:system',['%s is discrete. plat only ' ...
+                    'analyses continuous systems.'],where);
+            elseif hasdelay(system)
+                error('plat:system',['%s has a delay. Replace it in the ' ...
+                    'manager, for example with pade.'],where);
+            end
+            try
+                [a,b,c,d] = ssdata(system);
+            catch problem
+                error('plat:system', ...
+                    '%s has no matrices A, B, C and D: %s', ...
+                    where,problem.message);
+            end
+            a_b_c_d_matrix{row+1,column+1} = ...
+                {full(a),full(b),full(c),full(d)};
+        end
+    end
 end
 
 function manager = create_manager(manager_file)
@@ -111,7 +160,7 @@ function manager = create_manager(manager_file)
 end
 
 function [names,types] = read_siso_models(manager_file)
-% Read the names and types of the SISO models of a manager.
+% Read the names and types of the SISO systems of a manager.
     back = pwd;
     restore = onCleanup(@() cd(back));
     manager = create_manager(manager_file);

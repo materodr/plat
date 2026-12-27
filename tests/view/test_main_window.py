@@ -52,28 +52,42 @@ class MainWindowTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        for width_i, height_i in ((1200, 760), (944, 520), (1700, 1000)):
+        for width_i, height_i in ((1200, 760), (1120, 520), (1700, 1000)):
             with self.subTest(width=width_i):
                 self.window.resize(width_i, height_i)
                 self.application.processEvents()
                 top = self.place_of(self.window.top_panel)
                 left = self.place_of(self.window.filtering_panel)
                 middle = self.place_of(self.window.analysis_panel)
-                right = self.place_of(self.window.execute_panel)
+                third = self.place_of(self.window.execute_panel)
+                right = self.place_of(self.window.documentation_panel)
                 self.assertEqual(top.left(), left.left())
                 self.assertEqual(top.right(), right.right())
                 self.assertGreater(top.width(), width_i - 40)
                 self.assertLess(top.bottom(), left.top())
                 self.assertLess(left.right(), middle.left())
-                self.assertLess(middle.right(), right.left())
-                for panel in (middle, right):
+                self.assertLess(middle.right(), third.left())
+                self.assertLess(third.right(), right.left())
+                for panel in (middle, third, right):
                     self.assertEqual((left.top(), left.bottom()),
                                      (panel.top(), panel.bottom()))
                 self.assertGreater(left.bottom(), height_i - 40)
 
+    @covers("LLFR-00392", "LLFR-00393")
+    def test_the_documentation_panel(self) -> None:
+        """Its title and the text that it isn't available yet.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        panel = self.window.documentation_panel
+        self.assertEqual(panel.title_label.text(), "Documentation")
+        self.assertIs(panel.layout().itemAt(0).widget(), panel.title_label)
+        self.assertEqual(panel.message_label.text(), "Not available yet")
+
     @covers("LLFR-00170")
     def test_the_widths_at_the_start(self) -> None:
-        """24, 34 and 42%, also when the window grows.
+        """20, 28, 34 and 18%, also when the window grows.
 
         Inputs: none.
         Outputs: none.
@@ -82,7 +96,8 @@ class MainWindowTest(unittest.TestCase):
             self.window.resize(width_i, 800)
             self.application.processEvents()
             size_list = self.window.side_splitter.sizes()
-            for size_i, part_f in zip(size_list, (0.24, 0.34, 0.42)):
+            for size_i, part_f in zip(size_list, (
+                    0.2, 0.28, 0.34, 0.18)):
                 self.assertAlmostEqual(size_i, part_f * sum(size_list),
                                        delta=3)
 

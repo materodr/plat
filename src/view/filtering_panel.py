@@ -1,6 +1,7 @@
 """The filtering panel, on the left of the main window."""
 
 import html
+import os
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -21,8 +22,11 @@ from view.widgets import (
     titled_label)
 
 NO_NUMBER_STR = "–"
-BATCH_FILTER_STR = "plat filter batch (*.platbatch)"
-DEFAULT_BATCH_NAME_STR = "filter_batch.platbatch"
+SET_FILTER_STR = "plat filter set (*.platfilter)"
+# LLFR-00427: files saved while it was called filter batch.
+OLD_EXTENSION_STR = ".platbatch"
+OPEN_SET_FILTER_STR = "plat filter set (*.platfilter *.platbatch)"
+DEFAULT_SET_NAME_STR = "filter_set.platfilter"
 # LLFR-00126, LLFR-00137: the number of each block, with the name of its
 # list in FilterResult and its description.
 FOLDER_NUMBER_TUPLE = ("folder_list", "Models in the folder")
@@ -44,9 +48,9 @@ class FilteringPanel(SidePanel):
         number_button_dict: from the name of each list of FilterResult to
             the button that shows its number.
         tick_list: one tick box for each configuration.
-        add_button, remove_button, save_batch_button, open_batch_button:
-            the buttons of the filter batch.
-        batch_list: the elements of the filter batch.
+        add_button, remove_button, save_set_button, open_set_button:
+            the buttons of the filter set.
+        filter_set_list: the elements of the filter set.
     """
 
     def __init__(self) -> None:
@@ -86,7 +90,7 @@ class FilteringPanel(SidePanel):
             self.add_line()
         self.create_ticks(self.create_number(*CONFIGURATION_NUMBER_TUPLE))
         self.add_line()
-        self.create_batch()
+        self.create_set()
 
     def create_choice(self, button: QPushButton, label: ElidedLabel,
                       number_button: QPushButton) -> None:
@@ -145,46 +149,47 @@ class FilteringPanel(SidePanel):
         self.tick_list.itemChanged.connect(self.tick_changed)
         self.panel_layout.addWidget(self.tick_list)
 
-    def create_batch(self) -> None:
-        """Create the filter batch, the last part (LLFR-00132).
+    def create_set(self) -> None:
+        """Create the filter set, the last part (LLFR-00132).
 
         Inputs: none.
         Outputs: none.
         """
-        self.panel_layout.addWidget(titled_label("Filter batch",
+        self.panel_layout.addWidget(titled_label("Filter set",
                                                  "section_title"))
         self.add_button = small_icon_button(
-            "add", "Add to batch", "Add the current choices to the batch",
-            lambda: self.controller.add_to_batch())
+            "add", "Add to set", "Add the current choices to the set",
+            lambda: self.controller.add_to_set())
         self.remove_button = small_icon_button(
-            "remove", "Remove", "Remove the selected elements of the batch",
+            "remove", "Remove", "Remove the selected elements of the set",
             self.remove_selected)
         # LLFR-00172: icons, so the row fits in a narrow panel.
-        self.save_batch_button = small_icon_button(
-            "save", "Save batch", "Save the filter batch to a file",
-            lambda: self.controller.save_batch())
-        self.open_batch_button = small_icon_button(
-            "open", "Open batch", "Open a saved filter batch",
-            lambda: self.controller.open_batch())
+        self.save_set_button = small_icon_button(
+            "save", "Save set", "Save the filter set to a file",
+            lambda: self.controller.save_set())
+        self.open_set_button = small_icon_button(
+            "open", "Open set", "Open a saved filter set",
+            lambda: self.controller.open_set())
         button_layout = QHBoxLayout()
         for button in (self.add_button, self.remove_button,
-                       self.save_batch_button, self.open_batch_button):
+                       self.save_set_button, self.open_set_button):
             button_layout.addWidget(button)
         button_layout.addStretch()
         self.panel_layout.addLayout(button_layout)
-        self.batch_list = QListWidget()
-        self.batch_list.setSelectionMode(
+        self.filter_set_list = QListWidget()
+        self.filter_set_list.setSelectionMode(
             QAbstractItemView.SelectionMode.ExtendedSelection)
-        self.batch_list.itemSelectionChanged.connect(
+        self.filter_set_list.itemSelectionChanged.connect(
             self.show_remove_button)
         self.show_remove_button()
-        self.batch_list.setObjectName("batch_list")
-        self.batch_list.setItemDelegate(RichTextDelegate(self.batch_list))
-        self.batch_list.setResizeMode(QListWidget.ResizeMode.Adjust)
-        self.batch_list.setAlternatingRowColors(True)
-        add_remove_menu(self.batch_list, self.remove_selected)
-        self.batch_list.setMinimumHeight(theme.LIST_MINIMUM_HEIGHT_I)
-        self.panel_layout.addWidget(self.batch_list, 1)
+        self.filter_set_list.setObjectName("set_list")
+        self.filter_set_list.setItemDelegate(
+            RichTextDelegate(self.filter_set_list))
+        self.filter_set_list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.filter_set_list.setAlternatingRowColors(True)
+        add_remove_menu(self.filter_set_list, self.remove_selected)
+        self.filter_set_list.setMinimumHeight(theme.LIST_MINIMUM_HEIGHT_I)
+        self.panel_layout.addWidget(self.filter_set_list, 1)
 
     def remove_selected(self) -> None:
         """Remove the selected elements (LLFR-00143, LLFR-00283).
@@ -192,16 +197,16 @@ class FilteringPanel(SidePanel):
         Inputs: none.
         Outputs: none.
         """
-        self.controller.remove_from_batch(self.selected_positions())
+        self.controller.remove_from_set(self.selected_positions())
 
     def selected_positions(self) -> list:
-        """Return the selected elements of the batch (LLFR-00143).
+        """Return the selected elements of the set (LLFR-00143).
 
         Inputs: none.
         Outputs: their positions, from top to bottom.
         """
-        return [row_i for row_i in range(self.batch_list.count())
-                if self.batch_list.item(row_i).isSelected()]
+        return [row_i for row_i in range(self.filter_set_list.count())
+                if self.filter_set_list.item(row_i).isSelected()]
 
     def show_remove_button(self) -> None:
         """Enable the button while an element is selected (LLFR-00143).
@@ -233,7 +238,7 @@ class FilteringPanel(SidePanel):
 
     def show_choices(self, session: Session, filter_data: FilterData,
                      result: FilterResult) -> None:
-        """Show the choices, the numbers and the filter batch.
+        """Show the choices, the numbers and the filter set.
 
         Inputs:
             session: the current session.
@@ -259,7 +264,7 @@ class FilteringPanel(SidePanel):
         self.show_ticks(filter_data, choice.ticked_name_tuple)
         # LLFR-00130: an element needs a folder, and a filter an index.
         self.add_button.setEnabled(choice.is_complete())
-        self.show_batch(session.filter_batch_tuple)
+        self.show_set(session.filter_set_tuple)
 
     def show_ticks(self, filter_data: FilterData,
                    ticked_name_tuple: tuple) -> None:
@@ -292,28 +297,28 @@ class FilteringPanel(SidePanel):
                                else Qt.CheckState.Unchecked)
         self.tick_list.blockSignals(False)
 
-    def show_batch(self, filter_batch_tuple: tuple) -> None:
-        """Show the elements of the filter batch (LLFR-00131).
+    def show_set(self, filter_set_tuple: tuple) -> None:
+        """Show the elements of the filter set (LLFR-00131).
 
         Inputs:
-            filter_batch_tuple: the FilterChoice of each element.
+            filter_set_tuple: the FilterChoice of each element.
         Outputs: none.
         """
-        text_list = [batch_text(choice) for choice in filter_batch_tuple]
-        shown_list = [self.batch_list.item(row_i).text()
-                      for row_i in range(self.batch_list.count())]
+        text_list = [filter_set_text(choice) for choice in filter_set_tuple]
+        shown_list = [self.filter_set_list.item(row_i).text()
+                      for row_i in range(self.filter_set_list.count())]
         if text_list != shown_list:
-            self.batch_list.clear()
-            for text_str, choice in zip(text_list, filter_batch_tuple):
+            self.filter_set_list.clear()
+            for text_str, choice in zip(text_list, filter_set_tuple):
                 item = QListWidgetItem(text_str)
-                item.setData(HTML_ROLE_I, batch_text(choice, True))
-                self.batch_list.addItem(item)
-            self.batch_list.scrollToBottom()
+                item.setData(HTML_ROLE_I, filter_set_text(choice, True))
+                self.filter_set_list.addItem(item)
+            self.filter_set_list.scrollToBottom()
             self.show_remove_button()
 
 
-def batch_text(choice: FilterChoice, is_html_b: bool = False) -> str:
-    """Describe an element of the filter batch (LLFR-00131).
+def filter_set_text(choice: FilterChoice, is_html_b: bool = False) -> str:
+    """Describe an element of the filter set (LLFR-00131).
 
     Inputs:
         choice: the choices that the element holds.
@@ -377,31 +382,35 @@ class FilteringView(FileDialogs):
         return self.ask_open_path("Choose the envelope filter",
                                   ENVELOPE_FILTER_STR)
 
-    def ask_batch_to_save(self, path_str: str) -> str:
-        """Ask for the file in which the batch is saved (LLFR-00133).
+    def ask_set_to_save(self, path_str: str) -> str:
+        """Ask for the file in which the set is saved (LLFR-00133).
 
         Inputs:
             path_str: the file proposed, or "".
         Outputs: its path, or "" when the user cancels.
         """
-        return self.ask_save_path("Save filter batch", BATCH_FILTER_STR,
-                                  path_str or DEFAULT_BATCH_NAME_STR)
+        # LLFR-00426: an old file is saved as a new one beside it.
+        start_str, extension_str = os.path.splitext(path_str)
+        if extension_str == OLD_EXTENSION_STR:
+            path_str = start_str + ".platfilter"
+        return self.ask_save_path("Save filter set", SET_FILTER_STR,
+                                  path_str or DEFAULT_SET_NAME_STR)
 
-    def ask_batch_to_open(self) -> str:
-        """Ask for the filter batch file to open (LLFR-00134).
+    def ask_set_to_open(self) -> str:
+        """Ask for the filter set file to open (LLFR-00134).
 
         Inputs: none.
         Outputs: its path, or "" when the user cancels.
         """
-        return self.ask_open_path("Open filter batch", BATCH_FILTER_STR)
+        return self.ask_open_path("Open filter set", OPEN_SET_FILTER_STR)
 
-    def ask_unsaved_batch(self) -> str:
-        """Ask what to do with the unsaved batch (LLFR-00012).
+    def ask_unsaved_set(self) -> str:
+        """Ask what to do with the unsaved set (LLFR-00012).
 
         Inputs: none.
         Outputs: "save", "discard" or "cancel".
         """
-        return self.ask_unsaved("filter batch")
+        return self.ask_unsaved("filter set")
 
     def show_models(self, title_str: str, section_list: list,
                     find_reasons=None) -> None:

@@ -1,4 +1,4 @@
-"""The SISO models, their analyses and the elements of the analysis batch.
+"""The SISO systems, their analyses and the elements of the analysis set.
 
 This module is pure Python and has no user interface code (COR-00009).
 """
@@ -10,16 +10,18 @@ BROKEN_LOOP_STR = "broken loop"
 COMMAND_STR = "command"
 # LLFR-00211: the names of the analyses, in the order of their list.
 ANALYSIS_NAME_TUPLE = ("Step input", "Ramp input", "Bode", "Nichols",
-                       "Handling qualities")
-# HLFR-00080, HLFR-00081: the analyses of each type of SISO model.
+                       "Poles map", "Pole-zero map")
+# LLFR-00382: old files may still have this one.
+REMOVED_ANALYSIS_STR = "Handling qualities"
+# HLFR-00080, HLFR-00081: the analyses of each type of SISO system.
 TYPE_ANALYSIS_DICT = {
-    BROKEN_LOOP_STR: ("Bode", "Nichols"),
-    COMMAND_STR: ANALYSIS_NAME_TUPLE}
+    BROKEN_LOOP_STR: ANALYSIS_NAME_TUPLE[2:],
+    COMMAND_STR: ANALYSIS_NAME_TUPLE[:2] + ANALYSIS_NAME_TUPLE[4:]}
 
 
 @dataclasses.dataclass(frozen=True)
 class SisoModel:
-    """A SISO model that an analysis model manager offers (LLFR-00205).
+    """A SISO system that an analysis model manager offers (LLFR-00205).
 
     Inputs:
         name_str: its name.
@@ -32,11 +34,11 @@ class SisoModel:
 
 @dataclasses.dataclass(frozen=True)
 class AnalysisElement:
-    """An element of the analysis batch (LLFR-00217).
+    """An element of the analysis set (LLFR-00217).
 
     Inputs:
         manager_path_str: the path of the manager file.
-        siso_name_str: the name of the SISO model.
+        siso_name_str: the name of the SISO system.
         analysis_name_str: a name of ANALYSIS_NAME_TUPLE.
     """
 
@@ -56,7 +58,7 @@ class AnalysisState:
             "" (LLFR-00207).
         needs_matlab_b: True when the manager waits for a MATLAB
             (LLFR-00247).
-        batch_tuple: the elements of the analysis batch.
+        analysis_set_tuple: the elements of the analysis set.
         unavailable_set: the elements that can't be used (LLFR-00220,
             LLFR-00234).
     """
@@ -65,17 +67,17 @@ class AnalysisState:
     siso_model_tuple: tuple = ()
     loading_path_str: str = ""
     needs_matlab_b: bool = False
-    batch_tuple: tuple = ()
+    analysis_set_tuple: tuple = ()
     unavailable_set: frozenset = frozenset()
 
 
 def shared_analyses(siso_model_list: list) -> tuple:
-    """Find the analyses that all the SISO models have.
+    """Find the analyses that all the SISO systems have.
 
     Inputs:
         siso_model_list: the selected SisoModel objects.
     Outputs: the names of the analyses, in their order (LLFR-00211);
-        empty without a SISO model (LLFR-00210).
+        empty without a SISO system (LLFR-00210).
     """
     if not siso_model_list:
         return ()
@@ -84,26 +86,47 @@ def shared_analyses(siso_model_list: list) -> tuple:
                         for siso_model in siso_model_list))
 
 
-def add_elements(batch_tuple: tuple, manager_path_str: str,
-                 siso_name_list: list, analysis_name_list: list) -> tuple:
-    """Add analyses to an analysis batch (LLFR-00214).
+def available_elements(element_tuple: tuple, manager_path_str: str,
+                       siso_model_tuple: tuple) -> tuple:
+    """Leave out the analyses that a type doesn't have (LLFR-00387).
 
     Inputs:
-        batch_tuple: the elements that the batch has.
-        manager_path_str: the path of the manager of the SISO models.
-        siso_name_list: the names of the selected SISO models.
+        element_tuple: AnalysisElement objects.
+        manager_path_str: the path of the manager that was read.
+        siso_model_tuple: its SisoModel objects.
+    Outputs: the other elements, in their order. Those of other managers
+        and of unknown SISO systems stay.
+    """
+    type_dict = {siso_model.name_str: siso_model.type_str
+                 for siso_model in siso_model_tuple}
+    return tuple(
+        element for element in element_tuple
+        if element.manager_path_str != manager_path_str
+        or element.siso_name_str not in type_dict
+        or element.analysis_name_str in TYPE_ANALYSIS_DICT[
+            type_dict[element.siso_name_str]])
+
+
+def add_elements(analysis_set_tuple: tuple, manager_path_str: str,
+                 siso_name_list: list, analysis_name_list: list) -> tuple:
+    """Add analyses to an analysis set (LLFR-00214).
+
+    Inputs:
+        analysis_set_tuple: the elements that the set has.
+        manager_path_str: the path of the manager of the SISO systems.
+        siso_name_list: the names of the selected SISO systems.
         analysis_name_list: the names of the selected analyses.
-    Outputs: the new batch, with the new elements at its end
+    Outputs: the new set, with the new elements at its end
         (LLFR-00216) and each one only once (LLFR-00215).
     """
     new_list = [AnalysisElement(manager_path_str, siso_str, analysis_str)
                 for siso_str in siso_name_list
                 for analysis_str in analysis_name_list]
-    return tuple(dict.fromkeys([*batch_tuple, *new_list]))
+    return tuple(dict.fromkeys([*analysis_set_tuple, *new_list]))
 
 
 def element_text(element: AnalysisElement) -> tuple:
-    """Describe an element of the analysis batch (LLFR-00218).
+    """Describe an element of the analysis set (LLFR-00218).
 
     Inputs:
         element: the element.

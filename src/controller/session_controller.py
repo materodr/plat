@@ -10,7 +10,8 @@ import dataclasses
 from model.files import FileProblem, reason_of
 from model.filtering import FilterData, load_choice
 from model.session import Session, missing_paths, with_new_paths
-from model.session_file import read_session, write_session
+from model.session_file import (
+    has_removed_analysis, read_session, write_session)
 
 # The answers to the question about unsaved changes (LLFR-00011).
 SAVE_ANSWER_STR = "save"
@@ -27,15 +28,16 @@ class SessionController:
             ask_session_to_save(path_str) -> the path chosen, or "";
             ask_session_to_open() -> the path chosen, or "";
             ask_moved_path(path_str, kind_str) -> the new path, or "";
-            show_file_problem(path_str, reason_str) -> none.
+            show_file_problem(path_str, reason_str) and
+            show_problem(title_str, text_str) -> none.
 
     Attributes:
         session: the current session; the panels change it with
             change_session.
         filter_data: what the files of its choices hold.
-        saved_batch_tuple: the filter batch as it was last saved or
-            opened, in a session file or in a filter batch file.
-        saved_analysis_tuple: the same for the analysis batch.
+        saved_set_tuple: the filter set as it was last saved or
+            opened, in a session file or in a filter set file.
+        saved_analysis_tuple: the same for the analysis set.
         session_listener_list: functions without inputs, called after
             each change of the session.
         replaced_count_i: how many times New or Open replaced the whole
@@ -57,7 +59,7 @@ class SessionController:
         self.reference_session = Session()
         self.session_path_str = ""
         self.filter_data = FilterData()
-        self.saved_batch_tuple = ()
+        self.saved_set_tuple = ()
         self.saved_analysis_tuple = ()
         self.session_listener_list = []
         self.replaced_count_i = 0
@@ -91,7 +93,7 @@ class SessionController:
         return self.session != self.reference_session
 
     def new_session(self) -> None:
-        """Clear every choice and the batches (LLFR-00006, LLFR-00229).
+        """Clear every choice and the sets (LLFR-00006, LLFR-00229).
 
         Inputs: none.
         Outputs: none. Nothing changes when the user cancels.
@@ -111,7 +113,7 @@ class SessionController:
         if not path_str:
             return False
         try:
-            # LLFR-00007, LLFR-00230: the choices and the batches.
+            # LLFR-00007, LLFR-00230: the choices and the sets.
             write_session(path_str, self.session)
         except OSError as error:
             self.view.show_file_problem(path_str, reason_of(error))
@@ -150,6 +152,11 @@ class SessionController:
         self.use_session(session, saved_session, path_str, filter_data)
         for problem_tuple in problem_list:
             self.view.show_file_problem(*problem_tuple)
+        if has_removed_analysis(path_str):
+            # LLFR-00383: the user knows why something is missing.
+            self.view.show_problem(
+                "Analyses left out", "The handling qualities analysis "
+                "doesn't exist any more. The file was opened without it.")
 
     def find_moved_files(self, session: Session):
         """Ask where the missing files of a session are (LLFR-00009).
@@ -198,7 +205,7 @@ class SessionController:
         """
         self.reference_session = reference_session
         self.session_path_str = path_str
-        # LLFR-00012, LLFR-00226: a session file also saves the batches.
-        self.saved_batch_tuple = reference_session.filter_batch_tuple
-        self.saved_analysis_tuple = reference_session.analysis_batch_tuple
+        # LLFR-00012, LLFR-00226: a session file also saves the sets.
+        self.saved_set_tuple = reference_session.filter_set_tuple
+        self.saved_analysis_tuple = reference_session.analysis_set_tuple
         self.change_session(session, filter_data)

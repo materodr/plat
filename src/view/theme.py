@@ -30,27 +30,33 @@ HINT_COLOR_STR = "#5d6975"
 WAITING_COLOR_STR = "#fff3bf"
 DONE_COLOR_STR = "#d3f2d8"
 FAILED_COLOR_STR = "#fbd5d3"
+DISABLED_CASE_COLOR_STR = "#e6e9ec"
+# LLFR-00423: what is already done in a progress bar.
+PROGRESS_COLOR_STR = "#34a853"
 
 WINDOW_WIDTH_I = 1405
 WINDOW_HEIGHT_I = 800
-WINDOW_MINIMUM_WIDTH_I = 944
+WINDOW_MINIMUM_WIDTH_I = 1120
 WINDOW_MARGIN_I = 12
 PANEL_SPACING_I = 10
 DIVIDER_WIDTH_I = 2
 # LLFR-00254: the corners of the panels, lists, tables and buttons.
 CORNER_RADIUS_I = 8
-# LLFR-00170: the parts of the width of the three side panels, and those
-# of the list of SISO models and of the list of analyses.
-PANEL_WIDTH_TUPLE = (24, 34, 42)
+# LLFR-00170: the parts of the width of the four side panels, and those
+# of the list of SISO systems and of the list of analyses.
+PANEL_WIDTH_TUPLE = (20, 28, 34, 18)
 ANALYSIS_LIST_WIDTH_TUPLE = (2, 1)
 PANEL_PADDING_I = 14
 BLOCK_SPACING_I = 5
 LINE_MARGIN_I = 2
-PANEL_MINIMUM_WIDTH_I = 300
+PANEL_MINIMUM_WIDTH_I = 260
+EXECUTE_MINIMUM_WIDTH_I = 380
+DOCUMENTATION_MINIMUM_WIDTH_I = 160
 GROUP_SPACING_I = 16
 EXECUTION_SPACING_I = 8
 LEVEL_SPACING_I = 12
 PROGRESS_WINDOW_WIDTH_I = 420
+PROGRESS_BAR_HEIGHT_I = 10
 # LLFR-00189: the joined buttons are bigger than the other icon buttons.
 JOINED_BUTTON_SIZE_I = 36
 JOINED_ICON_SIZE_I = 24
@@ -63,6 +69,7 @@ MESSAGE_HEIGHT_I = 420
 MODEL_LIST_WIDTH_I = 760
 MODEL_LIST_HEIGHT_I = 560
 INDEX_WINDOW_WIDTH_I = 560
+INDEX_WINDOW_MINIMUM_WIDTH_I = 472
 ENVELOPE_WINDOW_WIDTH_I = 1120
 ENVELOPE_WINDOW_HEIGHT_I = 720
 LIST_MINIMUM_HEIGHT_I = 56
@@ -125,10 +132,21 @@ def style_sheet() -> str:
         QDialog, QToolTip {{ background: {SURFACE_COLOR_STR}; }}
         QLabel#qt_msgbox_informativelabel {{ font-weight: normal; }}
         QFrame#filtering_panel, QFrame#analysis_panel, QFrame#execute_panel,
-        QFrame#window_panel {{
+        QFrame#documentation_panel, QFrame#window_panel {{
             background: {SURFACE_COLOR_STR};
             border: 1px solid {HAIRLINE_COLOR_STR};
             border-radius: {CORNER_RADIUS_I}px;
+        }}
+        QProgressBar {{
+            background: {BUTTON_PRESSED_COLOR_STR};
+            border: none;
+            border-radius: {PROGRESS_BAR_HEIGHT_I // 2}px;
+            min-height: {PROGRESS_BAR_HEIGHT_I}px;
+            max-height: {PROGRESS_BAR_HEIGHT_I}px;
+        }}
+        QProgressBar::chunk {{
+            background: {PROGRESS_COLOR_STR};
+            border-radius: {PROGRESS_BAR_HEIGHT_I // 2}px;
         }}
         QFrame#thin_line {{
             background: {HAIRLINE_COLOR_STR};
@@ -169,7 +187,7 @@ def style_sheet() -> str:
             padding-left: 16px;
         }}
         QCheckBox#row_filter {{ margin-left: 16px; }}
-        QListWidget#batch_list::item:selected,
+        QListWidget#set_list::item:selected,
         QListWidget#choice_list::item:selected {{
             background: {SELECTED_COLOR_STR};
             color: {TEXT_COLOR_STR};

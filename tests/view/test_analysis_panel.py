@@ -13,6 +13,8 @@ from tests.support import (
 
 from model.analysis import AnalysisElement, AnalysisState, SisoModel
 
+# HLFR-00080: the analyses of a broken loop.
+LOOP_NAME_LIST = ["Bode", "Nichols", "Poles map", "Pole-zero map"]
 MODEL_TUPLE = (SisoModel("BL_a", "broken loop"),
                SisoModel("BL_b", "broken loop"), SisoModel("cmd", "command"))
 
@@ -56,7 +58,7 @@ class AnalysisPanelTest(unittest.TestCase):
         self.window.close()
 
     def show_models(self) -> None:
-        """Show a manager with three SISO models.
+        """Show a manager with three SISO systems.
 
         Inputs: none.
         Outputs: none.
@@ -76,7 +78,7 @@ class AnalysisPanelTest(unittest.TestCase):
     @covers("LLFR-00191", "LLFR-00192", "LLFR-00194", "LLFR-00203",
             "LLFR-00204")
     def test_the_blocks_follow_their_order(self) -> None:
-        """The manager, the SISO models and the batch, with lines.
+        """The manager, the SISO systems and the set, with lines.
 
         Inputs: none.
         Outputs: none.
@@ -87,14 +89,12 @@ class AnalysisPanelTest(unittest.TestCase):
         line_list = panel.findChildren(QFrame, "thin_line")
         self.assertEqual(len(line_list), 2)
         y_list = [widget.mapTo(panel, QPoint(0, 0)).y() for widget in (
-            panel.title_label, panel.manager_title_label,
-            panel.manager_button, line_list[0], panel.siso_list,
-            line_list[1], panel.add_button, panel.batch_list)]
+            panel.title_label, panel.manager_button, line_list[0],
+            panel.siso_list,
+            line_list[1], panel.add_button, panel.analysis_set_list)]
         self.assertEqual(y_list, sorted(y_list))
-        self.assertIn("get_siso_model_names",
-                      panel.manager_title_label.toolTip())
-        self.assertIn("get_siso_models",
-                      panel.manager_title_label.toolTip())
+        for name_str in ("get_siso_model_names", "get_siso_models"):
+            self.assertIn(name_str, panel.manager_button.toolTip())
         self.assertEqual(panel.manager_button.text(), "")
         self.assertIn("Analysis model manager",
                       panel.manager_button.toolTip())
@@ -122,7 +122,7 @@ class AnalysisPanelTest(unittest.TestCase):
         self.assertEqual(self.analysis_names(), [])
 
         def click(row_i: int, modifier_str: str = "NoModifier") -> None:
-            """Click a SISO model.
+            """Click a SISO system.
 
             Inputs:
                 row_i: its position.
@@ -135,16 +135,18 @@ class AnalysisPanelTest(unittest.TestCase):
                 getattr(Qt.KeyboardModifier, modifier_str), place)
 
         click(2)
-        self.assertEqual(len(self.analysis_names()), 5)
+        self.assertEqual(len(self.analysis_names()), 4)
         self.assertFalse(panel.add_button.isEnabled())
         panel.analysis_list.item(0).setSelected(True)
         panel.analysis_list.item(2).setSelected(True)
         self.assertTrue(panel.add_button.isEnabled())
         click(0, "ShiftModifier")
         self.assertEqual(len(siso_list.selectedItems()), 3)
-        self.assertEqual(self.analysis_names(), ["Bode", "Nichols"])
+        self.assertEqual(self.analysis_names(),
+                         ["Poles map", "Pole-zero map"])
         self.assertEqual([item.text() for item
-                          in panel.analysis_list.selectedItems()], ["Bode"])
+                          in panel.analysis_list.selectedItems()],
+                         ["Poles map"])
         click(1, "ControlModifier")
         self.assertEqual(len(siso_list.selectedItems()), 2)
         siso_list.clearSelection()
@@ -173,7 +175,7 @@ class AnalysisPanelTest(unittest.TestCase):
 
     @covers("LLFR-00218", "LLFR-00220", "LLFR-00221", "LLFR-00222",
             "LLFR-00234", "LLFR-00156")
-    def test_the_batch_shows_and_removes_its_elements(self) -> None:
+    def test_the_set_shows_and_removes_its_elements(self) -> None:
         """The buttons add and remove what is selected.
 
         Inputs: none.
@@ -184,31 +186,33 @@ class AnalysisPanelTest(unittest.TestCase):
         controller.siso_model_dict[self.manager_str] = MODEL_TUPLE
         controller.show()
         for button in (panel.add_button, panel.remove_button,
-                       panel.save_batch_button, panel.open_batch_button):
+                       panel.save_set_button, panel.open_set_button):
             self.assertEqual(button.text(), "")
             self.assertFalse(button.icon().isNull())
             self.assertIn(button.accessibleName(), button.toolTip())
         panel.siso_list.item(0).setSelected(True)
         panel.analysis_list.selectAll()
         panel.add_button.click()
-        batch_list = panel.batch_list
-        self.assertEqual([batch_list.item(row_i).text()
-                          for row_i in range(batch_list.count())],
+        analysis_set_list = panel.analysis_set_list
+        self.assertEqual([analysis_set_list.item(row_i).text()
+                          for row_i in range(analysis_set_list.count())],
                          ["a_manager, BL_a, Bode",
-                          "a_manager, BL_a, Nichols"])
+                          "a_manager, BL_a, Nichols",
+                          "a_manager, BL_a, Poles map",
+                          "a_manager, BL_a, Pole-zero map"])
         self.assertFalse(panel.remove_button.isEnabled())
-        batch_list.item(0).setSelected(True)
+        analysis_set_list.item(0).setSelected(True)
         self.assertTrue(panel.remove_button.isEnabled())
         controller.siso_model_dict[self.manager_str] = MODEL_TUPLE[1:]
         controller.show()
-        self.assertTrue(batch_list.item(0).text().endswith(
+        self.assertTrue(analysis_set_list.item(0).text().endswith(
             "Bode unavailable"))
-        self.assertTrue(batch_list.item(0).isSelected())
+        self.assertTrue(analysis_set_list.item(0).isSelected())
         from view.rich_text_delegate import HTML_ROLE_I
         self.assertIn("underline'>a_manager<",
-                      batch_list.item(0).data(HTML_ROLE_I))
+                      analysis_set_list.item(0).data(HTML_ROLE_I))
         panel.remove_button.click()
-        self.assertEqual(batch_list.count(), 1)
+        self.assertEqual(analysis_set_list.count(), 3)
 
     @covers("LLFR-00253")
     def test_the_analyses_have_half_the_width(self) -> None:
@@ -226,7 +230,7 @@ class AnalysisPanelTest(unittest.TestCase):
                                    delta=3)
 
     @covers("LLFR-00252", "LLFR-00214")
-    def test_analyses_are_dropped_on_the_batch(self) -> None:
+    def test_analyses_are_dropped_on_the_set(self) -> None:
         """Only a drop from the list of analyses adds the selected ones.
 
         Inputs: none.
@@ -240,28 +244,29 @@ class AnalysisPanelTest(unittest.TestCase):
         for row_i in (0, 1):
             panel.siso_list.item(row_i).setSelected(True)
         panel.analysis_list.selectAll()
-        batch_list = panel.batch_list
-        for source in (panel.siso_list, batch_list, None):
+        analysis_set_list = panel.analysis_set_list
+        for source in (panel.siso_list, analysis_set_list, None):
             event = mock.Mock()
             event.source.return_value = source
-            batch_list.dropEvent(event)
+            analysis_set_list.dropEvent(event)
             event.ignore.assert_called_once_with()
         self.application.processEvents()
-        self.assertEqual(batch_list.count(), 0)
+        self.assertEqual(analysis_set_list.count(), 0)
         event = mock.Mock()
         event.source.return_value = panel.analysis_list
-        batch_list.dragEnterEvent(event)
-        batch_list.dragMoveEvent(event)
-        batch_list.dropEvent(event)
+        analysis_set_list.dragEnterEvent(event)
+        analysis_set_list.dragMoveEvent(event)
+        analysis_set_list.dropEvent(event)
         self.assertEqual(event.accept.call_count, 3)
         event.setDropAction.assert_called_with(Qt.DropAction.CopyAction)
-        self.assertTrue(wait_until(lambda: batch_list.count() == 4, 2000))
+        self.assertTrue(wait_until(
+            lambda: analysis_set_list.count() == 8, 2000))
         self.assertEqual([element.analysis_name_str for element in
-                          controller.session().analysis_batch_tuple],
-                         ["Bode", "Nichols"] * 2)
-        self.assertEqual(self.analysis_names(), ["Bode", "Nichols"])
+                          controller.session().analysis_set_tuple],
+                         LOOP_NAME_LIST * 2)
+        self.assertEqual(self.analysis_names(), LOOP_NAME_LIST)
         self.assertTrue(panel.analysis_list.dragEnabled())
-        self.assertTrue(batch_list.viewport().acceptDrops())
+        self.assertTrue(analysis_set_list.viewport().acceptDrops())
         self.assertFalse(panel.siso_list.dragEnabled())
 
     @covers("LLFR-00252")
@@ -289,7 +294,7 @@ class AnalysisPanelTest(unittest.TestCase):
                 self.send_move(viewport, place + QPoint(0, distance_i))
             QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton,
                                pos=place)
-        self.assertEqual(sorted(set(name_list)), ["Bode", "Nichols"])
+        self.assertEqual(sorted(set(name_list)), sorted(LOOP_NAME_LIST))
 
     def send_move(self, widget, place) -> None:
         """Move the mouse with the left button held.
@@ -404,8 +409,8 @@ class AnalysisPanelTest(unittest.TestCase):
             self.assertEqual(ask.call_args.args[2], self.folder_str)
 
     @covers("LLFR-00186", "LLFR-00222", "LLFR-00226")
-    def test_the_dialogs_of_the_batch(self) -> None:
-        """A saved batch proposes its file again.
+    def test_the_dialogs_of_the_set(self) -> None:
+        """A saved set proposes its file again.
 
         Inputs: none.
         Outputs: none.
@@ -414,16 +419,16 @@ class AnalysisPanelTest(unittest.TestCase):
         with mock.patch.object(view, "ask_save_path") as ask_save, \
                 mock.patch.object(view, "ask_open_path") as ask_open, \
                 mock.patch.object(view, "ask_unsaved") as ask_unsaved:
-            view.ask_batch_to_save("/x/a.platanalysis")
+            view.ask_set_to_save("/x/a.platanalysis")
             self.assertEqual(ask_save.call_args.args[2],
                              "/x/a.platanalysis")
-            view.ask_batch_to_save("")
+            view.ask_set_to_save("")
             self.assertEqual(ask_save.call_args.args[2],
-                             "analysis_batch.platanalysis")
-            view.ask_batch_to_open()
+                             "analysis_set.platanalysis")
+            view.ask_set_to_open()
             self.assertIn("*.platanalysis", ask_open.call_args.args[1])
-            view.ask_unsaved_batch()
-            ask_unsaved.assert_called_once_with("analysis batch")
+            view.ask_unsaved_set()
+            ask_unsaved.assert_called_once_with("analysis set")
 
     @covers("LLFR-00217")
     def test_the_tip_of_an_element_has_the_whole_path(self) -> None:
@@ -433,8 +438,9 @@ class AnalysisPanelTest(unittest.TestCase):
         Outputs: none.
         """
         element = AnalysisElement("/x/a.m", "BL", "Bode")
-        self.panel.show_analysis(AnalysisState(batch_tuple=(element,)))
-        self.assertEqual(self.panel.batch_list.item(0).toolTip(), "/x/a.m")
+        self.panel.show_analysis(AnalysisState(analysis_set_tuple=(element,)))
+        self.assertEqual(self.panel.analysis_set_list.item(0).toolTip(),
+                         "/x/a.m")
 
 
 if __name__ == "__main__":

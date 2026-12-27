@@ -51,8 +51,8 @@ class FileDialogs:
 
         Inputs:
             subject_str: what has them: the session (LLFR-00011), the
-                filter batch (LLFR-00012), the envelope filter
-                (LLFR-00013) or the analysis batch (LLFR-00226).
+                filter set (LLFR-00012), the envelope filter
+                (LLFR-00013) or the analysis set (LLFR-00226).
         Outputs: "save", "discard" or "cancel".
         """
         message_box = QMessageBox(self.parent_widget)

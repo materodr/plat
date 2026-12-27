@@ -51,7 +51,14 @@ while os.path.isdir(folder):
                 matrix.write(mat_file_bytes({
                     "information": [list(pair) for pair in zip(
                         pieces[::2], pieces[1::2])],
-                    "siso_matrix": rows}))
+                    "siso_matrix": rows,
+                    # 2 / (s + 1), as {A, B, C, D}.
+                    "a_b_c_d_matrix": [rows[0]] + [
+                        [row[0]] + [[[-1.0, 1.0, 2.0, 0.0]]] * (len(row) - 1)
+                        for row in rows[1:]],
+                    "siso_types": [
+                        [siso, "broken loop" if siso == "BL" else "command"]
+                        for siso in content["siso_names"]]}))
         part = os.path.join(folder, "answer.part")
         with open(part, "w") as answer_file:
             json.dump(answer, answer_file)

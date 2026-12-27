@@ -11,7 +11,6 @@ from model.siso_matrix import folder_name
 from view import theme
 from view.widgets import ElidedLabel, action_button, titled_label
 
-NOT_AVAILABLE_STR = "Not available yet"
 TIMER_TIME_MS_I = 1000
 
 
@@ -27,8 +26,7 @@ class ProgressWindow(QDialog):
 
     Attributes:
         matrix_label, matrix_bar: the stage of the SISO matrices.
-        plot_label, plot_bar: the stage of the PNG files.
-        document_label, document_bar: the stage of the documents.
+        analysis_label, analysis_bar: the stage of the analyses.
         case_label: the running case.
         time_label: the time since the execution started.
         stop_button, cancel_button: end the execution.
@@ -47,16 +45,10 @@ class ProgressWindow(QDialog):
         self.setFixedWidth(theme.PROGRESS_WINDOW_WIDTH_I)
         self.window_layout = QVBoxLayout(self)
         self.matrix_label, self.matrix_bar = self.add_stage("SISO matrices")
+        self.analysis_label, self.analysis_bar = self.add_stage("Analyses")
+        # LLFR-00340: below both stages, as it can be in any of them.
         self.case_label = ElidedLabel()
         self.window_layout.addWidget(self.case_label)
-        self.plot_label, self.plot_bar = self.add_stage("PNG files")
-        self.document_label, self.document_bar = self.add_stage("Documents")
-        # The execution creates neither of them yet.
-        for label, bar in ((self.plot_label, self.plot_bar),
-                           (self.document_label, self.document_bar)):
-            label.setText(NOT_AVAILABLE_STR)
-            label.setEnabled(False)
-            bar.setEnabled(False)
         self.time_label = QLabel()
         # LLFR-00342: the same as the buttons of the execute panel.
         self.stop_button = action_button("Stop", stop)
@@ -101,17 +93,21 @@ class ProgressWindow(QDialog):
             state: the cases with their progress.
         Outputs: none.
         """
-        processed_i, total_i = state.model_numbers()
-        # Without any linear model, Qt would show a bar that never ends.
-        self.matrix_bar.setRange(0, max(total_i, 1))
-        self.matrix_bar.setValue(processed_i)
-        self.matrix_label.setText(f"{processed_i} of {total_i} linear models")
+        created_i, analysed_i, total_i = state.model_numbers()
+        # LLFR-00338: both stages count the linear models.
+        for progress_bar, count_label, processed_i in (
+                (self.matrix_bar, self.matrix_label, created_i),
+                (self.analysis_bar, self.analysis_label, analysed_i)):
+            # Without any model, Qt would show a bar that never ends.
+            progress_bar.setRange(0, max(total_i, 1))
+            progress_bar.setValue(processed_i)
+            count_label.setText(f"{processed_i} of {total_i} linear models")
         for number_i, (case, progress) in enumerate(
-                state.progress_dict.items(), 1):
+                state.enabled_dict().items(), 1):
             if progress.state_str == RUNNING_STR:
                 count_i = state.model_count_dict.get(case) or 0
                 self.case_label.set_full_text(
-                    f"Case {number_i} of {len(state.progress_dict)}, "
+                    f"Case {number_i} of {len(state.enabled_dict())}, "
                     f"{count_i} linear models: {folder_name(case.choice)}")
 
     def show_time(self) -> None:

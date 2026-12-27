@@ -7,12 +7,17 @@ import os
 from model.files import FileProblem, write_file
 from model.mat_cells import cell_rows, mat_file_bytes, read_mat_file
 from model.numbers import rounded
-from model.plant_models import alphabetical, file_name_of, read_trim
+from model.plant_models import (
+    alphabetical, file_name_of, find_plant_models, read_seed_variables,
+    read_trim)
 
 INDEX_PREFIX_STR = "Index_"
 INDEX_NAME_STR = "index"
 FIRST_CELL_STR = "model"
 RANGE_NAME_STR = "ranges"
+# HLFR-00138, LLFR-00416: the same two matrices for the models of a case.
+SUBINDEX_NAME_STR = "subindex"
+SUBINDEX_RANGE_NAME_STR = "subindex_ranges"
 RANGE_TITLE_TUPLE = ("variable", "minimum", "maximum")
 
 # LLFR-00039: the reasons of the warning list.
@@ -172,6 +177,58 @@ class IndexCreation:
         Outputs: the index, which has no model when all were skipped.
         """
         return ModelIndex(self.variable_list, self.value_dict)
+
+
+def create_folder_index(folder_path_str: str) -> ModelIndex:
+    """Create the index of a folder without its file (LLFR-00419).
+
+    Inputs:
+        folder_path_str: the folder of the models.
+    Outputs: the index. It has no variable when no model has a y_trim.
+    """
+    path_list = find_plant_models(folder_path_str)
+    variable_list = []
+    for path_str in path_list:
+        # LLFR-00420: the first one that can be a seed model.
+        try:
+            variable_list = read_seed_variables(
+                os.path.join(folder_path_str, path_str))
+            break
+        except (OSError, FileProblem):
+            continue
+    if not variable_list:
+        return ModelIndex([], {})
+    creation = IndexCreation(variable_list, folder_path_str, path_list)
+    while not creation.is_finished():
+        creation.process_next()
+    return creation.index()
+
+
+def subindex_matrices(index: ModelIndex, model_name_tuple: tuple) -> dict:
+    """Keep only some models of an index (HLFR-00138).
+
+    Inputs:
+        index: the index.
+        model_name_tuple: the file names of the models, in the order of
+            the rows (LLFR-00417).
+    Outputs: the rows of the two cell matrices, by their names.
+    """
+    # LLFR-00418: a name that repeats has the values only once, because
+    # the index is only about the first of those models.
+    value_dict = dict(index.value_dict)
+    empty_list = [math.nan] * len(index.variable_list)
+    row_list = [[name_str, *value_dict.pop(name_str, empty_list)]
+                for name_str in model_name_tuple]
+    range_list = [list(RANGE_TITLE_TUPLE)]
+    for column_i, variable_str in enumerate(index.variable_list, 1):
+        # LLFR-00416: min and max don't work with NaN.
+        value_list = [row[column_i] for row in row_list
+                      if not math.isnan(row[column_i])] or [math.nan]
+        range_list.append([variable_str, min(value_list), max(value_list)])
+    return {
+        SUBINDEX_NAME_STR: [[FIRST_CELL_STR, *index.variable_list],
+                            *row_list],
+        SUBINDEX_RANGE_NAME_STR: range_list}
 
 
 def write_index(path_str: str, index: ModelIndex) -> None:

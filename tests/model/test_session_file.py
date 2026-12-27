@@ -14,7 +14,7 @@ from model.files import FileProblem
 from model.session import (
     FilterChoice, Session, missing_paths, with_new_paths)
 from model.session_file import (
-    elements_from_list, read_filter_batch, read_session, write_filter_batch,
+    elements_from_list, read_filter_set, read_session, write_filter_set,
     write_session)
 
 FULL_CHOICE = FilterChoice("/models", "/files/Index_a.mat",
@@ -40,7 +40,7 @@ class SessionFileTest(unittest.TestCase):
 
     @covers("LLFR-00007", "LLFR-00008")
     def test_a_session_comes_back_as_it_was_saved(self) -> None:
-        """Paths, ticks and batch survive a save and an opening.
+        """Paths, ticks and set survive a save and an opening.
 
         Inputs: none.
         Outputs: none.
@@ -51,7 +51,7 @@ class SessionFileTest(unittest.TestCase):
 
     @covers("LLFR-00007")
     def test_the_file_holds_the_five_contents(self) -> None:
-        """The file holds the three paths, the ticks and the batch.
+        """The file holds the three paths, the ticks and the set.
 
         Inputs: none.
         Outputs: none.
@@ -67,21 +67,21 @@ class SessionFileTest(unittest.TestCase):
         self.assertEqual(len(content_dict["filter_batch"]), 3)
 
     @covers("LLFR-00129", "LLFR-00133", "LLFR-00134")
-    def test_a_filter_batch_file_keeps_its_order(self) -> None:
-        """The elements come back whole, and a session isn't a batch.
+    def test_a_filter_set_file_keeps_its_order(self) -> None:
+        """The elements come back whole, and a session isn't a set.
 
         Inputs: none.
         Outputs: none.
         """
-        batch_tuple = (FilterChoice("/b", "/i", "/f", ("flap0",)),
-                       FilterChoice("/a"), FilterChoice("/b"))
-        write_filter_batch(self.path_str, batch_tuple)
-        self.assertEqual(read_filter_batch(self.path_str), batch_tuple)
+        set_tuple = (FilterChoice("/b", "/i", "/f", ("flap0",)),
+                     FilterChoice("/a"), FilterChoice("/b"))
+        write_filter_set(self.path_str, set_tuple)
+        self.assertEqual(read_filter_set(self.path_str), set_tuple)
         with self.assertRaises(FileProblem):
             read_session(self.path_str)
         write_session(self.path_str, FULL_SESSION)
         with self.assertRaises(FileProblem):
-            read_filter_batch(self.path_str)
+            read_filter_set(self.path_str)
 
     @covers("LLFR-00007")
     @unittest.skipIf(os.name == "nt", "Windows has no such permissions")
@@ -160,14 +160,14 @@ class SessionFileTest(unittest.TestCase):
 
     @covers("LLFR-00230", "LLFR-00232")
     def test_a_session_from_before_the_analysis_panel_opens(self) -> None:
-        """Without its keys, the manager and the analysis batch are empty.
+        """Without its keys, the manager and the analysis set are empty.
 
         Inputs: none.
         Outputs: none.
         """
         element = AnalysisElement("/a.m", "BL", "Bode")
         write_session(self.path_str, Session(
-            manager_path_str="/a.m", analysis_batch_tuple=(element,)))
+            manager_path_str="/a.m", analysis_set_tuple=(element,)))
         with open(self.path_str, encoding="utf-8") as session_file:
             content_dict = json.load(session_file)
         self.assertEqual(content_dict.pop("analysis_model_manager"), "/a.m")
@@ -177,7 +177,7 @@ class SessionFileTest(unittest.TestCase):
         self.assertEqual(read_session(self.path_str), Session())
 
     @covers("LLFR-00223", "LLFR-00225")
-    def test_a_damaged_analysis_batch_is_refused(self) -> None:
+    def test_a_damaged_analysis_set_is_refused(self) -> None:
         """Each element needs its three texts and a known analysis.
 
         Inputs: none.

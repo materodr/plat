@@ -39,10 +39,12 @@ class CreationProgress(QDialog):
         super().__init__(parent_widget)
         self.creation = creation
         self.setWindowTitle("Creating the index")
-        self.setMinimumWidth(theme.WINDOW_MINIMUM_WIDTH_I // 2)
+        self.setMinimumWidth(theme.INDEX_WINDOW_MINIMUM_WIDTH_I)
         self.number_label = QLabel()
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, creation.total_i)
+        # LLFR-00024: the label has the numbers.
+        self.progress_bar.setTextVisible(False)
         # LLFR-00025: closing the window also cancels.
         self.cancel_button = action_button("Cancel", self.reject)
         window_layout = QVBoxLayout(self)

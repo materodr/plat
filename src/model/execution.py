@@ -19,14 +19,23 @@ class Case:
     """The models of one configuration with all the analyses.
 
     Inputs:
-        choice: an element of the filter batch, with only one ticked
+        choice: an element of the filter set, with only one ticked
             configuration, or with none when it has no envelope filter.
-        analysis_tuple: the AnalysisElement objects of the analysis batch.
+        analysis_tuple: the AnalysisElement objects of the analysis set.
     """
 
     # LLFR-00267, LLFR-00278: other analyses make another case.
     choice: FilterChoice
     analysis_tuple: tuple
+
+    def siso_count(self) -> int:
+        """Count its SISO systems (LLFR-00304).
+
+        Inputs: none.
+        Outputs: the number, each once for each manager.
+        """
+        return len({(element.manager_path_str, element.siso_name_str)
+                    for element in self.analysis_tuple})
 
 
 @dataclasses.dataclass(frozen=True)
@@ -40,6 +49,8 @@ class CaseProgress:
         is_reused_b: True when a saved SISO matrix was reused (LLFR-00314).
         matrix_path_tuple: the paths of its SISO matrix files.
         problem_str: why it failed, or "" (LLFR-00329).
+        date_str: the end of the names of the files of its last run, or ""
+            (LLFR-00407).
     """
 
     # LLFR-00271, LLFR-00286: it waits, without check marks.
@@ -49,6 +60,23 @@ class CaseProgress:
     is_reused_b: bool = False
     matrix_path_tuple: tuple = ()
     problem_str: str = ""
+    date_str: str = ""
+
+    def waiting_again(self, keeps_matrix_b: bool = False) -> "CaseProgress":
+        """Go back to the start (LLFR-00289, LLFR-00291).
+
+        Inputs:
+            keeps_matrix_b: True to keep also a SISO matrix that was
+                created in this execution (LLFR-00425).
+        Outputs: a progress that waits, which keeps a reused SISO matrix.
+        """
+        if self.is_reused_b:
+            return CaseProgress(has_matrix_b=True, is_reused_b=True,
+                                matrix_path_tuple=self.matrix_path_tuple)
+        if keeps_matrix_b and self.has_matrix_b:
+            return CaseProgress(has_matrix_b=True, date_str=self.date_str,
+                                matrix_path_tuple=self.matrix_path_tuple)
+        return CaseProgress()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -58,12 +86,13 @@ class ExecutionState:
     Inputs:
         progress_dict: the CaseProgress of each Case, in the
             order of their list.
-        can_add_b: True when the batches form a case (LLFR-00279).
+        can_add_b: True when the sets form a case (LLFR-00279).
         can_start_b: True when the execution can start (LLFR-00297).
         is_running_b: True while it runs (LLFR-00293).
         is_stopped_b: True after a stop (LLFR-00294).
         model_count_dict: the number of linear models of each Case, or
             None when it can't be known (LLFR-00333, LLFR-00334).
+        disabled_case_tuple: the cases that the execution skips.
     """
 
     # LLFR-00299: what the user can do depends on these.
@@ -73,40 +102,54 @@ class ExecutionState:
     is_running_b: bool = False
     is_stopped_b: bool = False
     model_count_dict: dict = dataclasses.field(default_factory=dict)
+    disabled_case_tuple: tuple = ()
 
-    def model_numbers(self) -> tuple:
-        """Count the linear models of all the cases (LLFR-00337).
+    def enabled_dict(self) -> dict:
+        """Leave out the disabled cases (LLFR-00398).
 
         Inputs: none.
-        Outputs: a tuple (number processed, total). The models of a case
+        Outputs: the CaseProgress of each other Case, in their order.
+        """
+        return {case: progress for case, progress
+                in self.progress_dict.items()
+                if case not in self.disabled_case_tuple}
+
+    def model_numbers(self) -> tuple:
+        """Count the linear models of the cases in each stage.
+
+        Inputs: none.
+        Outputs: a tuple (number with their SISO matrix (LLFR-00337),
+            number analysed (LLFR-00338), total). The models of a case
             count once for each manager that gets them.
         """
-        processed_i = total_i = 0
-        for case, progress in self.progress_dict.items():
+        created_i = analysed_i = total_i = 0
+        for case, progress in self.enabled_dict().items():
             manager_set = {element.manager_path_str
                            for element in case.analysis_tuple}
             number_i = ((self.model_count_dict.get(case) or 0)
                         * len(manager_set))
             total_i += number_i
-            if progress.state_str not in (WAITING_STR, RUNNING_STR):
-                processed_i += number_i
-        return processed_i, total_i
+            if progress.has_matrix_b or progress.state_str == FAILED_STR:
+                created_i += number_i
+            if progress.state_str in (DONE_STR, FAILED_STR):
+                analysed_i += number_i
+        return created_i, analysed_i, total_i
 
 
-def combine(filter_batch_tuple: tuple, analysis_batch_tuple: tuple) -> tuple:
-    """Combine the filter batch with the analysis batch.
+def combine(filter_set_tuple: tuple, analysis_set_tuple: tuple) -> tuple:
+    """Combine the filter set with the analysis set.
 
     Inputs:
-        filter_batch_tuple: the FilterChoice of each element.
-        analysis_batch_tuple: the AnalysisElement of each element.
+        filter_set_tuple: the FilterChoice of each element.
+        analysis_set_tuple: the AnalysisElement of each element.
     Outputs: the Case objects, each once (LLFR-00267), in the order
-        of the filter batch and of its configurations (LLFR-00266). There
-        is none while a batch is empty (LLFR-00268).
+        of the filter set and of its configurations (LLFR-00266). There
+        is none while a set is empty (LLFR-00268).
     """
-    if not analysis_batch_tuple:
+    if not analysis_set_tuple:
         return ()
     choice_list = []
-    for choice in filter_batch_tuple:
+    for choice in filter_set_tuple:
         if choice.envelope_filter_path_str:
             # LLFR-00263: one for each ticked configuration.
             choice_list += [
@@ -115,7 +158,7 @@ def combine(filter_batch_tuple: tuple, analysis_batch_tuple: tuple) -> tuple:
         else:
             # LLFR-00264: all the models of the element together.
             choice_list.append(choice)
-    return tuple(Case(choice, analysis_batch_tuple)
+    return tuple(Case(choice, analysis_set_tuple)
                  for choice in dict.fromkeys(choice_list))
 
 
@@ -131,5 +174,8 @@ def missing_for_execution(session: Session, has_matlab_b: bool) -> list:
         (has_matlab_b, "Choose a MATLAB with the button of the top panel."),
         (bool(session.output_folder_path_str), "Choose the output folder."),
         (bool(session.case_tuple),
-         "Add at least one case to the execution batch."))
+         "Add at least one case to the execution batch."),
+        (not session.case_tuple
+         or len(session.disabled_case_tuple) < len(session.case_tuple),
+         "Enable at least one case of the execution batch."))
         if not is_ready_b]

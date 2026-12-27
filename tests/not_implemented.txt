@@ -5,7 +5,3 @@
 # request into develop may affect them with no test (LLPR-00041). A pull
 # request from develop to main must list none (LLPR-00042). Remove an HLFR
 # from this list when its implementation is done (LLPR-00040).
-HLFR-00107 The PNG column is shown, but the execution doesn't create PNG files yet (#63).
-HLFR-00110 The execution doesn't create documents yet, so it doesn't ask for one (#63).
-HLFR-00111 The execution doesn't create documents yet, so it keeps every file (#63).
-HLFR-00120 The progress window has no counts for the PNG files and the documents, which the execution doesn't create yet (#63).

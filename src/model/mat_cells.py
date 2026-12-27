@@ -78,18 +78,37 @@ def mat_file_bytes(matrix_dict: dict) -> bytes:
 
     Inputs:
         matrix_dict: from the name of each cell matrix to its rows, each
-            a list of texts and floats.
+            a list of texts, floats, arrays and lists of rows, which are
+            cell matrices inside a cell (LLFR-00362).
     Outputs: the content of the file.
     """
     # LLFR-00035, LLFR-00090: each matrix is a cell matrix of MATLAB.
-    content_dict = {}
-    for name_str, row_list in matrix_dict.items():
-        cell_array = np.empty((len(row_list), len(row_list[0])),
-                              dtype=object)
-        for row_i, value_list in enumerate(row_list):
-            for column_i, value in enumerate(value_list):
-                cell_array[row_i, column_i] = value
-        content_dict[name_str] = cell_array
+    return saved_bytes({name_str: cell_matrix(row_list)
+                        for name_str, row_list in matrix_dict.items()})
+
+
+def cell_matrix(row_list: list) -> np.ndarray:
+    """Turn rows into a cell matrix (LLFR-00362).
+
+    Inputs:
+        row_list: see mat_file_bytes.
+    Outputs: an array of objects, which SciPy writes as a cell matrix.
+    """
+    cell_array = np.empty((len(row_list), len(row_list[0])), dtype=object)
+    for row_i, value_list in enumerate(row_list):
+        for column_i, value in enumerate(value_list):
+            cell_array[row_i, column_i] = (
+                cell_matrix(value) if isinstance(value, list) else value)
+    return cell_array
+
+
+def saved_bytes(content_dict: dict) -> bytes:
+    """Build the content of a MAT file (LLFR-00371).
+
+    Inputs:
+        content_dict: from the name of each variable to its array.
+    Outputs: the content of the file.
+    """
     buffer = io.BytesIO()
     scipy.io.savemat(buffer, content_dict, do_compression=True)
     return buffer.getvalue()

@@ -1,4 +1,4 @@
-"""Tests of the analysis panel and the analysis batch (HLFR-00075 to 88)."""
+"""Tests of the analysis panel and the analysis set (HLFR-00075 to 88)."""
 
 import dataclasses
 import os
@@ -11,11 +11,12 @@ from tests.support import covers
 from controller.analysis_controller import AnalysisController
 from controller.session_controller import SessionController
 from model.analysis import AnalysisElement, AnalysisState, SisoModel
+from model.execution import Case
 from model.files import FileProblem
 from model.matlab_link import MatlabProblem
 from model.session import FilterChoice, Session
 from model.session_file import (
-    read_analysis_batch, read_session, write_analysis_batch, write_session)
+    read_analysis_set, read_session, write_analysis_set, write_session)
 
 MODEL_TUPLE = (SisoModel("BL", "broken loop"), SisoModel("cmd", "command"))
 
@@ -34,7 +35,7 @@ class AnalysisControllerTest(unittest.TestCase):
         self.folder_str = folder.name
         self.path_list = [self.write_manager(name_str)
                           for name_str in ("a.m", "b.m")]
-        self.batch_str = os.path.join(folder.name, "a.platanalysis")
+        self.analysis_set_str = os.path.join(folder.name, "a.platanalysis")
         self.session_str = os.path.join(folder.name, "a.plat")
         self.answer_dict = {path_str: MODEL_TUPLE
                             for path_str in self.path_list}
@@ -43,8 +44,8 @@ class AnalysisControllerTest(unittest.TestCase):
         self.view.run_in_background.side_effect = (
             lambda task, when_done: self.task_list.append(
                 (task, when_done)))
-        self.view.ask_batch_to_save.return_value = self.batch_str
-        self.view.ask_batch_to_open.return_value = self.batch_str
+        self.view.ask_set_to_save.return_value = self.analysis_set_str
+        self.view.ask_set_to_open.return_value = self.analysis_set_str
         self.session_view = mock.Mock()
         self.session_view.ask_session_to_save.return_value = (
             self.session_str)
@@ -88,7 +89,7 @@ class AnalysisControllerTest(unittest.TestCase):
 
         Inputs:
             path_str: its path.
-        Outputs: its SISO models. Raises the exception given for it.
+        Outputs: its SISO systems. Raises the exception given for it.
         """
         answer = self.answer_dict[path_str]
         if isinstance(answer, Exception):
@@ -134,18 +135,18 @@ class AnalysisControllerTest(unittest.TestCase):
         return self.view.show_analysis.call_args.args[0]
 
     def element(self, position_i: int, siso_str: str) -> AnalysisElement:
-        """Make an element of the batch.
+        """Make an element of the set.
 
         Inputs:
             position_i: the position of its manager in path_list.
-            siso_str: its SISO model.
+            siso_str: its SISO system.
         Outputs: the element, with the Bode analysis.
         """
         return AnalysisElement(self.path_list[position_i], siso_str, "Bode")
 
     @covers("LLFR-00205", "LLFR-00206", "LLFR-00207", "LLFR-00208")
     def test_a_manager_is_read_away_from_the_window(self) -> None:
-        """The panel shows that it loads, and then the SISO models.
+        """The panel shows that it loads, and then the SISO systems.
 
         Inputs: none.
         Outputs: none.
@@ -181,14 +182,14 @@ class AnalysisControllerTest(unittest.TestCase):
 
     @covers("LLFR-00195", "LLFR-00196", "LLFR-00197", "LLFR-00198")
     def test_a_refused_manager_keeps_the_one_before(self) -> None:
-        """The user is told, and the batch stays in every case.
+        """The user is told, and the set stays in every case.
 
         Inputs: none.
         Outputs: none.
         """
         self.link_matlab()
         self.choose(self.path_list[0])
-        self.controller.add_to_batch(["BL"], ["Bode"])
+        self.controller.add_to_set(["BL"], ["Bode"])
         state = self.state()
         self.answer_dict[self.path_list[1]] = FileProblem("no method")
         self.choose(self.path_list[1])
@@ -198,7 +199,8 @@ class AnalysisControllerTest(unittest.TestCase):
         self.answer_dict[self.path_list[1]] = MODEL_TUPLE[:1]
         self.choose(self.path_list[1])
         self.assertEqual(self.state().siso_model_tuple, MODEL_TUPLE[:1])
-        self.assertEqual(self.state().batch_tuple, state.batch_tuple)
+        self.assertEqual(self.state().analysis_set_tuple,
+                         state.analysis_set_tuple)
 
     @covers("LLFR-00197", "LLFR-00201", "LLFR-00235")
     def test_matlab_that_can_not_start_is_tried_again(self) -> None:
@@ -218,22 +220,23 @@ class AnalysisControllerTest(unittest.TestCase):
 
     @covers("LLFR-00219", "LLFR-00220", "LLFR-00231")
     def test_an_opened_session_reads_its_managers(self) -> None:
-        """An element whose SISO model is gone is unavailable.
+        """An element whose SISO system is gone is unavailable.
 
         Inputs: none.
         Outputs: none.
         """
-        batch_tuple = (self.element(1, "BL"), self.element(1, "gone"))
+        analysis_set_tuple = (self.element(1, "BL"), self.element(1, "gone"))
         write_session(self.session_str, Session(
             manager_path_str=self.path_list[0],
-            analysis_batch_tuple=batch_tuple))
+            analysis_set_tuple=analysis_set_tuple))
         self.link_matlab()
         self.session_controller.open_session()
         self.assertEqual(self.state().unavailable_set, frozenset())
         self.assertEqual(self.run_tasks(), 2)
         self.assertEqual(self.state(), AnalysisState(
-            self.path_list[0], MODEL_TUPLE, batch_tuple=batch_tuple,
-            unavailable_set=frozenset(batch_tuple[1:])))
+            self.path_list[0], MODEL_TUPLE,
+            analysis_set_tuple=analysis_set_tuple,
+            unavailable_set=frozenset(analysis_set_tuple[1:])))
         self.assertFalse(self.session_controller.has_unsaved_changes())
         self.session_controller.open_session()
         self.assertEqual(self.run_tasks(), 2)
@@ -246,17 +249,17 @@ class AnalysisControllerTest(unittest.TestCase):
         Outputs: none.
         """
         choice = FilterChoice(folder_path_str=self.folder_str)
-        batch_tuple = (self.element(0, "BL"), self.element(1, "BL"))
+        analysis_set_tuple = (self.element(0, "BL"), self.element(1, "BL"))
         write_session(self.session_str, Session(
-            choice, (choice,), self.path_list[0], batch_tuple))
+            choice, (choice,), self.path_list[0], analysis_set_tuple))
         self.answer_dict[self.path_list[0]] = FileProblem("no method")
         self.link_matlab()
         self.session_controller.open_session()
         self.run_tasks()
         self.assertEqual(self.session_controller.session.choice, choice)
         self.assertEqual(self.state(), AnalysisState(
-            self.path_list[0], batch_tuple=batch_tuple,
-            unavailable_set=frozenset(batch_tuple[:1])))
+            self.path_list[0], analysis_set_tuple=analysis_set_tuple,
+            unavailable_set=frozenset(analysis_set_tuple[:1])))
         self.view.show_file_problem.assert_called_once_with(
             self.path_list[0], "no method")
 
@@ -267,9 +270,9 @@ class AnalysisControllerTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        batch_tuple = (self.element(0, "BL"), self.element(1, "BL"))
+        analysis_set_tuple = (self.element(0, "BL"), self.element(1, "BL"))
         write_session(self.session_str,
-                      Session(analysis_batch_tuple=batch_tuple))
+                      Session(analysis_set_tuple=analysis_set_tuple))
         for path_str in self.path_list:
             self.answer_dict[path_str] = MatlabProblem("no license")
         self.link_matlab()
@@ -277,7 +280,7 @@ class AnalysisControllerTest(unittest.TestCase):
         self.run_tasks()
         self.view.show_problem.assert_called_once()
         self.assertEqual(self.state().unavailable_set,
-                         frozenset(batch_tuple))
+                         frozenset(analysis_set_tuple))
         for path_str in self.path_list:
             self.answer_dict[path_str] = MODEL_TUPLE
         self.choose(self.path_list[0])
@@ -296,7 +299,7 @@ class AnalysisControllerTest(unittest.TestCase):
         self.run_tasks()
         self.assertEqual(self.state(), AnalysisState())
         self.choose(self.path_list[0])
-        self.controller.add_to_batch(["BL"], ["Bode"])
+        self.controller.add_to_set(["BL"], ["Bode"])
         self.session_controller.new_session()
         self.assertEqual(self.state(), AnalysisState())
         self.assertFalse(self.session_controller.has_unsaved_changes())
@@ -363,103 +366,156 @@ class AnalysisControllerTest(unittest.TestCase):
         Outputs: none.
         """
         self.choose(self.path_list[0])
-        self.controller.add_to_batch(["BL", "cmd"], ["Bode", "Nichols"])
-        batch_tuple = self.state().batch_tuple
-        self.assertEqual(len(batch_tuple), 4)
-        self.controller.remove_from_batch([0, 2])
-        self.assertEqual(self.state().batch_tuple,
-                         (batch_tuple[1], batch_tuple[3]))
+        self.controller.add_to_set(["BL", "cmd"], ["Bode", "Nichols"])
+        analysis_set_tuple = self.state().analysis_set_tuple
+        self.assertEqual(len(analysis_set_tuple), 4)
+        self.controller.remove_from_set([0, 2])
+        self.assertEqual(self.state().analysis_set_tuple,
+                         (analysis_set_tuple[1], analysis_set_tuple[3]))
 
     @covers("LLFR-00219", "LLFR-00223", "LLFR-00224")
-    def test_a_saved_batch_can_be_opened(self) -> None:
-        """The opened batch replaces the current one.
+    def test_a_saved_set_can_be_opened(self) -> None:
+        """The opened set replaces the current one.
 
         Inputs: none.
         Outputs: none.
         """
         self.link_matlab()
         self.choose(self.path_list[0])
-        self.controller.add_to_batch(["BL"], ["Nichols", "Bode"])
-        batch_tuple = self.state().batch_tuple
-        self.assertTrue(self.controller.save_batch())
-        self.assertEqual(read_analysis_batch(self.batch_str), batch_tuple)
-        self.controller.remove_from_batch([0])
-        self.view.ask_unsaved_batch.return_value = "discard"
+        self.controller.add_to_set(["BL"], ["Nichols", "Bode"])
+        analysis_set_tuple = self.state().analysis_set_tuple
+        self.assertTrue(self.controller.save_set())
+        self.assertEqual(read_analysis_set(self.analysis_set_str),
+                         analysis_set_tuple)
+        self.controller.remove_from_set([0])
+        self.view.ask_unsaved_set.return_value = "discard"
         self.answer_dict[self.path_list[0]] = MODEL_TUPLE[1:]
-        self.controller.open_batch()
+        self.controller.open_set()
         self.run_tasks()
-        self.assertEqual(self.state().batch_tuple, batch_tuple)
+        self.assertEqual(self.state().analysis_set_tuple, analysis_set_tuple)
         self.assertEqual(self.state().unavailable_set,
-                         frozenset(batch_tuple))
-        self.controller.save_batch()
-        self.view.ask_batch_to_save.assert_called_with(self.batch_str)
+                         frozenset(analysis_set_tuple))
+        self.controller.save_set()
+        self.view.ask_set_to_save.assert_called_with(self.analysis_set_str)
 
-    @covers("LLFR-00225")
-    def test_a_file_that_is_not_a_batch_is_refused(self) -> None:
-        """The batch stays, and the user is told.
+    @covers("LLFR-00387", "LLFR-00388", "LLFR-00219")
+    def test_analyses_that_a_type_does_not_have(self) -> None:
+        """They leave the set and the cases once the manager is read.
 
         Inputs: none.
         Outputs: none.
         """
-        write_session(self.batch_str, Session())
-        self.controller.open_batch()
+        loop, wrong, right = (
+            AnalysisElement(self.path_list[0], *pair_tuple)
+            for pair_tuple in (("BL", "Bode"), ("cmd", "Bode"),
+                               ("cmd", "Step input")))
+        other = AnalysisElement(self.path_list[1], "cmd", "Nichols")
+        choice = FilterChoice(folder_path_str=self.folder_str)
+        self.controller.change(
+            analysis_set_tuple=(loop, wrong, right),
+            case_tuple=tuple(Case(choice, analysis_tuple)
+                             for analysis_tuple in (
+                                 (wrong, loop), (loop,), (wrong,),
+                                 (other, right))))
+        self.view.show_problem.assert_not_called()
+        self.link_matlab()
+        self.run_tasks()
+        session = self.controller.session()
+        self.assertEqual(session.analysis_set_tuple, (loop, right))
+        # Two cases became the same, and one had nothing left.
+        self.assertEqual(session.case_tuple, (
+            Case(choice, (loop,)), Case(choice, (right,))))
+        self.assertEqual(self.view.show_problem.call_count, 2)
+        self.assertIn("cmd, Bode",
+                      self.view.show_problem.call_args_list[0][0][1])
+        # Nothing is left to remove the next time.
+        self.controller.read_all_again()
+        self.run_tasks()
+        self.assertEqual(self.view.show_problem.call_count, 2)
+
+    @covers("LLFR-00382", "LLFR-00383")
+    def test_a_set_with_the_removed_analysis(self) -> None:
+        """The other analyses are opened, and a message says so.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        good, removed = (
+            AnalysisElement(self.path_list[0], "cmd", name_str)
+            for name_str in ("Bode", "Handling qualities"))
+        write_analysis_set(self.analysis_set_str, (removed, good))
+        self.controller.open_set()
+        self.assertEqual(self.state().analysis_set_tuple, (good,))
+        self.view.show_problem.assert_called_once()
+
+    @covers("LLFR-00225")
+    def test_a_file_that_is_not_a_set_is_refused(self) -> None:
+        """The set stays, and the user is told.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_session(self.analysis_set_str, Session())
+        self.controller.open_set()
         self.view.show_file_problem.assert_called_once()
-        self.view.ask_batch_to_save.return_value = os.path.join(
+        self.view.ask_set_to_save.return_value = os.path.join(
             self.folder_str, "missing", "a.platanalysis")
-        self.assertFalse(self.controller.save_batch())
+        self.assertFalse(self.controller.save_set())
         self.assertEqual(self.view.show_file_problem.call_count, 2)
 
     @covers("LLFR-00226")
-    def test_unsaved_changes_of_the_batch_are_asked_about(self) -> None:
-        """Cancel keeps the batch; a saved batch asks nothing.
+    def test_unsaved_changes_of_the_set_are_asked_about(self) -> None:
+        """Cancel keeps the set; a saved set asks nothing.
 
         Inputs: none.
         Outputs: none.
         """
         self.choose(self.path_list[0])
-        self.controller.add_to_batch(["BL"], ["Bode"])
-        batch_tuple = self.state().batch_tuple
+        self.controller.add_to_set(["BL"], ["Bode"])
+        analysis_set_tuple = self.state().analysis_set_tuple
         for answer_str in ("cancel", "save"):
-            self.view.ask_unsaved_batch.return_value = answer_str
-            self.view.ask_batch_to_open.return_value = ""
-            self.controller.open_batch()
-        self.assertEqual(self.view.ask_batch_to_open.call_count, 1)
-        self.assertEqual(read_analysis_batch(self.batch_str), batch_tuple)
-        self.controller.open_batch()
-        self.assertEqual(self.view.ask_unsaved_batch.call_count, 2)
-        self.controller.add_to_batch(["BL"], ["Nichols"])
+            self.view.ask_unsaved_set.return_value = answer_str
+            self.view.ask_set_to_open.return_value = ""
+            self.controller.open_set()
+        self.assertEqual(self.view.ask_set_to_open.call_count, 1)
+        self.assertEqual(read_analysis_set(self.analysis_set_str),
+                         analysis_set_tuple)
+        self.controller.open_set()
+        self.assertEqual(self.view.ask_unsaved_set.call_count, 2)
+        self.controller.add_to_set(["BL"], ["Nichols"])
         self.session_controller.save_session()
-        self.controller.open_batch()
-        self.assertEqual(self.view.ask_unsaved_batch.call_count, 2)
+        self.controller.open_set()
+        self.assertEqual(self.view.ask_unsaved_set.call_count, 2)
 
     @covers("LLFR-00227", "LLFR-00228")
     def test_a_moved_manager_is_asked_for(self) -> None:
-        """Its new path is used, or the batch stays as it was.
+        """Its new path is used, or the set stays as it was.
 
         Inputs: none.
         Outputs: none.
         """
         lost = AnalysisElement("/lost/a.m", "BL", "Bode")
-        write_analysis_batch(self.batch_str, (lost, self.element(1, "BL")))
+        write_analysis_set(self.analysis_set_str,
+                           (lost, self.element(1, "BL")))
         self.session_view.ask_moved_path.return_value = ""
-        self.controller.open_batch()
-        self.assertEqual(self.state().batch_tuple, ())
+        self.controller.open_set()
+        self.assertEqual(self.state().analysis_set_tuple, ())
         self.session_view.ask_moved_path.assert_called_once_with(
             "/lost/a.m", "analysis model manager")
         self.session_view.ask_moved_path.return_value = self.path_list[0]
-        self.controller.open_batch()
-        self.assertEqual(self.state().batch_tuple, (
+        self.controller.open_set()
+        self.assertEqual(self.state().analysis_set_tuple, (
             self.element(0, "BL"), self.element(1, "BL")))
 
     @covers("LLFR-00009", "LLFR-00010", "LLFR-00230", "LLFR-00231")
-    def test_a_session_keeps_the_manager_and_the_batch(self) -> None:
+    def test_a_session_keeps_the_manager_and_the_set(self) -> None:
         """They are saved, found again and kept when a file is lost.
 
         Inputs: none.
         Outputs: none.
         """
         self.choose(self.path_list[0])
-        self.controller.add_to_batch(["BL"], ["Bode"])
+        self.controller.add_to_set(["BL"], ["Bode"])
         session = self.session_controller.session
         self.session_controller.save_session()
         self.assertEqual(read_session(self.session_str), session)
@@ -471,18 +527,18 @@ class AnalysisControllerTest(unittest.TestCase):
         self.session_view.ask_moved_path.return_value = self.path_list[1]
         self.session_controller.open_session()
         self.assertEqual(self.state().manager_path_str, self.path_list[1])
-        self.assertEqual(self.state().batch_tuple, ())
+        self.assertEqual(self.state().analysis_set_tuple, ())
 
     @covers("LLFR-00233")
     def test_the_choices_of_the_panel_are_unsaved_changes(self) -> None:
-        """The manager and the batch each count.
+        """The manager and the set each count.
 
         Inputs: none.
         Outputs: none.
         """
         for change_dict in (
                 {"manager_path_str": self.path_list[0]},
-                {"analysis_batch_tuple": (self.element(0, "BL"),)}):
+                {"analysis_set_tuple": (self.element(0, "BL"),)}):
             with self.subTest(change=change_dict):
                 self.session_controller.change_session(
                     dataclasses.replace(Session(), **change_dict))

@@ -4,7 +4,7 @@ import os
 
 from PyQt6.QtCore import (
     QEvent, QItemSelectionModel, QModelIndex, QPoint, QRect, Qt)
-from PyQt6.QtGui import QColor, QPainter
+from PyQt6.QtGui import QBrush, QColor, QPainter
 from PyQt6.QtWidgets import (
     QAbstractItemView, QHeaderView, QStyleOptionViewItem, QTreeWidget,
     QTreeWidgetItem)
@@ -15,14 +15,18 @@ from model.execution import (
 from view import theme
 from view.widgets import name_of
 
+# How a disabled case looks, whatever its state is (LLFR-00396).
+DISABLED_STR = "disabled"
 # LLFR-00277: the color of each state, and how the tip describes it.
 STATE_COLOR_DICT = {WAITING_STR: theme.WAITING_COLOR_STR,
                     RUNNING_STR: theme.WAITING_COLOR_STR,
                     DONE_STR: theme.DONE_COLOR_STR,
-                    FAILED_STR: theme.FAILED_COLOR_STR}
+                    FAILED_STR: theme.FAILED_COLOR_STR,
+                    DISABLED_STR: theme.DISABLED_CASE_COLOR_STR}
 STATE_TEXT_DICT = {WAITING_STR: "Waiting for the execution",
                    RUNNING_STR: "Creating the SISO matrix",
-                   DONE_STR: "Done", FAILED_STR: "Failed"}
+                   DONE_STR: "Done", FAILED_STR: "Failed",
+                   DISABLED_STR: "Disabled: the execution skips it"}
 ALL_MODELS_STR = "all the models"
 CHECK_STR = "✓"
 RUNNING_MARK_STR = "..."
@@ -37,6 +41,7 @@ class CaseTree(QTreeWidget):
 
     Attributes:
         progress_dict: the CaseProgress of each Case that is shown.
+        disabled_tuple: those that are disabled.
     """
 
     def __init__(self) -> None:
@@ -47,6 +52,7 @@ class CaseTree(QTreeWidget):
         """
         super().__init__()
         self.progress_dict = {}
+        self.disabled_tuple = ()
         self.setHeaderLabels(COLUMN_TUPLE)
         header = self.header()
         header.setStretchLastSection(False)
@@ -67,14 +73,17 @@ class CaseTree(QTreeWidget):
         self.itemSelectionChanged.connect(self.viewport().update)
         self.setMinimumHeight(theme.LIST_MINIMUM_HEIGHT_I)
 
-    def show_cases(self, progress_dict: dict,
-                   model_count_dict: dict) -> None:
+    def show_cases(self, progress_dict: dict, model_count_dict: dict,
+                   saves_plots_b: bool, disabled_tuple: tuple) -> None:
         """Show the cases and their progress (LLFR-00277).
 
         Inputs:
             progress_dict: the CaseProgress of each Case, in their order.
             model_count_dict: the number of linear models of each Case, or
                 None.
+            saves_plots_b: True when the PNG files are created
+                (LLFR-00390).
+            disabled_tuple: the cases that the execution skips.
         Outputs: none. What the user closed or selected stays so.
         """
         old_list = list(self.progress_dict)
@@ -85,6 +94,7 @@ class CaseTree(QTreeWidget):
                           if not self.topLevelItem(row_i).isExpanded()}
             selected_set = {old_list[row_i]
                             for row_i in self.selected_positions()}
+            scroll_i = self.verticalScrollBar().value()
             self.blockSignals(True)
             self.clear()
             self.addTopLevelItems([case_item(case)
@@ -94,12 +104,23 @@ class CaseTree(QTreeWidget):
                 item.setExpanded(case not in closed_set)
                 item.setSelected(case in selected_set)
             self.blockSignals(False)
+            self.verticalScrollBar().setValue(scroll_i)
         self.progress_dict = progress_dict
+        self.disabled_tuple = disabled_tuple
         for row_i, (case, progress) in enumerate(
                 progress_dict.items()):
             item = self.topLevelItem(row_i)
-            item.setData(0, Qt.ItemDataRole.UserRole, progress.state_str)
-            item.setToolTip(0, case_tip(case, progress))
+            is_disabled_b = case in disabled_tuple
+            look_str = DISABLED_STR if is_disabled_b else progress.state_str
+            item.setData(0, Qt.ItemDataRole.UserRole, look_str)
+            item.setToolTip(0, case_tip(case, progress, look_str))
+            text_brush = QBrush(QColor(
+                theme.HINT_COLOR_STR if is_disabled_b
+                else theme.TEXT_COLOR_STR))
+            for line in (item, *(item.child(child_i) for child_i
+                                 in range(item.childCount()))):
+                for column_i in range(len(COLUMN_TUPLE)):
+                    line.setForeground(column_i, text_brush)
             # LLFR-00333, LLFR-00334: what the manager gets.
             count_i = model_count_dict.get(case)
             item.setText(1, UNKNOWN_NUMBER_STR if count_i is None
@@ -112,8 +133,11 @@ class CaseTree(QTreeWidget):
                     MATRIX_COLUMN_I):
                 item.setText(column_i, CHECK_STR if is_created_b else "")
             if progress.state_str == RUNNING_STR:
-                # LLFR-00332: the matrix is being created.
-                item.setText(MATRIX_COLUMN_I, RUNNING_MARK_STR)
+                # LLFR-00332: what is being created.
+                if not progress.has_matrix_b:
+                    item.setText(MATRIX_COLUMN_I, RUNNING_MARK_STR)
+                elif saves_plots_b and not progress.has_plots_b:
+                    item.setText(MATRIX_COLUMN_I + 1, RUNNING_MARK_STR)
         if len(progress_dict) > len(old_list):
             # LLFR-00266: the new ones are at the end.
             self.scrollToBottom()
@@ -128,6 +152,15 @@ class CaseTree(QTreeWidget):
         return sorted({
             self.indexOfTopLevelItem(item.parent() or item)
             for item in self.selectedItems()})
+
+    def disabled_positions(self) -> list:
+        """Return the disabled cases (LLFR-00395).
+
+        Inputs: none.
+        Outputs: their positions, from top to bottom.
+        """
+        return [row_i for row_i, case in enumerate(self.progress_dict)
+                if case in self.disabled_tuple]
 
     def selectionCommand(self, index: QModelIndex, event: QEvent = None
                          ) -> QItemSelectionModel.SelectionFlag:
@@ -261,18 +294,21 @@ def case_text(case: Case) -> str:
     return ", ".join(text_list)
 
 
-def case_tip(case: Case, progress: CaseProgress) -> str:
+def case_tip(case: Case, progress: CaseProgress, look_str: str) -> str:
     """Write the tip of a case (LLFR-00269).
 
     Inputs:
         case: the case.
         progress: how its execution goes.
+        look_str: its state, or DISABLED_STR.
     Outputs: its state, with the reason of a failure (LLFR-00329), its
         text and the paths of its files.
     """
     choice = case.choice
-    state_str = STATE_TEXT_DICT[progress.state_str]
-    if progress.problem_str:
+    state_str = STATE_TEXT_DICT[look_str]
+    if look_str == DISABLED_STR:
+        pass
+    elif progress.problem_str:
         state_str += f": {progress.problem_str}"
     elif progress.is_reused_b:
         state_str += ", with a saved SISO matrix"

@@ -12,12 +12,12 @@ The top panel must span the full width of the main window, above the other panel
 *Parent: HLFR-00001*
 
 ### LLFR-00002 Side panels
-The filtering panel, the analysis panel and the execute panel must fill the space below the top panel side by side, from left to right.
+The filtering panel, the analysis panel, the execute panel and the documentation panel must fill the space below the top panel side by side, from left to right.
 
 *Parent: HLFR-00001*
 
 ### LLFR-00170 Width of the side panels at the start
-The filtering panel, the analysis panel and the execute panel must start with 24%, 34% and 42% of the width that they share.
+The filtering panel, the analysis panel, the execute panel and the documentation panel must start with 20%, 28%, 34% and 18% of the width that they share.
 
 *Parent: HLFR-00001*
 
@@ -127,7 +127,7 @@ When the user chooses another MATLAB, the app must close the one that it started
 *Parent: HLFR-00090*
 
 ### LLFR-00245 Managers read after the choice of MATLAB
-When the user chooses a MATLAB, the app must read with it the analysis model manager and the managers of the analysis batch.
+When the user chooses a MATLAB, the app must read with it the analysis model manager and the managers of the analysis set.
 
 *Parent: HLFR-00090, HLFR-00078, HLFR-00084*
 
@@ -144,37 +144,37 @@ The app must keep the chosen MATLAB when the user starts a new session or opens 
 ## Session
 
 ### LLFR-00006 New session clears the choices
-When the user clicks "New", the app must clear every choice of the filtering panel and the filter batch.
+When the user clicks "New", the app must clear every choice of the filtering panel and the filter set.
 
 *Parent: HLFR-00003*
 
 ### LLFR-00007 Session file contents
-The session file must hold the path of the model folder, the path of the index file, the path of the envelope filter file, the ticks of the configurations and the elements of the filter batch.
+The session file must hold the path of the model folder, the path of the index file, the path of the envelope filter file, the ticks of the configurations and the elements of the filter set.
 
 *Parent: HLFR-00004*
 
 ### LLFR-00008 Session restored
-When the user opens a session file, the app must replace the current choices and the filter batch with those of the file.
+When the user opens a session file, the app must replace the current choices and the filter set with those of the file.
 
 *Parent: HLFR-00005*
 
 ### LLFR-00009 Moved files
-When a path held in an opened session file or filter batch file doesn't exist, the app must ask the user where the file or folder is.
+When a path held in an opened session file or filter set file doesn't exist, the app must ask the user where the file or folder is.
 
 *Parent: HLFR-00005, HLFR-00066*
 
 ### LLFR-00010 Missing file not found
-When the user doesn't say where a missing file or folder is (LLFR-00009), the app must keep the current choices, the filter batch and the analysis batch as they were before the opening.
+When the user doesn't say where a missing file or folder is (LLFR-00009), the app must keep the current choices, the filter set and the analysis set as they were before the opening.
 
 *Parent: HLFR-00005, HLFR-00066*
 
 ### LLFR-00011 Unsaved session
-When the current choices or the filter batch differ from those of the last saved or opened session, or from the empty initial state when there is none, the app must ask for confirmation before it starts a new session, opens a session or closes.
+When the current choices or the filter set differ from those of the last saved or opened session, or from the empty initial state when there is none, the app must ask for confirmation before it starts a new session, opens a session or closes.
 
 *Parent: HLFR-00006*
 
-### LLFR-00012 Unsaved filter batch
-When the filter batch has changes that are saved neither in a filter batch file nor in a session file, the app must ask for confirmation before it opens a filter batch file.
+### LLFR-00012 Unsaved filter set
+When the filter set has changes that are saved neither in a filter set file nor in a session file, the app must ask for confirmation before it opens a filter set file.
 
 *Parent: HLFR-00006, HLFR-00066*
 
@@ -956,7 +956,7 @@ The app must align the bottom of the name of a chosen file or folder with the bo
 *Parent: HLFR-00062, HLFR-00008, HLFR-00021, HLFR-00024, HLFR-00077*
 
 ### LLFR-00169 Width of the configurations box
-The box that holds the tick boxes must have the width of the filter batch list.
+The box that holds the tick boxes must have the width of the filter set list.
 
 *Parent: HLFR-00058*
 
@@ -990,45 +990,57 @@ The app must show in blue and underlined the name of each file and folder that t
 
 *Parent: HLFR-00062, HLFR-00008, HLFR-00021, HLFR-00024, HLFR-00064, HLFR-00077*
 
-## Filter batch
+## Filter set
 
-### LLFR-00129 Element of the filter batch
-An element of the filter batch must hold the path of the model folder, the path of the index file, the path of the envelope filter file and the ticks of the configurations.
-
-*Parent: HLFR-00063*
-
-### LLFR-00130 Choices needed for the batch
-The filtering panel must enable the button that adds to the filter batch only while a model folder is chosen and, with an envelope filter file, also an index file.
+### LLFR-00129 Element of the filter set
+An element of the filter set must hold the path of the model folder, the path of the index file, the path of the envelope filter file and the ticks of the configurations.
 
 *Parent: HLFR-00063*
 
-### LLFR-00131 Text of a batch element
-The filter batch list must show for each element the names of its folder, its index file and its envelope filter file, and its ticked configurations.
+### LLFR-00130 Choices needed for the set
+The filtering panel must enable the button that adds to the filter set only while a model folder is chosen and, with an envelope filter file, also an index file.
+
+*Parent: HLFR-00063*
+
+### LLFR-00131 Text of a set element
+The filter set list must show for each element the names of its folder, its index file and its envelope filter file, and its ticked configurations.
 
 *Parent: HLFR-00064*
 
-### LLFR-00132 Position of the filter batch
-The filter batch list must be the last part of the filtering panel, from top to bottom.
+### LLFR-00132 Position of the filter set
+The filter set list must be the last part of the filtering panel, from top to bottom.
 
 *Parent: HLFR-00064*
 
-### LLFR-00143 Removed batch elements
-When the user clicks the remove button of the filter batch, the app must remove only the elements that are selected in the list.
+### LLFR-00143 Removed set elements
+When the user clicks the remove button of the filter set, the app must remove only the elements that are selected in the list.
 
 *Parent: HLFR-00068*
 
-### LLFR-00133 Filter batch file contents
-The filter batch file must hold all the elements of the filter batch, in the order of the list.
+### LLFR-00133 Filter set file contents
+The filter set file must hold all the elements of the filter set, in the order of the list.
 
 *Parent: HLFR-00065*
 
-### LLFR-00172 Icons of the filter batch
-Each button of the filter batch must show only the icon of its function, with its name in a tip.
+### LLFR-00426 Extension of the filter set file
+The filter set file must have the extension `.platfilter`.
+
+*Parent: HLFR-00065*
+
+### LLFR-00427 Filter set files of an earlier version
+The dialog that opens a filter set must also offer the `.platbatch` files.
+
+Note: The filter set was called filter batch before version 0.031. The contents of the file are the same.
+
+*Parent: HLFR-00066*
+
+### LLFR-00172 Icons of the filter set
+Each button of the filter set must show only the icon of its function, with its name in a tip.
 
 *Parent: HLFR-00063, HLFR-00065, HLFR-00066, HLFR-00068*
 
-### LLFR-00134 Opened filter batch
-When the user opens a filter batch file, the app must replace the filter batch with that of the file.
+### LLFR-00134 Opened filter set
+When the user opens a filter set file, the app must replace the filter set with that of the file.
 
 *Parent: HLFR-00066*
 
@@ -1049,8 +1061,8 @@ The dialog that opens an analysis model manager must offer only `.m` files.
 
 *Parent: HLFR-00076*
 
-### LLFR-00194 Tip of the manager title
-While the mouse is over the title of the block of the analysis model manager, the app must show a tip that says that the file needs the methods `get_siso_model_names` and `get_siso_models`.
+### LLFR-00194 Tip of the manager button
+While the mouse is over the button that chooses the analysis model manager, the app must show a tip that says that the file needs the methods `get_siso_model_names` and `get_siso_models`.
 
 *Parent: HLFR-00076*
 
@@ -1059,7 +1071,7 @@ When the file that the user chooses as the analysis model manager isn't a MATLAB
 
 *Parent: HLFR-00076, HLFR-00067*
 
-### LLFR-00196 Invalid list of SISO models
+### LLFR-00196 Invalid list of SISO systems
 When the method `get_siso_model_names` of the manager that the user chooses fails or returns something other than the matrix of LLFR-00205, the app must refuse the manager with a message that says why.
 
 *Parent: HLFR-00076, HLFR-00067*
@@ -1074,18 +1086,18 @@ While no MATLAB is chosen, the app must refuse as the analysis model manager a f
 
 *Parent: HLFR-00076, HLFR-00067*
 
-### LLFR-00247 SISO models without MATLAB
-While no MATLAB is chosen, the block of the SISO models must show, for the chosen manager, a text that says that the list needs MATLAB.
+### LLFR-00247 SISO systems without MATLAB
+While no MATLAB is chosen, the block of the SISO systems must show, for the chosen manager, a text that says that the list needs MATLAB.
 
 *Parent: HLFR-00078*
 
 ### LLFR-00197 Refused manager
-When the app refuses the manager that the user chooses or can't start MATLAB to read it, the analysis panel must keep the manager and the SISO models that it showed before.
+When the app refuses the manager that the user chooses or can't start MATLAB to read it, the analysis panel must keep the manager and the SISO systems that it showed before.
 
 *Parent: HLFR-00076*
 
-### LLFR-00198 Batch kept with another manager
-When the user chooses another analysis model manager, the app must keep the analysis batch.
+### LLFR-00198 Set kept with another manager
+When the user chooses another analysis model manager, the app must keep the analysis set.
 
 *Parent: HLFR-00076, HLFR-00084*
 
@@ -1126,18 +1138,18 @@ The analysis panel must show the name of the manager file without the path that 
 
 *Parent: HLFR-00077*
 
-### LLFR-00205 Source of the SISO models
-The app must take the SISO models from the cell matrix that the method `get_siso_model_names` returns, which has in each row the name of a SISO model and its type, `broken loop` or `command`.
+### LLFR-00205 Source of the SISO systems
+The app must take the SISO systems from the cell matrix that the method `get_siso_model_names` returns, which has in each row the name of a SISO system and its type, `broken loop` or `command`.
 
 *Parent: HLFR-00078*
 
-### LLFR-00206 Order of the SISO models
-The list of SISO models must follow the order of the rows of the matrix of LLFR-00205.
+### LLFR-00206 Order of the SISO systems
+The list of SISO systems must follow the order of the rows of the matrix of LLFR-00205.
 
 *Parent: HLFR-00078*
 
 ### LLFR-00207 Sign of loading
-While the app reads the chosen manager, the block of the SISO models must show a text that says that they are loading.
+While the app reads the chosen manager, the block of the SISO systems must show a text that says that they are loading.
 
 *Parent: HLFR-00078*
 
@@ -1147,171 +1159,171 @@ While the app reads a manager, every function of the filtering panel must stay a
 *Parent: HLFR-00078*
 
 ### LLFR-00209 Selection with the keyboard
-The lists of SISO models and of analyses must select several items with the Ctrl and Shift keys.
+The lists of SISO systems and of analyses must select several items with the Ctrl and Shift keys.
 
 Note: The Ctrl key is Cmd on macOS.
 
 *Parent: HLFR-00089, HLFR-00082*
 
-### LLFR-00210 No SISO model selected
-While no SISO model is selected, the list of analyses must be empty.
+### LLFR-00210 No SISO system selected
+While no SISO system is selected, the list of analyses must be empty.
 
 *Parent: HLFR-00079*
 
 ### LLFR-00211 Names and order of the analyses
-The list of analyses must show the available ones with the names "Step input", "Ramp input", "Bode", "Nichols" and "Handling qualities", in this order.
+The list of analyses must show the available ones with the names "Step input", "Ramp input", "Bode", "Nichols", "Poles map" and "Pole-zero map", in this order.
 
 *Parent: HLFR-00079, HLFR-00080, HLFR-00081*
 
 ### LLFR-00253 Width of the list of analyses
-The list of analyses must have half the width of the list of SISO models.
+The list of analyses must have half the width of the list of SISO systems.
 
 *Parent: HLFR-00079*
 
 ### LLFR-00212 Analyses still selected
-When the selection of SISO models changes, the list of analyses must keep selected the analyses that were selected and are still listed.
+When the selection of SISO systems changes, the list of analyses must keep selected the analyses that were selected and are still listed.
 
 *Parent: HLFR-00082*
 
-## Analysis batch
+## Analysis set
 
-### LLFR-00213 Add button of the analysis batch
-The analysis panel must enable the button that adds to the analysis batch only while at least one analysis is selected.
+### LLFR-00213 Add button of the analysis set
+The analysis panel must enable the button that adds to the analysis set only while at least one analysis is selected.
 
 *Parent: HLFR-00083*
 
-### LLFR-00252 Analyses dropped on the batch
-When the user drops on the analysis batch list the analyses that were dragged from the list of analyses, the app must add the selected analyses of the selected SISO models to the analysis batch.
+### LLFR-00252 Analyses dropped on the set
+When the user drops on the analysis set list the analyses that were dragged from the list of analyses, the app must add the selected analyses of the selected SISO systems to the analysis set.
 
 *Parent: HLFR-00083*
 
 ### LLFR-00214 One element for each analysis
-When the user adds to the analysis batch, the app must form one element for each combination of a selected SISO model and a selected analysis, except as in LLFR-00215.
+When the user adds to the analysis set, the app must form one element for each combination of a selected SISO system and a selected analysis, except as in LLFR-00215.
 
 *Parent: HLFR-00083, HLFR-00085*
 
 ### LLFR-00215 Repeated element
-The analysis batch must hold each combination of manager, SISO model and analysis only once.
+The analysis set must hold each combination of manager, SISO system and analysis only once.
 
 *Parent: HLFR-00083*
 
 ### LLFR-00216 Place of the new elements
-The app must put the elements that the user adds at the end of the analysis batch.
+The app must put the elements that the user adds at the end of the analysis set.
 
 *Parent: HLFR-00083, HLFR-00084*
 
 ### LLFR-00217 Data of an element
-An element of the analysis batch must hold the path of the manager file, the name of the SISO model and the name of the analysis.
+An element of the analysis set must hold the path of the manager file, the name of the SISO system and the name of the analysis.
 
 *Parent: HLFR-00085*
 
-### LLFR-00218 Text of an element of the analysis batch
-The analysis batch list must show for each element the name of the manager file without `.m`, the name of the SISO model and the name of the analysis, in this order, separated by commas.
+### LLFR-00218 Text of an element of the analysis set
+The analysis set list must show for each element the name of the manager file without `.m`, the name of the SISO system and the name of the analysis, in this order, separated by commas.
 
 Note: For example, `vs_analysis_model_manager, BL_at_elevator, Nichols`.
 
 *Parent: HLFR-00084*
 
-### LLFR-00219 Managers of an opened batch
-When the user opens an analysis batch or a session, the app must read the managers of the elements of its analysis batch while a MATLAB is chosen.
+### LLFR-00219 Managers of an opened set
+When the user opens an analysis set or a session, the app must read the managers of its analysis set and of its cases while a MATLAB is chosen.
 
 *Parent: HLFR-00084, HLFR-00088, HLFR-00005*
 
 ### LLFR-00220 Unavailable element
-When a manager that the app has read doesn't have the SISO model of an element, the analysis batch list must show the word "unavailable" at the end of that element.
+When a manager that the app has read doesn't have the SISO system of an element, the analysis set list must show the word "unavailable" at the end of that element.
 
 *Parent: HLFR-00084*
 
 ### LLFR-00234 Element of a manager that can't be used
-When the manager of an element can't be used (LLFR-00236), the analysis batch list must show the word "unavailable" at the end of that element.
+When the manager of an element can't be used (LLFR-00236), the analysis set list must show the word "unavailable" at the end of that element.
 
 *Parent: HLFR-00084*
 
-### LLFR-00221 Removed elements of the analysis batch
-When the user clicks the remove button of the analysis batch, the app must remove only the elements that are selected in the list.
+### LLFR-00221 Removed elements of the analysis set
+When the user clicks the remove button of the analysis set, the app must remove only the elements that are selected in the list.
 
 *Parent: HLFR-00086*
 
-### LLFR-00222 Icons of the analysis batch
-Each button of the analysis batch must show only the icon of its function, with its name in a tip.
+### LLFR-00222 Icons of the analysis set
+Each button of the analysis set must show only the icon of its function, with its name in a tip.
 
 *Parent: HLFR-00083, HLFR-00086, HLFR-00087, HLFR-00088*
 
-### LLFR-00223 Analysis batch file contents
-The analysis batch file must hold all the elements of the analysis batch, in the order of the list.
+### LLFR-00223 Analysis set file contents
+The analysis set file must hold all the elements of the analysis set, in the order of the list.
 
 *Parent: HLFR-00087*
 
-### LLFR-00224 Opened analysis batch
-When the user opens an analysis batch file, the app must replace the analysis batch with that of the file.
+### LLFR-00224 Opened analysis set
+When the user opens an analysis set file, the app must replace the analysis set with that of the file.
 
 *Parent: HLFR-00088*
 
-### LLFR-00225 Invalid analysis batch file
-When the file opened as an analysis batch doesn't have the contents of LLFR-00223, the app must refuse it with a message that says why.
+### LLFR-00225 Invalid analysis set file
+When the file opened as an analysis set doesn't have the contents of LLFR-00223, the app must refuse it with a message that says why.
 
 *Parent: HLFR-00088, HLFR-00067*
 
-### LLFR-00226 Unsaved analysis batch
-When the analysis batch has changes that are saved neither in an analysis batch file nor in a session file, the app must ask for confirmation before it opens an analysis batch file.
+### LLFR-00226 Unsaved analysis set
+When the analysis set has changes that are saved neither in an analysis set file nor in a session file, the app must ask for confirmation before it opens an analysis set file.
 
 *Parent: HLFR-00006, HLFR-00088*
 
 ### LLFR-00227 Moved manager
-When the path of a manager held in an opened analysis batch file doesn't exist, the app must ask the user where the file is.
+When the path of a manager held in an opened analysis set file doesn't exist, the app must ask the user where the file is.
 
 Note: LLFR-00009 and LLFR-00010 say the same for a session file.
 
 *Parent: HLFR-00088*
 
 ### LLFR-00228 Missing manager not found
-When the user doesn't say where a missing manager is (LLFR-00227), the app must keep the analysis batch as it was before the opening.
+When the user doesn't say where a missing manager is (LLFR-00227), the app must keep the analysis set as it was before the opening.
 
 *Parent: HLFR-00088*
 
 ## Analysis panel in the session
 
 ### LLFR-00229 New session clears the analysis panel
-When the user clicks "New", the app must clear every choice of the analysis panel and the analysis batch.
+When the user clicks "New", the app must clear every choice of the analysis panel and the analysis set.
 
 *Parent: HLFR-00003*
 
 ### LLFR-00230 Analysis panel in the session file
-The session file must also hold the path of the analysis model manager and the elements of the analysis batch.
+The session file must also hold the path of the analysis model manager and the elements of the analysis set.
 
 *Parent: HLFR-00004*
 
 ### LLFR-00231 Analysis panel restored
-When the user opens a session file, the app must replace the analysis model manager and the analysis batch with those of the file.
+When the user opens a session file, the app must replace the analysis model manager and the analysis set with those of the file.
 
 *Parent: HLFR-00005*
 
 ### LLFR-00236 Session with a manager that can't be used
 When the manager of an opened session file can't be used, the app must open the rest of the session.
 
-Note: A manager can't be used when MATLAB can't be started, when its file lacks the methods (LLFR-00195) or when its list of SISO models isn't valid (LLFR-00196).
+Note: A manager can't be used when MATLAB can't be started, when its file lacks the methods (LLFR-00195) or when its list of SISO systems isn't valid (LLFR-00196).
 
 *Parent: HLFR-00005*
 
 ### LLFR-00237 Manager that can't be used in the panel
-When the manager of an opened session file, or one chosen without MATLAB (LLFR-00246), can't be used (LLFR-00236), the analysis panel must show the name of that manager with an empty list of SISO models.
+When the manager of an opened session file, or one chosen without MATLAB (LLFR-00246), can't be used (LLFR-00236), the analysis panel must show the name of that manager with an empty list of SISO systems.
 
 *Parent: HLFR-00005, HLFR-00077, HLFR-00078*
 
 ### LLFR-00238 Message about a manager that can't be used
-When a manager of an opened session file or analysis batch file, or one chosen without MATLAB (LLFR-00246), can't be used (LLFR-00236), the app must say why in a message.
+When a manager of an opened session file or analysis set file, or one chosen without MATLAB (LLFR-00246), can't be used (LLFR-00236), the app must say why in a message.
 
 *Parent: HLFR-00005, HLFR-00088, HLFR-00067*
 
 ### LLFR-00232 Session file without the analysis panel
-When an opened session file holds neither a manager nor an analysis batch, the app must clear the manager and the analysis batch.
+When an opened session file holds neither a manager nor an analysis set, the app must clear the manager and the analysis set.
 
 Note: For example, a session file saved before the analysis panel was built.
 
 *Parent: HLFR-00005*
 
 ### LLFR-00233 Unsaved analysis choices
-When the analysis model manager or the analysis batch differ from those of the last saved or opened session, or from the empty initial state when there is none, the app must ask for confirmation before it starts a new session, opens a session or closes.
+When the analysis model manager or the analysis set differ from those of the last saved or opened session, or from the empty initial state when there is none, the app must ask for confirmation before it starts a new session, opens a session or closes.
 
 *Parent: HLFR-00006*
 
@@ -1324,6 +1336,11 @@ The execute panel must show the title "Execute" at its top.
 
 ### LLFR-00257 Lines between the execute blocks
 The execute panel must separate its blocks with thin lines.
+
+*Parent: HLFR-00092*
+
+### LLFR-00389 Alignment of the options
+The execute panel must align the left of its tick boxes with the left of its titles and of the button of the output folder.
 
 *Parent: HLFR-00092*
 
@@ -1345,20 +1362,20 @@ The execute panel must show the name of the output folder without the path that 
 ### LLFR-00261 Options at the start
 Every option of the execute panel must start unticked.
 
-*Parent: HLFR-00094, HLFR-00095, HLFR-00096, HLFR-00097*
+*Parent: HLFR-00095, HLFR-00130*
 
 ### LLFR-00262 Tick boxes of the options
-The block of the options must show one tick box for each option, in this order: SISO matrix, PNG files, PDF document and Word document.
+The block of the options must show one tick box for each option, in this order: PNG files, analysis data and reuse of the SISO matrices.
 
-*Parent: HLFR-00094, HLFR-00095, HLFR-00096, HLFR-00097*
+*Parent: HLFR-00095, HLFR-00130, HLFR-00116*
 
 ### LLFR-00263 One case for each configuration
-When the user adds cases, the app must form one for each ticked configuration of each element of the filter batch that has an envelope filter.
+When the user adds cases, the app must form one for each ticked configuration of each element of the filter set that has an envelope filter.
 
 *Parent: HLFR-00108*
 
 ### LLFR-00264 Element without an envelope filter
-When the user adds cases, the app must form one, with all the models that pass, for each element of the filter batch without an envelope filter.
+When the user adds cases, the app must form one, with all the models that pass, for each element of the filter set without an envelope filter.
 
 *Parent: HLFR-00108*
 
@@ -1368,7 +1385,7 @@ The execution batch must show below each case all its analyses, joined to it by 
 *Parent: HLFR-00098*
 
 ### LLFR-00266 Order of the cases
-The app must put the cases that the user adds at the end of the list, in the order of the filter batch and, within each element, of its configurations.
+The app must put the cases that the user adds at the end of the list, in the order of the filter set and, within each element, of its configurations.
 
 *Parent: HLFR-00098, HLFR-00108*
 
@@ -1390,7 +1407,7 @@ The text of a case must hold the names of its model folder, index file and envel
 *Parent: HLFR-00098*
 
 ### LLFR-00270 Cases kept
-Each time the filter batch or the analysis batch changes, the app must keep the execution batch as it is.
+Each time the filter set or the analysis set changes, the app must keep the execution batch as it is.
 
 *Parent: HLFR-00098*
 
@@ -1407,17 +1424,17 @@ The background color of a case must also cover its analyses.
 *Parent: HLFR-00099*
 
 ### LLFR-00278 Analyses of an added case
-Each case must hold all the analyses that the analysis batch has when the user adds it.
+Each case must hold all the analyses that the analysis set has when the user adds it.
 
 *Parent: HLFR-00108*
 
 ### LLFR-00279 Add button of the execution batch
-The execute panel must enable the button that adds cases only while the two batches form at least one.
+The execute panel must enable the button that adds cases only while the two sets form at least one.
 
 *Parent: HLFR-00108*
 
 ### LLFR-00280 Icons of the execution batch
-The buttons that add and remove cases must show only the icons of the batches for the same functions, with their names in tips.
+The buttons that add and remove cases must show only the icons of the sets for the same functions, with their names in tips.
 
 *Parent: HLFR-00108, HLFR-00109*
 
@@ -1434,7 +1451,7 @@ Note: The Ctrl and Shift keys select several cases. The Ctrl key is Cmd on macOS
 *Parent: HLFR-00109*
 
 ### LLFR-00283 Remove with the right button
-A click with the right mouse button on a line of the filter batch, of the analysis batch or of the execution batch must open a menu with an option that removes the selected lines.
+A click with the right mouse button on a line of the filter set, of the analysis set or of the execution batch must open a menu with an option that removes the selected lines.
 
 *Parent: HLFR-00068, HLFR-00086, HLFR-00109*
 
@@ -1442,6 +1459,48 @@ A click with the right mouse button on a line of the filter batch, of the analys
 When the user clicks with the right mouse button on a line that isn't selected, the app must select only that line.
 
 *Parent: HLFR-00068, HLFR-00086, HLFR-00109*
+
+### LLFR-00401 Remove an analysis with the right button
+The menu of the right button (LLFR-00283) on an analysis of a case must have an option that removes that analysis from that case only.
+
+*Parent: HLFR-00133*
+
+### LLFR-00405 Text of the option that removes an analysis
+The option that removes an analysis from a case must have the text "Remove" followed by the name of the SISO system and the name of the analysis.
+
+Note: For example, "Remove BL_at_elevator, Nichols".
+
+*Parent: HLFR-00133*
+
+### LLFR-00402 Remove option on an analysis
+On an analysis of a case, the option of the menu that removes the selected cases must have the text "Remove case".
+
+*Parent: HLFR-00133, HLFR-00109*
+
+### LLFR-00403 Case without one of its analyses
+When the user removes an analysis from a case, the case must wait for the execution again.
+
+*Parent: HLFR-00133, HLFR-00099*
+
+### LLFR-00404 Last analysis of a case
+When the user removes the last analysis of a case, the app must remove the case.
+
+*Parent: HLFR-00133*
+
+### LLFR-00394 Disable with the right button
+When a selected case is enabled, the menu of the right button of the execution batch (LLFR-00283) must have an option that disables the selected cases.
+
+*Parent: HLFR-00131*
+
+### LLFR-00395 Enable with the right button
+When a selected case is disabled, the menu of the right button of the execution batch (LLFR-00283) must have an option that enables the selected cases.
+
+*Parent: HLFR-00131*
+
+### LLFR-00396 State of an enabled case
+When the user enables a case, the app must show it again in the state that it had.
+
+*Parent: HLFR-00131, HLFR-00099*
 
 ### LLFR-00285 Titles of the columns
 The columns of the execution batch must have the titles "Case", "Linear models", "SISO matrix" and "PNG", in this order.
@@ -1454,11 +1513,14 @@ The execution batch must show a check mark in the column of the SISO matrix or o
 *Parent: HLFR-00107*
 
 ### LLFR-00287 Case that is done
-A case must be done when its SISO matrix and all its PNG files are created.
-
-Note: Until the app creates PNG files, the SISO matrix is enough. The owner decided this on 2026-12-27.
+A case must be done when its SISO matrix, its partial KPI matrix and the files of its ticked options are created.
 
 *Parent: HLFR-00099, HLFR-00107*
+
+### LLFR-00390 Column of the PNG files without the option
+When the execution runs a case while the option of the PNG files is unticked, the column of the PNG files of that case must stay empty.
+
+*Parent: HLFR-00107, HLFR-00111*
 
 ### LLFR-00333 Linear models of a case
 The execution batch must show for each case the number of linear models that pass its filters.
@@ -1484,29 +1546,39 @@ The execute panel must show the play, stop and cancel buttons as icons on the li
 
 *Parent: HLFR-00100, HLFR-00101, HLFR-00103*
 
+### LLFR-00424 SISO matrices before the analyses
+The execution must create the SISO matrices of all the cases before it runs the analyses of any case.
+
+Note: The work in MATLAB is then done all at once. A case shows the check mark of its SISO matrix and waits while the others are created. The owner decided this on 2026-12-27.
+
+*Parent: HLFR-00121, HLFR-00112*
+
+### LLFR-00425 SISO matrices kept by a stop
+When the play button continues a stopped execution, the app must use the SISO matrices that this execution already created.
+
+*Parent: HLFR-00102*
+
 ### LLFR-00289 Case interrupted by a stop
-When the user stops the execution, the app must return the case that is running to its waiting state at once, without check marks.
+When the user stops the execution, the app must return the case that is running to its waiting state at once, without the check mark of the PNG files.
 
 *Parent: HLFR-00101, HLFR-00102*
 
 ### LLFR-00290 Cases run after a stop
 After a stop, the play button must run only the cases that wait for the execution.
 
-Note: The interrupted case runs again from its beginning, and those that the user added after the stop run too.
+Note: A case that was interrupted during its SISO matrix or its analyses starts that part again, and those that the user added after the stop run too.
 
 *Parent: HLFR-00102*
 
 ### LLFR-00291 Cases after a cancel
-When the user cancels the execution, the app must return every case to its waiting state, without check marks.
+When the user cancels the execution, the app must return every case to its waiting state, without check marks other than those of the reused SISO matrices.
 
 *Parent: HLFR-00103*
 
 ### LLFR-00292 Files after a cancel
-When the user cancels the execution, the app must delete the files that it created, except those of the finished cases whose options are ticked.
+When the user cancels the execution, the app must keep the files that it created.
 
-Note: Until the app creates documents, it keeps every SISO matrix file. The owner decided this on 2026-12-27.
-
-*Parent: HLFR-00111*
+*Parent: HLFR-00103*
 
 ### LLFR-00293 Stop button available
 The stop button must be available only while the execution runs.
@@ -1519,21 +1591,66 @@ The cancel button must be available only while the execution runs or is stopped.
 *Parent: HLFR-00103*
 
 ### LLFR-00295 Execution again
-When every case has ended, the play button must run them all again, except as in LLFR-00314.
+When every enabled case has ended, the play button must run all the enabled cases again.
 
 *Parent: HLFR-00100*
 
+### LLFR-00397 Cases that the play button runs
+The app must leave the disabled cases out of those that the play button runs.
+
+*Parent: HLFR-00132*
+
 ### LLFR-00296 What the execution needs
-The execution must be unable to start while no MATLAB is chosen, no output folder is chosen, the list has no case or neither document is ticked.
+The execution must be unable to start while no MATLAB is chosen, no output folder is chosen or the list has no enabled case.
 
-Note: Until the app creates documents, it doesn't ask for one. The owner decided this on 2026-12-27.
-
-*Parent: HLFR-00104, HLFR-00110*
+*Parent: HLFR-00104*
 
 ### LLFR-00297 Look of the play button
 While the execution can't start (LLFR-00296), the play button must look unavailable.
 
 *Parent: HLFR-00104*
+
+### LLFR-00408 Files that can be cleared
+The app must count as files of earlier executions only the SISO matrices, the partial KPI matrices, the analysis data and the PNG files of the analyses that are in the subfolders of the output folder.
+
+Note: The app knows them by their names.
+
+*Parent: HLFR-00136*
+
+### LLFR-00409 Files moved to the trash
+The app must move the files that it clears to the trash of the operating system.
+
+*Parent: HLFR-00136*
+
+### LLFR-00410 Subfolders left empty
+After it clears files, the app must remove the subfolders that are left empty.
+
+*Parent: HLFR-00136*
+
+### LLFR-00411 Cancel of the question about the files
+When the user cancels the question about the files of earlier executions, the app must leave everything as it was before the click on the play button.
+
+*Parent: HLFR-00136*
+
+### LLFR-00412 Files of the cases that don't run again
+The app must keep the files of the ended cases that don't run again, whatever the user answers.
+
+*Parent: HLFR-00136*
+
+### LLFR-00413 No question after a stop
+When the play button continues a stopped execution, the app must keep all the files without a question.
+
+*Parent: HLFR-00136, HLFR-00102*
+
+### LLFR-00414 File that can't be cleared
+When a file can't be moved to the trash, the app must say so in a message in place of starting the execution.
+
+*Parent: HLFR-00136, HLFR-00067*
+
+### LLFR-00415 Number of files in the question
+The question about the files of earlier executions must say how many files would be cleared and, while the reuse is ticked, how many SISO matrices will be reused.
+
+*Parent: HLFR-00136, HLFR-00137*
 
 ### LLFR-00298 Check marks of a failed case
 A failed case must keep the check marks that it got before it failed.
@@ -1541,7 +1658,7 @@ A failed case must keep the check marks that it got before it failed.
 *Parent: HLFR-00105*
 
 ### LLFR-00299 Controls during the execution
-While the execution runs, the app must disable every control that changes the batches, the cases, the output folder, the options, the session or the MATLAB.
+While the execution runs, the app must disable every control that changes the sets, the cases, the output folder, the options, the session or the MATLAB.
 
 *Parent: HLFR-00106*
 
@@ -1550,15 +1667,13 @@ When the user closes the app during an execution, the app must ask for confirmat
 
 *Parent: HLFR-00103*
 
-### LLFR-00301 Files always created
-The execution must create the SISO matrix and the PNG files of each case also when their options are unticked.
+### LLFR-00301 Files always saved
+The execution must save the SISO matrix and the partial KPI matrix of each case whatever the options are.
 
-*Parent: HLFR-00111*
+*Parent: HLFR-00114, HLFR-00122*
 
-### LLFR-00302 Document that can't be created
-When a document can't be created, the app must keep all the files of the execution.
-
-*Parent: HLFR-00111*
+### LLFR-00302 DELETED
+DELETED
 
 ### LLFR-00329 Reason of a failed case
 The tip of a failed case must say why it failed.
@@ -1576,7 +1691,7 @@ When MATLAB can't be started, the app must stop the execution with a message tha
 *Parent: HLFR-00100, HLFR-00067*
 
 ### LLFR-00332 Sign of the running case
-While the app creates the SISO matrix of a case, its column must show three dots.
+While the app creates the SISO matrix or the PNG files of a case, their column must show three dots.
 
 *Parent: HLFR-00107*
 
@@ -1588,28 +1703,36 @@ Note: This ends the case at once. The MATLAB that the user opened is another pro
 *Parent: HLFR-00101, HLFR-00103*
 
 ### LLFR-00336 Stages of the execution
-The progress window must show, from top to bottom, one stage for the SISO matrices, one for the PNG files and one for the documents.
-
-Note: Until the app creates PNG files and documents, their stages say that they aren't available yet.
+The progress window must show one stage for the SISO matrices above one for the analyses.
 
 *Parent: HLFR-00120*
 
 ### LLFR-00337 Stage of the SISO matrices
 The stage of the SISO matrices must show a bar with the number of linear models already processed and the total number of linear models of the execution batch.
 
-Note: A case with several managers counts its linear models once for each manager. All the linear models of a case count as processed when the case is done, reused or failed. The owner decided this on 2026-12-27.
+Note: A case with several managers counts its linear models once for each manager. All the linear models of a case count as processed when its SISO matrix is created or reused, or when the case fails. The owner decided this on 2026-12-27.
 
 *Parent: HLFR-00120*
 
-### LLFR-00338 Stage of the PNG files
-The stage of the PNG files must show a bar with the number of SISO models already plotted and the total number of SISO models.
+### LLFR-00338 Stage of the analyses
+The stage of the analyses must show a bar with the number of linear models already analysed and the total number of linear models of the execution batch.
+
+Note: The linear models are counted as in LLFR-00337. All those of a case count as analysed when the case is done or failed. The PNG files are created with the analyses.
 
 *Parent: HLFR-00120*
 
-### LLFR-00339 Stage of the documents
-The stage of the documents must show a bar that moves all the time, without a count.
+### LLFR-00423 Color of the progress bars
+The part of a progress bar that shows what is already done must be green.
 
-*Parent: HLFR-00120*
+*Parent: HLFR-00120, HLFR-00010*
+
+### LLFR-00339 DELETED
+DELETED
+
+### LLFR-00398 Disabled cases in the progress window
+The app must leave the disabled cases out of all the numbers of the progress window.
+
+*Parent: HLFR-00120, HLFR-00132*
 
 ### LLFR-00340 Running case in the progress window
 The progress window must show the name of the running case with the number of its linear models.
@@ -1638,8 +1761,8 @@ The app must close the progress window when the execution ends, is stopped or is
 
 ## SISO matrix
 
-### LLFR-00304 SISO models of the matrix
-The app must ask the method `get_siso_models` for each SISO model that the analyses of the case use, without repeating one.
+### LLFR-00304 SISO systems of the matrix
+The app must ask the method `get_siso_models` for each SISO system that the analyses of the case use, without repeating one.
 
 *Parent: HLFR-00112*
 
@@ -1649,7 +1772,7 @@ The app must take the models of a case from its model folder, index file and env
 *Parent: HLFR-00112*
 
 ### LLFR-00306 Invalid SISO matrix
-When the method `get_siso_models` fails or returns something other than a cell matrix with one row for each model and one column for each SISO model, besides their names, the case must fail.
+When the method `get_siso_models` fails or returns something other than a cell matrix with one row for each model and one column for each SISO system, besides their names, the case must fail.
 
 *Parent: HLFR-00112, HLFR-00105*
 
@@ -1670,6 +1793,20 @@ When the subfolder of a case would be one that holds the SISO matrix of another 
 
 *Parent: HLFR-00113*
 
+### LLFR-00406 Format of the date
+The date and the time at the end of the name of a file must have the format of `_Dec-27-2026_13h05`, before the extension.
+
+Note: For example, `Siso_Matrix_EnvFilter_new_FlapsLIB_pos15_Dec-27-2026_13h05.mat`. The months are in English on every computer.
+
+*Parent: HLFR-00134*
+
+### LLFR-00407 One date for each run of a case
+All the files that an execution creates for a case must have in their names the moment at which that case started.
+
+Note: A SISO matrix that is reused keeps its own date.
+
+*Parent: HLFR-00134*
+
 ### LLFR-00310 One file for each manager
 The execution must save one SISO matrix file for each analysis model manager of a case.
 
@@ -1680,10 +1817,8 @@ The cell matrix that the method returned must have the name `siso_matrix` in the
 
 *Parent: HLFR-00114*
 
-### LLFR-00312 Replacing SISO matrix files
-The app must ask for confirmation before an execution replaces SISO matrix files.
-
-*Parent: HLFR-00114*
+### LLFR-00312 DELETED
+DELETED
 
 ### LLFR-00313 Name of the information
 The cell matrix with the information of the case must have the name `information` in the file, with the name of each piece in its first column and its value in the second.
@@ -1703,17 +1838,17 @@ The app must look for SISO matrices only in the `.mat` files whose names start w
 *Parent: HLFR-00119, HLFR-00116*
 
 ### LLFR-00314 Reuse ticked
-While the reuse tick box is ticked, the app must take as done each waiting case that has a matching SISO matrix at each of these moments: the tick, an add of cases, a change of the level or of the output folder, the opening of a session and the click on the play button.
+While the reuse tick box is ticked, the app must use a matching SISO matrix for each waiting case that has one at each of these moments: the tick, an add or an enabling of cases, a removal of an analysis, a change of the level or of the output folder, the opening of a session and the click on the play button.
 
 *Parent: HLFR-00116*
 
 ### LLFR-00315 Reuse tick box
-The title line of the execution batch must have a tick box with the text "Reuse", which the user can leave ticked or unticked.
+The tick box of the reuse must have the text "Reuse the saved SISO matrices", directly above the choice of the level.
 
 *Parent: HLFR-00116*
 
 ### LLFR-00316 Cases without a SISO matrix to reuse
-When the user ticks the reuse box or changes the level while it is ticked, the app must name in a message the cases that still wait, except while no output folder is chosen.
+When the user ticks the reuse box or changes the level while it is ticked, the app must name in a message the waiting cases without a matching SISO matrix, except while no output folder is chosen.
 
 *Parent: HLFR-00116*
 
@@ -1722,13 +1857,18 @@ At the high level, the message of LLFR-00316 must say for which cases the linear
 
 *Parent: HLFR-00116*
 
-### LLFR-00350 Reused cases at the play
-When the user clicks the play button while the reuse box is ticked, the app must return the reused cases to their waiting state before it looks for matching SISO matrices.
+### LLFR-00399 Disabled cases in the reuse message
+The app must leave the disabled cases out of the message of LLFR-00316.
+
+*Parent: HLFR-00116, HLFR-00132*
+
+### LLFR-00350 Reused SISO matrices at the play
+When the user clicks the play button while the reuse box is ticked, the app must check again the SISO matrices that the cases reuse.
 
 *Parent: HLFR-00117*
 
 ### LLFR-00317 Reuse undone
-When the user unticks the reuse box or changes the level of the match or the output folder, the app must return the reused cases to their waiting state.
+When the user unticks the reuse box or changes the level of the match or the output folder, the app must take from the cases the SISO matrices that they reuse.
 
 Note: While the box is ticked, the app then looks for matching SISO matrices again (LLFR-00314).
 
@@ -1744,15 +1884,15 @@ The reuse box must be unticked at the start, in a new session and in an opened s
 
 *Parent: HLFR-00116, HLFR-00003, HLFR-00005*
 
-### LLFR-00347 Nothing left to create
-When the user clicks the play button while the reuse box is ticked and every case that would run has a matching SISO matrix, the app must say so in a message.
+### LLFR-00347 DELETED
+DELETED
 
-*Parent: HLFR-00116, HLFR-00104*
+### LLFR-00318 SISO matrix without a date
+A SISO matrix whose file name has no date must count as older than those with one.
 
-### LLFR-00318 Newest SISO matrix
-When several saved SISO matrices match a case, the app must use the newest one.
+Note: The files saved before version 0.031 have no date. The app compares the other dates to the minute, and takes the file that was written last when they are equal.
 
-*Parent: HLFR-00117*
+*Parent: HLFR-00135*
 
 ### LLFR-00319 High level
 At the high level, a SISO matrix must match when it has the same model folder, the same linear models and the same analyses as the case.
@@ -1796,10 +1936,272 @@ The session file must also hold the level of the match.
 
 *Parent: HLFR-00004*
 
+## Results of the analyses
+
+### LLFR-00351 Numbers of the SISO systems
+The SISO matrix file must also hold a cell matrix named `a_b_c_d_matrix`, with the A, B, C and D matrices of each SISO system in the place that the system has in `siso_matrix`.
+
+Note: Python can't read the `ss` objects of MATLAB.
+
+*Parent: HLFR-00114*
+
+### LLFR-00352 SISO system that can't be analysed
+When a SISO system of a case is discrete, has a delay or can't be written with the matrices of LLFR-00351, the case must fail.
+
+*Parent: HLFR-00121, HLFR-00105*
+
+### LLFR-00353 Saved SISO matrix without numbers
+The app must reuse a saved SISO matrix only when its file has the matrix of LLFR-00351.
+
+Note: The files saved before version 0.031 don't have it.
+
+*Parent: HLFR-00117*
+
+### LLFR-00354 Reused SISO matrix
+A case that reuses a SISO matrix must wait for the execution of its analyses, with the check mark of the SISO matrix.
+
+*Parent: HLFR-00116, HLFR-00099*
+
+### LLFR-00355 One class for each analysis
+Each analysis must have a class of its own, with one method that gets its response, one named `extract_kpis` that gives its KPIs and one named `plot` that makes its plot.
+
+*Parent: HLFR-00121*
+
+### LLFR-00356 Names of the methods that get a response
+The method of an analysis that gets its response must have the name of the kind of response: `get_frequency_response`, `get_time_response` or `get_poles_and_zeros`.
+
+*Parent: HLFR-00121*
+
+### LLFR-00357 Analyses of each SISO system
+The analysis manager must run on each SISO system only the analyses that the case has for it.
+
+*Parent: HLFR-00121*
+
+### LLFR-00358 Folder of the results
+The execution must save the results of the analyses in the folder of the SISO matrix that they come from.
+
+*Parent: HLFR-00122, HLFR-00113*
+
+### LLFR-00359 Name of the partial KPI matrix file
+The name of the file of a partial KPI matrix must be `PartialKPIMatrix_` followed by what the name of its SISO matrix file has between `Siso_Matrix_` and the date.
+
+*Parent: HLFR-00122*
+
+### LLFR-00360 Name of the partial KPI matrix
+The partial KPI matrix must have the name `partial_kpi_matrix` in its file.
+
+*Parent: HLFR-00122*
+
+### LLFR-00361 Titles of the columns of KPIs
+The titles of the first row of the partial KPI matrix must join the names of the SISO system and of the analysis with an underscore, with underscores in place of the spaces and hyphens of the analysis.
+
+Note: For example, `BL_at_vs_sensor_Nichols` and `vs_cmd_to_vs_fts_Step_input`.
+
+*Parent: HLFR-00123*
+
+### LLFR-00362 Cell of KPIs
+Each cell with KPIs must hold a cell matrix with the name of each KPI, with its unit, in the first column and its value in the second.
+
+*Parent: HLFR-00123*
+
+### LLFR-00363 Analyses without KPIs
+The cells of the analyses without KPIs must hold the text `no KPIs`.
+
+Note: They are the ramp input and the two maps.
+
+*Parent: HLFR-00123*
+
+### LLFR-00416 Ranges of the subindex
+The file of the partial KPI matrix must also hold a cell matrix named `subindex_ranges`, in the format of the `ranges` matrix (LLFR-00154), with the minimum and the maximum of each variable among the linear models of the subindex.
+
+*Parent: HLFR-00138*
+
+### LLFR-00417 Rows of the subindex
+The rows of the subindex must follow the order of the rows of the partial KPI matrix.
+
+*Parent: HLFR-00138*
+
+### LLFR-00418 Linear model without values
+The subindex must hold `NaN` as the values of a linear model that the index doesn't have.
+
+Note: For example, a model that left the index after its SISO matrix was saved. The ranges leave these values out.
+
+*Parent: HLFR-00138*
+
+### LLFR-00419 Subindex without an index file
+When a case has no index file, the app must take its subindex from an index that it creates from the model folder of the case.
+
+Note: This index follows the rules of the index creation (HLFR-00013 to HLFR-00015), and no file is written for it. The owner decided this on 2026-12-27.
+
+*Parent: HLFR-00138*
+
+### LLFR-00420 Variables of the created index
+The index of LLFR-00419 must have the variables of the first linear model of the folder, in alphabetical order, that has a `y_trim`.
+
+*Parent: HLFR-00138*
+
+### LLFR-00421 One created index for each folder
+An execution must create the index of LLFR-00419 only once for all the cases with the same model folder.
+
+*Parent: HLFR-00138*
+
+### LLFR-00422 Index file that can't be read
+When the index file of a case can't be read for the subindex, the case must fail.
+
+*Parent: HLFR-00138, HLFR-00105*
+
+### LLFR-00364 Lowest margin
+The lowest margin must be the one with the smallest absolute value among all the crossings of the curve, with its sign.
+
+Note: A negative gain margin is a decrease of the gain, and a negative phase margin is a lead.
+
+*Parent: HLFR-00124*
+
+### LLFR-00365 Margin without a crossing
+A margin that the curve never reaches must be `Inf`, with `NaN` as its frequency.
+
+*Parent: HLFR-00124*
+
+### LLFR-00366 Curve inside the diamond
+The KPI of the diamond must be 1 when a point of the curve is strictly inside the diamond of -180 deg or of any other phase that differs from it by a multiple of 360 deg, and 0 otherwise.
+
+*Parent: HLFR-00124, HLFR-00126*
+
+### LLFR-00367 Overshoot
+The overshoot must be how much the highest value of the response exceeds its final value, in percent of the final value.
+
+*Parent: HLFR-00125*
+
+### LLFR-00368 Rise time
+The rise time must be the time that the response takes from 10% to 90% of its final value.
+
+*Parent: HLFR-00125*
+
+### LLFR-00369 Time to double
+The time to double must be the natural logarithm of 2 divided by the largest positive real part of the poles.
+
+*Parent: HLFR-00125*
+
+### LLFR-00370 Step KPI that doesn't exist
+A KPI of the step input that doesn't exist must be `NaN`.
+
+Note: For example, the time to double of a stable system, and the overshoot and the rise time of a response without a final value or whose final value is zero.
+
+*Parent: HLFR-00125*
+
+### LLFR-00371 Analysis data file
+The execution must save the time and frequency responses of each SISO matrix in a `.mat` file whose name is `AnalysisData_` followed by what the name of its SISO matrix file has between `Siso_Matrix_` and the date.
+
+Note: pitangas_plot opens it. The owner asked for it on 2026-12-27.
+
+*Parent: HLFR-00129*
+
+### LLFR-00372 Signals of the analysis data file
+Each vector of the analysis data file must be a variable whose name joins with underscores the names of the linear model, of the SISO system, of the analysis and of the vector: `frequency`, `gain` and `phase`, or `time` and `value`.
+
+Note: Each character that isn't a letter, a digit or an underscore becomes an underscore. The names are long, because those of the linear models are.
+
+*Parent: HLFR-00129*
+
+### LLFR-00373 Length of the signals
+All the vectors of an analysis data file must have the same number of samples.
+
+Note: pitangas_plot refuses a file with signals of different lengths.
+
+*Parent: HLFR-00129*
+
+### LLFR-00374 Name of a PNG file
+The name of the PNG file of a plot must be the title of its column of KPIs (LLFR-00361), followed by the name of the manager when the case has several.
+
+*Parent: HLFR-00128*
+
+### LLFR-00375 Parts of the Bode plot
+The Bode plot must show the gain in dB above the phase in degrees, over a logarithmic axis of the frequency in rad/s.
+
+*Parent: HLFR-00127*
+
+### LLFR-00376 Limits of the Nichols plot
+The Nichols plot must show the gains from -40 dB to 40 dB.
+
+Note: They are the limits of `example_vs_analysis.m`, in which the critical point can be seen well.
+
+*Parent: HLFR-00127*
+
+### LLFR-00377 Diamond of the Nichols plot
+The Nichols plot must show the safe margins diamond around each critical point.
+
+*Parent: HLFR-00126, HLFR-00127*
+
+### LLFR-00378 Grid of the Nichols plot
+The Nichols plot must show the lines of constant gain and constant phase of the closed loop.
+
+*Parent: HLFR-00127*
+
+### LLFR-00379 Marks of the maps
+The maps must show each pole as a cross and, on the pole-zero map, each zero as a circle.
+
+*Parent: HLFR-00127*
+
+### LLFR-00380 Grid of the maps
+The maps must show the lines of constant damping and of constant natural frequency.
+
+*Parent: HLFR-00127*
+
+### LLFR-00381 Input of the ramp plot
+The plot of the ramp input must show the input as a grey line.
+
+*Parent: HLFR-00127*
+
+### LLFR-00382 Removed analysis
+When an opened session file or analysis set file has a handling qualities analysis, the app must open the file without that analysis.
+
+*Parent: HLFR-00005, HLFR-00088*
+
+### LLFR-00383 Message about a removed analysis
+When the app opens a file without its handling qualities analyses, it must say so in a message.
+
+*Parent: HLFR-00005, HLFR-00088*
+
+### LLFR-00384 Types of the SISO systems in the file
+The SISO matrix file must also hold a cell matrix named `siso_types`, with the name of each SISO system in its first column and its type, `broken loop` or `command`, in its second.
+
+Note: The type tells which analyses a SISO system can have, also when the matrix is reused.
+
+*Parent: HLFR-00114, HLFR-00124*
+
+### LLFR-00385 SISO matrices of an earlier version
+The message of LLFR-00316 must say for which cases the only matching SISO matrix lacks the numbers of LLFR-00351.
+
+*Parent: HLFR-00116*
+
+### LLFR-00386 SISO system missing from a reused matrix
+When a reused SISO matrix lacks a SISO system of the case, the case must fail.
+
+Note: This can happen at the low level, which doesn't compare the contents.
+
+*Parent: HLFR-00121, HLFR-00105*
+
+### LLFR-00387 Analyses that a type doesn't have
+When the app has read a manager, it must remove from the analysis set and from the cases the analyses that aren't available for the type of their SISO system.
+
+Note: For example, the Bode and Nichols analyses of a command SISO system in a session file saved before they were removed.
+
+*Parent: HLFR-00080, HLFR-00081*
+
+### LLFR-00388 Message about the analyses of a type
+When the app removes analyses that a type doesn't have (LLFR-00387), it must name them in a message.
+
+*Parent: HLFR-00080, HLFR-00081*
+
 ## Execute panel in the session
 
 ### LLFR-00272 Execute panel in the session file
 The session file must also hold the path of the output folder, the ticks of the options and the cases.
+
+*Parent: HLFR-00004*
+
+### LLFR-00400 Disabled cases in the session file
+The session file must also hold which cases are disabled.
 
 *Parent: HLFR-00004*
 
@@ -1825,6 +2227,23 @@ Note: For example, a session file saved before the execute panel was built.
 
 *Parent: HLFR-00005*
 
+### LLFR-00391 Options of an earlier version
+When an opened session file has the options of an earlier version for the SISO matrix, the PDF document or the Word document, the app must open the file without them.
+
+*Parent: HLFR-00005*
+
+## Documentation panel
+
+### LLFR-00392 Title of the documentation panel
+The documentation panel must show the title "Documentation" at its top.
+
+*Parent: HLFR-00001*
+
+### LLFR-00393 Documentation not available
+The documentation panel must show a text that says that the documentation isn't available yet.
+
+*Parent: HLFR-00001*
+
 ## Errors
 
 ### LLFR-00135 Message contents
@@ -1842,7 +2261,7 @@ Note: The same button or the same kind of file is the same operation, and so is 
 *Parent: HLFR-00069*
 
 ### LLFR-00186 Folder of a file that was already saved
-The dialog that saves a session, a filter batch, an analysis batch or an envelope filter that already has a file must start in the folder of that file.
+The dialog that saves a session, a filter set, an analysis set or an envelope filter that already has a file must start in the folder of that file.
 
 *Parent: HLFR-00069*
 

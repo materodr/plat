@@ -28,11 +28,11 @@ ANALYSIS_TUPLE = (AnalysisElement("/a.m", "BL", "Bode"),
 WAITING = CaseProgress()
 DONE = CaseProgress(DONE_STR, True, True)
 FAILED = CaseProgress(FAILED_STR, True)
-ALL_TICKED = ExecutionOptions(True, True, True, True)
+ALL_TICKED = ExecutionOptions(True, True)
 
 
 class CombineTest(unittest.TestCase):
-    """Check which cases two batches form."""
+    """Check which cases two sets form."""
 
     @covers("LLFR-00263", "LLFR-00264", "LLFR-00266", "LLFR-00278")
     def test_one_for_each_ticked_configuration(self) -> None:
@@ -65,7 +65,7 @@ class CombineTest(unittest.TestCase):
 
     @covers("LLFR-00263", "LLFR-00279")
     def test_nothing_to_combine(self) -> None:
-        """An empty batch or a filter without ticks gives none.
+        """An empty set or a filter without ticks gives none.
 
         Inputs: none.
         Outputs: none.
@@ -80,7 +80,7 @@ class ExecutionControllerTest(unittest.TestCase):
     """Run the controller with a view that answers for the user."""
 
     def setUp(self) -> None:
-        """Start with two batches and a place for the session file.
+        """Start with two sets and a place for the session file.
 
         Inputs: none.
         Outputs: none.
@@ -101,18 +101,18 @@ class ExecutionControllerTest(unittest.TestCase):
         self.controller = ExecutionController(
             self.session_controller, self.matlab_controller, self.view)
 
-    def use_batches(self, filter_batch_tuple: tuple,
-                    analysis_batch_tuple: tuple = ANALYSIS_TUPLE) -> None:
-        """Change the batches as the other panels do.
+    def use_sets(self, filter_set_tuple: tuple,
+                 analysis_set_tuple: tuple = ANALYSIS_TUPLE) -> None:
+        """Change the sets as the other panels do.
 
         Inputs:
-            filter_batch_tuple, analysis_batch_tuple: the new batches.
+            filter_set_tuple, analysis_set_tuple: the new sets.
         Outputs: none.
         """
         self.session_controller.change_session(dataclasses.replace(
             self.session_controller.session,
-            filter_batch_tuple=filter_batch_tuple,
-            analysis_batch_tuple=analysis_batch_tuple))
+            filter_set_tuple=filter_set_tuple,
+            analysis_set_tuple=analysis_set_tuple))
 
     @covers("LLFR-00266", "LLFR-00267", "LLFR-00270", "LLFR-00271",
             "LLFR-00278")
@@ -122,30 +122,30 @@ class ExecutionControllerTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        self.use_batches((FILTERED_CHOICE,))
+        self.use_sets((FILTERED_CHOICE,))
         self.assertEqual(self.controller.progress_dict, {})
         self.controller.add_cases()
         first, second = self.controller.progress_dict
         self.controller.set_progress(first, DONE)
         self.controller.set_progress(second, FAILED)
         old_dict = {first: DONE, second: FAILED}
-        self.use_batches((PLAIN_CHOICE, FILTERED_CHOICE))
+        self.use_sets((PLAIN_CHOICE, FILTERED_CHOICE))
         self.assertEqual(self.controller.progress_dict, old_dict)
         self.controller.add_cases()
         plain = Case(PLAIN_CHOICE, ANALYSIS_TUPLE)
         self.assertEqual(list(self.controller.progress_dict.items()),
                          [*old_dict.items(), (plain, WAITING)])
-        self.use_batches((PLAIN_CHOICE,), ANALYSIS_TUPLE[:1])
+        self.use_sets((PLAIN_CHOICE,), ANALYSIS_TUPLE[:1])
         self.controller.add_cases()
         self.assertEqual(list(self.controller.progress_dict),
                          [first, second, plain,
                           Case(PLAIN_CHOICE, ANALYSIS_TUPLE[:1])])
-        self.use_batches((), ())
+        self.use_sets((), ())
         self.assertEqual(len(self.controller.progress_dict), 4)
 
     @covers("LLFR-00279")
     def test_when_the_user_can_add(self) -> None:
-        """Only while the two batches form a case.
+        """Only while the two sets form a case.
 
         Inputs: none.
         Outputs: none.
@@ -153,7 +153,7 @@ class ExecutionControllerTest(unittest.TestCase):
         for filter_tuple, analysis_tuple, can_add_b in (
                 ((), ANALYSIS_TUPLE, False), ((PLAIN_CHOICE,), (), False),
                 ((PLAIN_CHOICE,), ANALYSIS_TUPLE, True)):
-            self.use_batches(filter_tuple, analysis_tuple)
+            self.use_sets(filter_tuple, analysis_tuple)
             state = self.view.show_execution.call_args[0][1]
             self.assertEqual(state.can_add_b, can_add_b)
 
@@ -187,7 +187,7 @@ class ExecutionControllerTest(unittest.TestCase):
         self.assertEqual(missing_count(), 3)
         self.controller.choose_output_folder()
         self.assertEqual(missing_count(), 2)
-        self.use_batches((PLAIN_CHOICE,))
+        self.use_sets((PLAIN_CHOICE,))
         self.assertEqual(missing_count(), 2)
         self.controller.add_cases()
         self.assertEqual(missing_count(), 1)
@@ -203,7 +203,7 @@ class ExecutionControllerTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        self.use_batches((FILTERED_CHOICE, PLAIN_CHOICE))
+        self.use_sets((FILTERED_CHOICE, PLAIN_CHOICE))
         self.controller.add_cases()
         first, second, third = self.controller.progress_dict
         for case in (first, second, third):
@@ -226,8 +226,8 @@ class ExecutionControllerTest(unittest.TestCase):
         """
         manager_str = os.path.join(self.folder_str, "a.m")
         open(manager_str, "w").close()
-        self.use_batches((FilterChoice(self.folder_str),),
-                         (AnalysisElement(manager_str, "BL", "Bode"),))
+        self.use_sets((FilterChoice(self.folder_str),),
+                      (AnalysisElement(manager_str, "BL", "Bode"),))
         self.session_controller.save_session()
         self.controller.add_cases()
         self.assertTrue(self.session_controller.has_unsaved_changes())
@@ -243,7 +243,7 @@ class ExecutionControllerTest(unittest.TestCase):
 
     @covers("LLFR-00009", "LLFR-00227", "LLFR-00273")
     def test_moved_files_of_a_case(self) -> None:
-        """The app asks for them although no batch has them any more.
+        """The app asks for them although no set has them any more.
 
         Inputs: none.
         Outputs: none.
@@ -273,17 +273,17 @@ class ExecutionControllerTest(unittest.TestCase):
         self.assertTrue(controller.has_unsaved_changes())
         controller.save_session()
         self.assertFalse(controller.has_unsaved_changes())
-        self.controller.set_option("creates_pdf_b", True)
+        self.controller.set_option("saves_data_b", True)
         self.assertTrue(controller.has_unsaved_changes())
         self.assertEqual(controller.session.options,
-                         ExecutionOptions(creates_pdf_b=True))
+                         ExecutionOptions(saves_data_b=True))
         controller.save_session()
         controller.new_session()
         self.assertEqual(controller.session, Session())
         controller.open_session()
         self.assertEqual(controller.session.output_folder_path_str,
                          self.folder_str)
-        self.assertTrue(controller.session.options.creates_pdf_b)
+        self.assertTrue(controller.session.options.saves_data_b)
 
     @covers("LLFR-00258")
     def test_a_cancelled_dialog_keeps_the_folder(self) -> None:
@@ -299,7 +299,8 @@ class ExecutionControllerTest(unittest.TestCase):
                          self.folder_str)
 
     @covers("LLFR-00272", "LLFR-00273", "LLFR-00276", "LLFR-00135",
-            "LLFR-00324", "LLFR-00325", "LLFR-00345", "LLFR-00346")
+            "LLFR-00324", "LLFR-00325", "LLFR-00345", "LLFR-00346",
+            "LLFR-00391", "LLFR-00400")
     def test_the_session_file(self) -> None:
         """All the choices come back; older and damaged files are known.
 
@@ -311,6 +312,8 @@ class ExecutionControllerTest(unittest.TestCase):
             match_level_str=LOW_LEVEL_STR, reuses_matrices_b=True,
             case_tuple=combine((FILTERED_CHOICE, PLAIN_CHOICE),
                                ANALYSIS_TUPLE))
+        session = dataclasses.replace(
+            session, disabled_case_tuple=session.case_tuple[1:2])
         write_session(self.path_str, session)
         self.assertEqual(read_session(self.path_str), session)
         with open(self.path_str, encoding="utf-8") as session_file:
@@ -318,11 +321,14 @@ class ExecutionControllerTest(unittest.TestCase):
         for key_str, value in (("reuse_matrices", "yes"),
                                ("match_level", "none"), ("match_level", 1),
                                ("output_folder", 3), ("options", []),
-                               ("options", {"create_pdf": "yes"}),
+                               ("options", {"save_analysis_data": "yes"}),
                                ("combinations", {}), ("combinations", [3]),
                                ("combinations", [
                                    {**content_dict["combinations"][0],
                                     "analyses": []}]),
+                               ("combinations", [
+                                   {**content_dict["combinations"][0],
+                                    "disabled": "yes"}]),
                                ("combinations", [
                                    {**content_dict["combinations"][0],
                                     "ticked_configurations": []}])):
@@ -331,6 +337,13 @@ class ExecutionControllerTest(unittest.TestCase):
                     json.dump({**content_dict, key_str: value}, bad_file)
                 with self.assertRaises(FileProblem):
                     read_session(self.path_str)
+        # The options of the earlier versions.
+        with open(self.path_str, "w", encoding="utf-8") as old_file:
+            json.dump({**content_dict, "options": {
+                "save_siso_matrix": True, "save_plots_as_png": True,
+                "create_pdf": True, "create_word": True}}, old_file)
+        self.assertEqual(read_session(self.path_str).options,
+                         ExecutionOptions(saves_plots_b=True))
         for key_str in ("output_folder", "options", "combinations",
                         "match_level", "reuse_matrices"):
             del content_dict[key_str]
