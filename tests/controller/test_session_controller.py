@@ -8,6 +8,8 @@ from unittest import mock
 from tests.support import covers
 
 from controller.session_controller import SessionController
+from model.analysis import AnalysisElement
+from model.execution import Case
 from model.filtering import FilterData
 from model.session import FilterChoice, Session
 from model.session_file import read_session, write_session
@@ -27,14 +29,15 @@ class SessionControllerTest(unittest.TestCase):
         self.path_str = os.path.join(folder.name, "a.plat")
         self.view = mock.Mock(spec=[
             "ask_unsaved_changes", "ask_session_to_save",
-            "ask_session_to_open", "ask_moved_path", "show_file_problem"])
+            "ask_session_to_open", "ask_moved_path", "show_file_problem",
+            "show_problem"])
         self.controller = SessionController(self.view)
         choice = FilterChoice(folder_path_str=folder.name)
         self.session = Session(choice, (choice,))
         self.other_session = Session(choice)
 
     @covers("LLFR-00006")
-    def test_new_clears_the_choices_and_the_batch(self) -> None:
+    def test_new_clears_the_choices_and_the_set(self) -> None:
         """New gives the empty session once the user discards changes.
 
         Inputs: none.
@@ -94,7 +97,7 @@ class SessionControllerTest(unittest.TestCase):
         self.assertGreater(len(reason_str), 5)
 
     @covers("LLFR-00008")
-    def test_open_replaces_the_choices_and_the_batch(self) -> None:
+    def test_open_replaces_the_choices_and_the_set(self) -> None:
         """Open puts the session of the file in place of the current one.
 
         Inputs: none.
@@ -106,6 +109,34 @@ class SessionControllerTest(unittest.TestCase):
         self.assertEqual(self.controller.session, self.session)
         self.assertFalse(self.controller.has_unsaved_changes())
         self.view.ask_moved_path.assert_not_called()
+
+    @covers("LLFR-00382", "LLFR-00383")
+    def test_a_session_with_the_removed_analysis(self) -> None:
+        """The rest is opened, and a message says what is missing.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        manager_str = os.path.join(os.path.dirname(self.path_str), "a.m")
+        open(manager_str, "w").close()
+        good, removed = (
+            AnalysisElement(manager_str, "cmd", name_str)
+            for name_str in ("Bode", "Handling qualities"))
+        choice = self.session.choice
+        write_session(self.path_str, Session(
+            choice, (choice,), analysis_set_tuple=(good, removed),
+            case_tuple=(Case(choice, (removed, good)),
+                        Case(choice, (removed,)))))
+        self.view.ask_session_to_open.return_value = self.path_str
+        self.controller.open_session()
+        session = self.controller.session
+        self.assertEqual(session.analysis_set_tuple, (good,))
+        self.assertEqual(session.case_tuple, (Case(choice, (good,)),))
+        self.view.show_file_problem.assert_not_called()
+        self.view.show_problem.assert_called_once()
+        write_session(self.path_str, session)
+        self.controller.open_session()
+        self.view.show_problem.assert_called_once()
 
     @covers("LLFR-00008", "LLFR-00135")
     def test_open_refuses_a_file_that_is_not_a_session(self) -> None:

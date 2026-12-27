@@ -60,7 +60,7 @@ class MatlabLink:
         self.request_lock = threading.Lock()
 
     def read_siso_models(self, manager_path_str: str) -> tuple:
-        """Read the SISO models of a manager (LLFR-00205).
+        """Read the SISO systems of a manager (LLFR-00205).
 
         Inputs:
             manager_path_str: the path of the manager file.
@@ -79,7 +79,7 @@ class MatlabLink:
         """Create a SISO matrix file (LLFR-00311, LLFR-00313).
 
         Inputs:
-            part: the MatrixPart with the manager and the SISO models.
+            part: the MatrixPart with the manager and the SISO systems.
             model_path_list: the paths of the linear models.
             path_str: the path of the file. Its folder is created.
         Outputs: none. Raises MatlabProblem when MATLAB can't be started,
@@ -314,19 +314,19 @@ def checked_models(name_list: list, type_list: list) -> tuple:
     """Check the rows that a manager returned (LLFR-00205).
 
     Inputs:
-        name_list: the names of the SISO models.
+        name_list: the names of the SISO systems.
         type_list: the type of each one.
     Outputs: the SisoModel objects. Raises FileProblem when a row isn't
         valid (LLFR-00196).
     """
     for name_str, type_str in zip(name_list, type_list):
         if not name_str.strip():
-            raise FileProblem("One of its SISO models has no name.")
+            raise FileProblem("One of its SISO systems has no name.")
         if name_list.count(name_str) > 1:
-            raise FileProblem(f"Its SISO model \"{name_str}\" is repeated.")
+            raise FileProblem(f"Its SISO system \"{name_str}\" is repeated.")
         if type_str not in TYPE_ANALYSIS_DICT:
             raise FileProblem(
-                f"The type of its SISO model \"{name_str}\" is "
+                f"The type of its SISO system \"{name_str}\" is "
                 f"\"{type_str}\", and must be \"broken loop\" or "
                 "\"command\".")
     return tuple(SisoModel(name_str, type_str)

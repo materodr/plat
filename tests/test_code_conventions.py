@@ -44,7 +44,7 @@ TYPE_SUFFIX_DICT = {
 SI_UNIT_SUFFIX_TUPLE = (
     "_s", "_m", "_kg", "_g", "_a", "_k", "_mol", "_cd", "_hz", "_n",
     "_pa", "_j", "_w", "_c", "_v", "_ohm", "_rad", "_sr", "_t", "_wb",
-    "_lm", "_lx", "_ms", "_mm", "_km", "_px",
+    "_lm", "_lx", "_ms", "_mm", "_km", "_px", "_db", "_deg", "_rads",
 )
 
 BUILTIN_CALL_TYPE_DICT = {

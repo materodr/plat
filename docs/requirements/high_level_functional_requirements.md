@@ -7,7 +7,7 @@ The low-level requirements that refine these are in [low_level_functional_requir
 ## Layout
 
 ### HLFR-00001 Main panels
-The main window must show the top panel across its full width, with the filtering panel, the analysis panel and the execute panel below it, from left to right.
+The main window must show the top panel across its full width, with the filtering panel, the analysis panel, the execute panel and the documentation panel below it, from left to right.
 
 ### HLFR-00002 Top panel groups
 The top panel must show its buttons in three groups: new, save and open in the first, index, envelope filter and criteria table creation in the second, and the MATLAB choice in the third.
@@ -225,27 +225,27 @@ The filtering panel must show the names of the chosen model folder, index file a
 ### HLFR-00074 Open in the file manager
 The app must let the user open the folder of a chosen file, or a chosen folder, in the file manager of the operating system.
 
-## Filter batch
+## Filter set
 
-### HLFR-00063 Add to filter batch
-The filtering panel must let the user add its current choices to the filter batch as one element.
+### HLFR-00063 Add to filter set
+The filtering panel must let the user add its current choices to the filter set as one element.
 
-### HLFR-00064 Filter batch list
-The filtering panel must list the elements of the filter batch at its end.
+### HLFR-00064 Filter set list
+The filtering panel must list the elements of the filter set at its end.
 
-### HLFR-00068 Remove from filter batch
-The filtering panel must let the user remove elements from the filter batch.
+### HLFR-00068 Remove from filter set
+The filtering panel must let the user remove elements from the filter set.
 
-### HLFR-00065 Save filter batch
-The filtering panel must let the user save the filter batch to its own file.
+### HLFR-00065 Save filter set
+The filtering panel must let the user save the filter set to its own file.
 
-### HLFR-00066 Open filter batch
-The filtering panel must let the user open a saved filter batch file.
+### HLFR-00066 Open filter set
+The filtering panel must let the user open a saved filter set file.
 
 ## Analysis panel
 
 ### HLFR-00075 Analysis panel blocks
-The analysis panel must show, from top to bottom, one block for the analysis model manager, one for the SISO models and one for the analysis batch.
+The analysis panel must show, from top to bottom, one block for the analysis model manager, one for the SISO systems and one for the analysis set.
 
 ### HLFR-00076 Manager choice
 The analysis panel must let the user choose the `.m` file of an analysis model manager.
@@ -253,43 +253,43 @@ The analysis panel must let the user choose the `.m` file of an analysis model m
 ### HLFR-00077 Manager name
 The analysis panel must show the name of the chosen analysis model manager file.
 
-### HLFR-00078 SISO model list
-The analysis panel must list the SISO models that the chosen analysis model manager offers.
+### HLFR-00078 SISO system list
+The analysis panel must list the SISO systems that the chosen analysis model manager offers.
 
-### HLFR-00089 SISO model selection
-The analysis panel must let the user select one or more SISO models of the list.
+### HLFR-00089 SISO system selection
+The analysis panel must let the user select one or more SISO systems of the list.
 
 ### HLFR-00079 Analysis list
-The analysis panel must list the analyses that are available for all the selected SISO models.
+The analysis panel must list the analyses that are available for all the selected SISO systems.
 
 ### HLFR-00080 Broken loop analyses
-The analyses available for a broken loop SISO model must be the Bode analysis and the Nichols analysis.
+The analyses available for a broken loop SISO system must be the Bode, Nichols, poles map and pole-zero map analyses.
 
 ### HLFR-00081 Command analyses
-The analyses available for a command SISO model must be the step input, ramp input, Bode, Nichols and handling qualities analyses.
+The analyses available for a command SISO system must be the step input, ramp input, poles map and pole-zero map analyses.
 
 ### HLFR-00082 Analysis selection
 The analysis panel must let the user select one or more analyses of the list.
 
-## Analysis batch
+## Analysis set
 
-### HLFR-00083 Add to analysis batch
-The analysis panel must let the user add the selected analyses of the selected SISO models to the analysis batch.
+### HLFR-00083 Add to analysis set
+The analysis panel must let the user add the selected analyses of the selected SISO systems to the analysis set.
 
-### HLFR-00084 Analysis batch list
-The analysis panel must list the elements of the analysis batch.
+### HLFR-00084 Analysis set list
+The analysis panel must list the elements of the analysis set.
 
-### HLFR-00085 Element of the analysis batch
-Each element of the analysis batch must be one analysis of one SISO model of one analysis model manager.
+### HLFR-00085 Element of the analysis set
+Each element of the analysis set must be one analysis of one SISO system of one analysis model manager.
 
-### HLFR-00086 Remove from analysis batch
-The analysis panel must let the user remove elements from the analysis batch.
+### HLFR-00086 Remove from analysis set
+The analysis panel must let the user remove elements from the analysis set.
 
-### HLFR-00087 Save analysis batch
-The analysis panel must let the user save the analysis batch to its own file.
+### HLFR-00087 Save analysis set
+The analysis panel must let the user save the analysis set to its own file.
 
-### HLFR-00088 Open analysis batch
-The analysis panel must let the user open a saved analysis batch file.
+### HLFR-00088 Open analysis set
+The analysis panel must let the user open a saved analysis set file.
 
 ## Execute panel
 
@@ -299,32 +299,41 @@ The execute panel must show, from top to bottom, one block for the output folder
 ### HLFR-00093 Output folder
 The execute panel must let the user choose the folder in which the app saves the results.
 
-### HLFR-00094 SISO matrix option
-The execute panel must let the user choose whether the app saves the SISO matrix.
+### HLFR-00094 DELETED
+DELETED
 
 ### HLFR-00095 PNG option
 The execute panel must let the user choose whether the app saves each analysis plot as a PNG file.
 
-### HLFR-00096 PDF option
-The execute panel must let the user choose whether the app creates a PDF document at the end of the execution.
+### HLFR-00096 DELETED
+DELETED
 
-### HLFR-00097 Word option
-The execute panel must let the user choose whether the app creates a Word document at the end of the execution.
+### HLFR-00097 DELETED
+DELETED
+
+### HLFR-00130 Analysis data option
+The execute panel must let the user choose whether the app saves the analysis data.
 
 ### HLFR-00098 Execution batch
 The execute panel must list the cases that the user added.
 
 ### HLFR-00108 Add cases
-The execute panel must let the user add to the execution batch the cases that the filter batch and the analysis batch form.
+The execute panel must let the user add to the execution batch the cases that the filter set and the analysis set form.
 
 ### HLFR-00109 Remove cases
 The execute panel must let the user remove cases from the execution batch.
+
+### HLFR-00133 Remove an analysis from a case
+The execute panel must let the user remove one analysis from a case of the execution batch.
+
+### HLFR-00131 Disable cases
+The execute panel must let the user disable cases of the execution batch without removing them.
 
 ### HLFR-00107 Columns of the execution batch
 The execution batch must show in separate columns the description of each case, whether its SISO matrix was created and whether its PNG files were created.
 
 ### HLFR-00099 State of the cases
-The execute panel must show each case with a yellow background while it waits for the execution, a light green one when it is done and a light red one when it failed.
+The execute panel must show each case with a yellow background while it waits for the execution, a light green one when it is done, a light red one when it failed and a light grey one while it is disabled.
 
 ## Execution
 
@@ -343,17 +352,26 @@ The execute panel must let the user cancel the execution with a cancel button.
 ### HLFR-00104 Execution that can't start
 When the user clicks the play button while the execution can't start, the app must say why.
 
+### HLFR-00136 Files of earlier executions
+When the user clicks the play button while the output folder has files of earlier executions, the app must ask whether to clear them or to keep them.
+
+### HLFR-00137 Files kept for the reuse
+While the reuse is ticked, the question about the files of earlier executions must offer to keep only the SISO matrices that will be reused or to keep all the files.
+
 ### HLFR-00105 Failed case
 When a case fails, the app must go on with the next one.
 
-### HLFR-00106 Choices during the execution
-While the execution runs, the app must keep the batches, the output folder and the options from being changed.
+### HLFR-00132 Disabled cases
+The execution must skip the disabled cases.
 
-### HLFR-00110 Document of the execution
-The app must start the execution only when the PDF document, the Word document or both are ticked.
+### HLFR-00106 Choices during the execution
+While the execution runs, the app must keep the filter set, the analysis set, the execution batch, the output folder and the options from being changed.
+
+### HLFR-00110 DELETED
+DELETED
 
 ### HLFR-00111 Files without their option
-After the documents are created, the app must delete the SISO matrices and the PNG files whose options are unticked.
+The execution must save the PNG files and the analysis data only when their options are ticked.
 
 ### HLFR-00120 Execution progress
 The app must show a progress window while the execution runs.
@@ -365,6 +383,9 @@ The execution must take the SISO matrix of each case from the method `get_siso_m
 
 ### HLFR-00113 Subfolder of a case
 The execution must save the files of each case in a subfolder of its own inside the output folder.
+
+### HLFR-00134 Date of the files
+The name of each file that the execution creates must end with the date and the time of its creation.
 
 ### HLFR-00114 SISO matrix file
 The execution must save the SISO matrix of each case in a `.mat` file, as the cell matrix that the method returned.
@@ -381,8 +402,43 @@ The execute panel must let the user reuse the SISO matrices that are saved in th
 ### HLFR-00117 Matching SISO matrix
 The app must reuse a saved SISO matrix only when it matches the case at the level that the user chose.
 
+### HLFR-00135 Most recent SISO matrix
+When several saved SISO matrices match a case, the app must reuse the one with the most recent date in its name.
+
 ### HLFR-00118 Match levels
 The execute panel must let the user choose the level of the match: high, medium or low.
+
+## Results of the analyses
+
+### HLFR-00121 Analyses run
+The execution must run the analyses of each case for every linear model of its SISO matrix.
+
+### HLFR-00122 Partial KPI matrix
+The execution must save a partial KPI matrix for each SISO matrix in a `.mat` file.
+
+### HLFR-00123 Cells of the partial KPI matrix
+The partial KPI matrix must have the linear models in its first column, each SISO system name followed by the analysis name in its first row and the KPIs in the other cells.
+
+### HLFR-00138 Subindex
+The file of the partial KPI matrix must also hold a cell matrix named `subindex`, in the format of the index, with only the linear models that the execution analysed.
+
+### HLFR-00124 Margin KPIs
+The KPIs of the Bode and Nichols analyses of a broken loop SISO system must be the lowest gain margin, the lowest phase margin, their frequencies and whether the curve enters the safe margins diamond.
+
+### HLFR-00125 Step KPIs
+The KPIs of the step input analysis must be the overshoot in percent, the time to double and the rise time.
+
+### HLFR-00126 Safe margins diamond
+The safe margins diamond must have its corners 6 dB above and below the critical point and 45 deg to each side of it.
+
+### HLFR-00127 Look of the plots
+The plots of the analyses must look like those of MATLAB.
+
+### HLFR-00128 Plot of an analysis
+Each plot must show one analysis of one SISO system with the curves of all the linear models of the case.
+
+### HLFR-00129 Analysis data file
+The execution must save the time and frequency responses of each SISO matrix in a `.mat` file that pitangas_plot can open.
 
 ## Last folders
 

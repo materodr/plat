@@ -1,8 +1,11 @@
 """The execute panel, on the right of the main window."""
 
-from PyQt6.QtCore import Qt
+import functools
+
+from PyQt6.QtCore import QFile, Qt
 from PyQt6.QtWidgets import (
-    QCheckBox, QHBoxLayout, QLabel, QRadioButton, QStackedWidget, QWidget)
+    QCheckBox, QHBoxLayout, QLabel, QMessageBox, QRadioButton,
+    QStackedWidget, QTreeWidgetItem, QWidget)
 
 from model.execution import ExecutionState
 from model.session import (
@@ -19,10 +22,8 @@ from view.widgets import ElidedLabel, add_remove_menu, titled_label
 NO_FOLDER_STR = "No output folder chosen"
 # LLFR-00262: the field of ExecutionOptions of each option, with its text.
 OPTION_TUPLE = (
-    ("saves_siso_matrix_b", "Save the SISO matrix"),
-    ("saves_plots_b", "Save each analysis plot as a PNG file"),
-    ("creates_pdf_b", "Create a PDF document at the end"),
-    ("creates_word_b", "Create a Word document at the end"))
+    ("saves_plots_b", "Save PNG files"),
+    ("saves_data_b", "Save the analysis data"))
 
 # LLFR-00322, LLFR-00323: each level with its text and its tip.
 LEVEL_TUPLE = (
@@ -65,6 +66,8 @@ class ExecutePanel(SidePanel):
         Outputs: none.
         """
         super().__init__("execute_panel", "Execute")
+        # The line of the levels needs it.
+        self.setMinimumWidth(theme.EXECUTE_MINIMUM_WIDTH_I)
         self.controller = None
         self.is_running_b = False
         self.panel_layout.setSpacing(theme.BLOCK_SPACING_I)
@@ -100,12 +103,20 @@ class ExecutePanel(SidePanel):
                                                  "section_title"))
         self.option_box_dict = {}
         for field_str, text_str in OPTION_TUPLE:
-            option_box = QCheckBox(text_str)
+            option_box = aligned_box(text_str)
             option_box.toggled.connect(
                 lambda is_ticked_b, name_str=field_str:
                 self.controller.set_option(name_str, is_ticked_b))
             self.option_box_dict[field_str] = option_box
             self.panel_layout.addWidget(option_box)
+        # LLFR-00315: it saves the time of creating them again.
+        self.reuse_box = aligned_box("Reuse the saved SISO matrices")
+        self.reuse_box.setToolTip(
+            "Reuse the saved SISO matrices that match the cases.\n"
+            "Play then creates only the others.")
+        self.reuse_box.toggled.connect(
+            lambda is_ticked_b: self.controller.set_reuse(is_ticked_b))
+        self.panel_layout.addWidget(self.reuse_box)
         level_layout = QHBoxLayout()
         level_layout.setSpacing(theme.LEVEL_SPACING_I)
         level_layout.addWidget(QLabel("Reuse match level:"))
@@ -137,17 +148,10 @@ class ExecutePanel(SidePanel):
         self.cancel_button = small_icon_button(
             "cancel", "Cancel", "Cancel the execution",
             lambda: self.controller.cancel_execution())
-        # LLFR-00315: it saves the time of creating them again.
-        self.reuse_box = QCheckBox("Reuse")
-        self.reuse_box.setToolTip(
-            "Reuse the saved SISO matrices that match the cases.\n"
-            "Play then creates only the others.")
-        self.reuse_box.toggled.connect(
-            lambda is_ticked_b: self.controller.set_reuse(is_ticked_b))
-        # LLFR-00280: the icons of the batches.
+        # LLFR-00280: the icons of the sets.
         self.add_button = small_icon_button(
             "add", "Add cases",
-            "Add the cases that the filter batch and the analysis batch "
+            "Add the cases that the filter set and the analysis set "
             "form", lambda: self.controller.add_cases())
         self.remove_button = small_icon_button(
             "remove", "Remove", "Remove the selected cases",
@@ -159,8 +163,6 @@ class ExecutePanel(SidePanel):
                        self.cancel_button):
             title_layout.addWidget(button)
         title_layout.addSpacing(theme.EXECUTION_SPACING_I)
-        title_layout.addWidget(self.reuse_box)
-        title_layout.addSpacing(theme.EXECUTION_SPACING_I)
         title_layout.addWidget(self.add_button)
         title_layout.addWidget(self.remove_button)
         self.panel_layout.addLayout(title_layout)
@@ -169,7 +171,10 @@ class ExecutePanel(SidePanel):
         self.case_tree.itemSelectionChanged.connect(
             self.show_remove_button)
         add_remove_menu(self.case_tree, self.remove_selected,
-                        self.case_tree.is_block_selected)
+                        self.case_tree.is_block_selected,
+                        self.menu_actions,
+                        lambda item: "Remove case" if item.parent()
+                        else "Remove")
         self.show_remove_button()
         # LLFR-00268: a text takes the place of an empty list.
         self.message_label = titled_label("", "hint")
@@ -187,6 +192,44 @@ class ExecutePanel(SidePanel):
         """
         self.controller.remove_cases(
             self.case_tree.selected_positions())
+
+    def menu_actions(self, item: QTreeWidgetItem) -> list:
+        """List what the menu does besides removing (LLFR-00401).
+
+        Inputs:
+            item: the line under the mouse.
+        Outputs: tuples (text, function without inputs).
+        """
+        action_list = self.disable_actions()
+        case_item = item.parent()
+        if case_item is not None:
+            case_i = self.case_tree.indexOfTopLevelItem(case_item)
+            analysis_i = case_item.indexOfChild(item)
+            case = list(self.case_tree.progress_dict)[case_i]
+            element = case.analysis_tuple[analysis_i]
+            # LLFR-00405: the user sees which one leaves.
+            action_list.insert(0, (
+                f"Remove {element.siso_name_str}, "
+                f"{element.analysis_name_str}", functools.partial(
+                    self.controller.remove_analysis, case_i, analysis_i)))
+        return action_list
+
+    def disable_actions(self) -> list:
+        """List how the menu disables and enables (LLFR-00394).
+
+        Inputs: none.
+        Outputs: tuples (text, function without inputs), for the selected
+            cases (LLFR-00395).
+        """
+        position_list = self.case_tree.selected_positions()
+        disabled_set = {
+            position_i in self.case_tree.disabled_positions()
+            for position_i in position_list}
+        return [(text_str, functools.partial(
+            self.controller.disable_cases, position_list, is_disabled_b))
+            for text_str, is_disabled_b in (("Disable", True),
+                                            ("Enable", False))
+            if (not is_disabled_b) in disabled_set]
 
     def show_remove_button(self) -> None:
         """Enable the button while something is selected (LLFR-00281).
@@ -244,11 +287,25 @@ class ExecutePanel(SidePanel):
         self.cancel_button.setEnabled(state.is_running_b
                                       or state.is_stopped_b)
         self.case_tree.show_cases(state.progress_dict,
-                                  state.model_count_dict)
+                                  state.model_count_dict,
+                                  session.options.saves_plots_b,
+                                  session.disabled_case_tuple)
         self.show_remove_button()
         self.message_label.setText(empty_text(session, state.can_add_b))
         self.case_stack.setCurrentIndex(
             0 if state.progress_dict else 1)
+
+
+def aligned_box(text_str: str) -> QCheckBox:
+    """Create a tick box in line with the titles (LLFR-00389).
+
+    Inputs:
+        text_str: its text.
+    Outputs: the tick box. macOS would put it 2 pixels to the left.
+    """
+    tick_box = QCheckBox(text_str)
+    tick_box.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
+    return tick_box
 
 
 def empty_text(session: Session, can_add_b: bool) -> str:
@@ -256,18 +313,18 @@ def empty_text(session: Session, can_add_b: bool) -> str:
 
     Inputs:
         session: the current session.
-        can_add_b: True when the batches form a case.
+        can_add_b: True when the sets form a case.
     Outputs: the text shown while there is no case.
     """
     if can_add_b:
-        return "Press + to add the cases that the two batches form."
-    missing_list = [name_str for name_str, batch_tuple in (
-        ("filter batch", session.filter_batch_tuple),
-        ("analysis batch", session.analysis_batch_tuple))
-        if not batch_tuple]
+        return "Press + to add the cases that the two sets form."
+    missing_list = [name_str for name_str, set_tuple in (
+        ("filter set", session.filter_set_tuple),
+        ("analysis set", session.analysis_set_tuple))
+        if not set_tuple]
     if missing_list:
         return f"Add elements to the {' and to the '.join(missing_list)}."
-    return "No element of the filter batch has a ticked configuration."
+    return "No element of the filter set has a ticked configuration."
 
 
 class ExecuteView(FileDialogs):
@@ -314,6 +371,51 @@ class ExecuteView(FileDialogs):
             self.progress_window.close()
             self.progress_window.deleteLater()
             self.progress_window = None
+
+    def ask_old_files(self, clear_count_i: int, reused_count_i) -> str:
+        """Ask what to do with the old files (HLFR-00136, LLFR-00415).
+
+        Inputs:
+            clear_count_i: how many files would be cleared.
+            reused_count_i: how many SISO matrices will be reused, or None
+                while the reuse is unticked (HLFR-00137).
+        Outputs: "clear", "keep" or "cancel" (LLFR-00411).
+        """
+        message_box = QMessageBox(self.parent_widget)
+        message_box.setIcon(QMessageBox.Icon.Question)
+        message_box.setWindowTitle("Files of earlier executions")
+        message_box.setText("Clear the files of earlier executions?")
+        text_str = (f"The output folder has {clear_count_i} file(s) of "
+                    "earlier executions: SISO matrices, KPI matrices, "
+                    "analysis data and PNG files.")
+        clear_str, keep_str = "Clear", "Keep"
+        if reused_count_i is not None:
+            text_str = (f"{reused_count_i} saved SISO matrix file(s) will be "
+                        f"reused. The output folder has {clear_count_i} "
+                        "other file(s) of earlier executions.")
+            clear_str, keep_str = "Keep only the reused", "Keep all"
+        message_box.setInformativeText(
+            f"{text_str}\n\nCleared files go to the trash.")
+        clear_button = message_box.addButton(
+            clear_str, QMessageBox.ButtonRole.DestructiveRole)
+        keep_button = message_box.addButton(
+            keep_str, QMessageBox.ButtonRole.AcceptRole)
+        message_box.addButton(QMessageBox.StandardButton.Cancel)
+        # The return key never clears anything.
+        message_box.setDefaultButton(keep_button)
+        message_box.exec()
+        return {clear_button: "clear", keep_button: "keep"}.get(
+            message_box.clickedButton(), "cancel")
+
+    def move_to_trash(self, path_list: list) -> list:
+        """Move files to the trash (LLFR-00409, LLFR-00414).
+
+        Inputs:
+            path_list: their paths.
+        Outputs: the paths of those that couldn't be moved.
+        """
+        return [path_str for path_str in path_list
+                if not QFile(path_str).moveToTrash()]
 
     def ask_output_folder(self) -> str:
         """Ask for the output folder (LLFR-00258).

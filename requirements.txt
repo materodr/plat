@@ -2,4 +2,5 @@
 # current set is clearly not enough).
 PyQt6>=6.5          # user interface (COR-00021)
 numpy>=1.26         # cells of the MAT files
-scipy>=1.11         # reading and writing of MAT files (HLFR-00013)
+scipy>=1.11         # MAT files (HLFR-00013) and linear systems (HLFR-00121)
+matplotlib>=3.8     # plots of the analyses, as PNG files (HLFR-00127)

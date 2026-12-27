@@ -47,8 +47,8 @@ class AnalysisList(ChoiceList):
         super().startDrag(Qt.DropAction.CopyAction)
 
 
-class AnalysisBatchList(ChoiceList):
-    """The analysis batch, on which the user drops analyses.
+class AnalysisSetList(ChoiceList):
+    """The analysis set, on which the user drops analyses.
 
     Inputs:
         source_list: the only list whose items it accepts.

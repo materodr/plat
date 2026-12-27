@@ -49,29 +49,29 @@ class ExecutePanelTest(unittest.TestCase):
         self.window.may_close = None
         self.window.close()
 
-    def use_batches(self, filter_batch_tuple: tuple,
-                    analysis_batch_tuple: tuple = ANALYSIS_TUPLE) -> None:
-        """Change the batches as the other panels do.
+    def use_sets(self, filter_set_tuple: tuple,
+                 analysis_set_tuple: tuple = ANALYSIS_TUPLE) -> None:
+        """Change the sets as the other panels do.
 
         Inputs:
-            filter_batch_tuple, analysis_batch_tuple: the new batches.
+            filter_set_tuple, analysis_set_tuple: the new sets.
         Outputs: none.
         """
         self.session_controller.change_session(dataclasses.replace(
             self.session_controller.session,
-            filter_batch_tuple=filter_batch_tuple,
-            analysis_batch_tuple=analysis_batch_tuple))
+            filter_set_tuple=filter_set_tuple,
+            analysis_set_tuple=analysis_set_tuple))
         self.application.processEvents()
 
-    def add_batches(self, filter_batch_tuple: tuple,
-                    analysis_batch_tuple: tuple = ANALYSIS_TUPLE) -> None:
-        """Change the batches and click the add button.
+    def add_sets(self, filter_set_tuple: tuple,
+                 analysis_set_tuple: tuple = ANALYSIS_TUPLE) -> None:
+        """Change the sets and click the add button.
 
         Inputs:
-            filter_batch_tuple, analysis_batch_tuple: the new batches.
+            filter_set_tuple, analysis_set_tuple: the new sets.
         Outputs: none.
         """
-        self.use_batches(filter_batch_tuple, analysis_batch_tuple)
+        self.use_sets(filter_set_tuple, analysis_set_tuple)
         self.panel.add_button.click()
         self.application.processEvents()
 
@@ -106,29 +106,36 @@ class ExecutePanelTest(unittest.TestCase):
             int(tree.visualItemRect(item).center().y() * ratio_f)).name()
 
     @covers("LLFR-00256", "LLFR-00257", "LLFR-00258", "LLFR-00259",
-            "LLFR-00261", "LLFR-00262")
+            "LLFR-00261", "LLFR-00262", "LLFR-00389")
     def test_the_blocks_at_the_start(self) -> None:
         """Title, output folder, options and cases, with lines.
 
         Inputs: none.
         Outputs: none.
         """
-        from PyQt6.QtCore import QPoint
+        from PyQt6.QtCore import QPoint, Qt
         from PyQt6.QtWidgets import QFrame
         panel = self.panel
         self.assertEqual(panel.title_label.text(), "Execute")
         line_list = panel.findChildren(QFrame, "thin_line")
-        box_list = list(panel.option_box_dict.values())
+        box_list = [*panel.option_box_dict.values(), panel.reuse_box]
         widget_list = [panel.title_label, panel.folder_button, line_list[0],
                        *box_list, line_list[1], panel.case_stack]
         y_list = [widget.mapTo(panel, QPoint(0, 0)).y()
                   for widget in widget_list]
         self.assertEqual(len(line_list), 2)
         self.assertEqual(y_list, sorted(y_list))
-        for box, word_str in zip(box_list, ("SISO", "PNG", "PDF", "Word")):
+        for box, word_str in zip(box_list, ("PNG", "data", "Reuse")):
             self.assertIn(word_str, box.text())
             self.assertFalse(box.isChecked())
-        self.assertEqual(len(box_list), 4)
+        self.assertEqual(len(box_list), 3)
+        left_i = panel.title_label.x()
+        for widget in (panel.folder_button, *box_list):
+            self.assertEqual(widget.x(), left_i)
+            # macOS would move only the tick boxes.
+            if widget in box_list:
+                self.assertTrue(widget.testAttribute(
+                    Qt.WidgetAttribute.WA_LayoutUsesWidgetRect))
         self.assertEqual(panel.folder_button.text(), "")
         self.assertIn("Output folder", panel.folder_button.toolTip())
         self.assertIn("No output folder", panel.folder_label.full_text_str)
@@ -148,7 +155,7 @@ class ExecutePanelTest(unittest.TestCase):
         for box in self.panel.option_box_dict.values():
             box.click()
         self.assertEqual(self.session_controller.session.options,
-                         ExecutionOptions(True, True, True, True))
+                         ExecutionOptions(True, True))
         self.session_controller.change_session(Session())
         self.assertFalse(any(box.isChecked() for box
                              in self.panel.option_box_dict.values()))
@@ -160,7 +167,7 @@ class ExecutePanelTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        self.add_batches((FILTERED_CHOICE, PLAIN_CHOICE))
+        self.add_sets((FILTERED_CHOICE, PLAIN_CHOICE))
         tree = self.panel.case_tree
         self.assertIs(self.panel.case_stack.currentWidget(), tree)
         item_list = [tree.topLevelItem(row_i)
@@ -175,7 +182,7 @@ class ExecutePanelTest(unittest.TestCase):
                               for row_i in range(item.childCount())],
                              ["BL, Bode", "BL, Nichols"])
         item_list[1].setExpanded(False)
-        self.add_batches((PLAIN_CHOICE,), ANALYSIS_TUPLE + (
+        self.add_sets((PLAIN_CHOICE,), ANALYSIS_TUPLE + (
             AnalysisElement("/x/b.m", "BL", "Bode"),))
         self.assertEqual(tree.topLevelItemCount(), 4)
         self.assertEqual(tree.topLevelItem(3).child(2).text(0),
@@ -190,7 +197,7 @@ class ExecutePanelTest(unittest.TestCase):
         Outputs: none.
         """
         from view import theme
-        self.add_batches((FILTERED_CHOICE, PLAIN_CHOICE))
+        self.add_sets((FILTERED_CHOICE, PLAIN_CHOICE))
         done, failed, _ = self.controller.progress_dict
         self.controller.set_progress(
             done, CaseProgress(DONE_STR, True, True))
@@ -213,7 +220,7 @@ class ExecutePanelTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        self.add_batches((PLAIN_CHOICE,))
+        self.add_sets((PLAIN_CHOICE,))
         tree = self.panel.case_tree
         self.assertEqual([tree.headerItem().text(column_i)
                           for column_i in range(tree.columnCount())],
@@ -230,7 +237,7 @@ class ExecutePanelTest(unittest.TestCase):
 
     @covers("LLFR-00279", "LLFR-00280", "LLFR-00281", "LLFR-00282")
     def test_the_user_adds_and_removes(self) -> None:
-        """The buttons follow the batches and the selection.
+        """The buttons follow the sets and the selection.
 
         Inputs: none.
         Outputs: none.
@@ -242,7 +249,7 @@ class ExecutePanelTest(unittest.TestCase):
         for button in (panel.add_button, panel.remove_button):
             self.assertEqual(button.text(), "")
             self.assertTrue(button.toolTip())
-        self.add_batches((FILTERED_CHOICE, PLAIN_CHOICE))
+        self.add_sets((FILTERED_CHOICE, PLAIN_CHOICE))
         self.assertTrue(panel.add_button.isEnabled())
         tree = panel.case_tree
         self.click(tree.topLevelItem(0).child(1))
@@ -267,7 +274,7 @@ class ExecutePanelTest(unittest.TestCase):
         """
         from PyQt6.QtCore import QPoint, Qt
         from view.widgets import remove_menu
-        self.add_batches((FILTERED_CHOICE, PLAIN_CHOICE))
+        self.add_sets((FILTERED_CHOICE, PLAIN_CHOICE))
         tree = self.panel.case_tree
         right = Qt.MouseButton.RightButton
         self.click(tree.topLevelItem(0))
@@ -281,26 +288,138 @@ class ExecutePanelTest(unittest.TestCase):
                                self.panel.remove_selected,
                                tree.is_block_selected)
             self.assertEqual(tree.selected_positions(), position_list)
-        menu.actions()[0].trigger()
+        menu.actions()[-1].trigger()
         self.assertEqual(len(self.controller.progress_dict), 2)
         self.assertIsNone(remove_menu(
             tree, QPoint(5, tree.viewport().height() - 2), None, None))
 
+    @covers("LLFR-00401", "LLFR-00402", "LLFR-00403", "LLFR-00404",
+            "LLFR-00405")
+    def test_an_analysis_leaves_its_case(self) -> None:
+        """Only the clicked one, also when other cases are selected.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtWidgets import QMenu
+        self.add_sets((FILTERED_CHOICE, PLAIN_CHOICE))
+        tree = self.panel.case_tree
+        first, second, third = self.session_controller.session.case_tuple
+        self.controller.set_progress(second, CaseProgress(DONE_STR))
+        self.controller.set_progress(third, CaseProgress(DONE_STR))
+        self.controller.disable_cases([1], True)
+
+        def texts_of(item) -> list:
+            """Open the menu of a line and list its options.
+
+            Inputs:
+                item: the line.
+            Outputs: the actions of the menu, which is closed.
+            """
+            tree.customContextMenuRequested.emit(
+                tree.visualItemRect(item).center())
+            menu = tree.findChildren(QMenu)[-1]
+            action_list = menu.actions()
+            text_list = [action.text() for action in action_list]
+            if item.parent() is not None:
+                action_list[0].trigger()
+            menu.close()
+            return text_list
+
+        self.assertEqual(texts_of(tree.topLevelItem(1)),
+                         ["Enable", "Remove"])
+        tree.selectAll()
+        self.assertEqual(
+            texts_of(tree.topLevelItem(1).child(1)),
+            [f"Remove {second.analysis_tuple[1].siso_name_str}, "
+             f"{second.analysis_tuple[1].analysis_name_str}",
+             "Disable", "Enable", "Remove case"])
+        kept_tuple = (second.analysis_tuple[:1] + second.analysis_tuple[2:])
+        changed = dataclasses.replace(second, analysis_tuple=kept_tuple)
+        session = self.session_controller.session
+        self.assertEqual(session.case_tuple, (first, changed, third))
+        self.assertEqual(session.disabled_case_tuple, (changed,))
+        self.assertEqual(session.analysis_set_tuple, ANALYSIS_TUPLE)
+        self.assertEqual(
+            [progress.state_str for progress
+             in self.controller.progress_dict.values()],
+            [WAITING_STR, WAITING_STR, DONE_STR])
+        # The last analysis takes the case with it.
+        for _ in kept_tuple:
+            self.assertEqual(self.session_controller.session.case_tuple[2],
+                             third)
+            texts_of(tree.topLevelItem(1).child(0))
+        self.assertEqual(self.session_controller.session.case_tuple,
+                         (first, third))
+
+    @covers("LLFR-00394", "LLFR-00395", "LLFR-00396")
+    def test_the_disabled_cases(self) -> None:
+        """The menu disables and enables; grey hides only the state.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QMenu
+        from view import theme
+        self.add_sets((FILTERED_CHOICE, PLAIN_CHOICE))
+        tree = self.panel.case_tree
+        case = self.session_controller.session.case_tuple[0]
+        self.controller.set_progress(case, CaseProgress(DONE_STR))
+
+        def choose(text_str: str, name_list: list) -> None:
+            """Click an option of the menu of the first case.
+
+            Inputs:
+                text_str: its text.
+                name_list: the texts that the menu must have.
+            Outputs: none.
+            """
+            tree.customContextMenuRequested.emit(
+                tree.visualItemRect(tree.topLevelItem(0)).center())
+            menu = tree.findChildren(QMenu)[-1]
+            self.assertEqual([action.text() for action in menu.actions()],
+                             name_list)
+            menu.actions()[name_list.index(text_str)].trigger()
+            menu.close()
+            tree.clearSelection()
+
+        choose("Disable", ["Disable", "Remove"])
+        self.assertEqual(
+            self.session_controller.session.disabled_case_tuple, (case,))
+        for item in (tree.topLevelItem(0), tree.topLevelItem(0).child(0)):
+            self.assertEqual(self.row_color(item),
+                             theme.DISABLED_CASE_COLOR_STR)
+        self.assertIn("Disabled", tree.topLevelItem(0).toolTip(0))
+        self.assertNotEqual(self.row_color(tree.topLevelItem(1)),
+                            theme.DISABLED_CASE_COLOR_STR)
+        choose("Enable", ["Enable", "Remove"])
+        self.assertEqual(self.row_color(tree.topLevelItem(0)),
+                         theme.DONE_COLOR_STR)
+        # Both options when the selected cases differ.
+        self.controller.disable_cases([1], True)
+        self.click(tree.topLevelItem(0))
+        self.click(tree.topLevelItem(1),
+                   Qt.KeyboardModifier.ControlModifier)
+        choose("Enable", ["Disable", "Enable", "Remove"])
+        self.assertEqual(
+            self.session_controller.session.disabled_case_tuple, ())
+
     @covers("LLFR-00283", "LLFR-00284")
-    def test_the_right_button_on_both_batches(self) -> None:
+    def test_the_right_button_on_both_sets(self) -> None:
         """The menu opens and removes only the line that was clicked.
 
         Inputs: none.
         Outputs: none.
         """
         from PyQt6.QtWidgets import QMenu
-        self.use_batches((FILTERED_CHOICE, PLAIN_CHOICE))
+        self.use_sets((FILTERED_CHOICE, PLAIN_CHOICE))
         for list_widget, field_str, kept_tuple in (
-                (self.window.filtering_panel.batch_list,
-                 "filter_batch_tuple", (FILTERED_CHOICE,)),
-                (self.window.analysis_panel.batch_list,
-                 "analysis_batch_tuple", ANALYSIS_TUPLE[:1])):
-            with self.subTest(batch=field_str):
+                (self.window.filtering_panel.filter_set_list,
+                 "filter_set_tuple", (FILTERED_CHOICE,)),
+                (self.window.analysis_panel.analysis_set_list,
+                 "analysis_set_tuple", ANALYSIS_TUPLE[:1])):
+            with self.subTest(set=field_str):
                 list_widget.item(0).setSelected(True)
                 list_widget.customContextMenuRequested.emit(
                     list_widget.visualItemRect(list_widget.item(1)).center())
@@ -350,7 +469,7 @@ class ExecutePanelTest(unittest.TestCase):
         """
         from PyQt6.QtCore import Qt
         panel, top_panel = self.panel, self.window.top_panel
-        self.add_batches((FILTERED_CHOICE,))
+        self.add_sets((FILTERED_CHOICE,))
         self.session_controller.change_session(dataclasses.replace(
             self.session_controller.session, output_folder_path_str="/x"))
         self.click(panel.case_tree.topLevelItem(0))
@@ -364,7 +483,7 @@ class ExecutePanelTest(unittest.TestCase):
         self.assertTrue(all(widget.isEnabled() for widget in widget_list))
         self.controller.matlab_controller = mock.Mock()
         self.controller.view.run_in_background = mock.Mock()
-        with mock.patch.object(self.controller, "may_replace",
+        with mock.patch.object(self.controller, "settle_old_files",
                                return_value=True):
             panel.play_button.click()
         item = panel.case_tree.topLevelItem(0)
@@ -386,6 +505,48 @@ class ExecutePanelTest(unittest.TestCase):
         panel.cancel_button.click()
         self.assertFalse(panel.cancel_button.isEnabled())
 
+    @covers("LLFR-00411", "LLFR-00415")
+    def test_the_question_about_the_old_files(self) -> None:
+        """Its buttons follow the reuse, and a return key keeps all.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtWidgets import QMessageBox
+        view = self.controller.view
+        for reused_i, button_str, answer_str in (
+                (None, "Clear", "clear"), (None, "Keep", "keep"),
+                (2, "Keep only the reused", "clear"),
+                (2, "Keep all", "keep"), (2, "Cancel", "cancel")):
+
+            def answer(message_box) -> int:
+                """Click a button in the place of the user.
+
+                Inputs:
+                    message_box: the question.
+                Outputs: 0, which nobody reads.
+                """
+                self.assertIn("7", message_box.informativeText())
+                self.assertIn("Keep", message_box.defaultButton().text())
+                next(button for button in message_box.buttons()
+                     if button.text().replace("&", "") == button_str).click()
+                return 0
+
+            with mock.patch.object(QMessageBox, "exec", answer):
+                self.assertEqual(view.ask_old_files(7, reused_i), answer_str)
+
+    @covers("LLFR-00409", "LLFR-00414")
+    def test_the_trash(self) -> None:
+        """What can't be moved is given back.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        with mock.patch("view.execute_panel.QFile") as file_mock:
+            file_mock.return_value.moveToTrash.side_effect = [True, False]
+            self.assertEqual(self.controller.view.move_to_trash(
+                ["/x/a.mat", "/x/b.mat"]), ["/x/b.mat"])
+
     def running_window(self, count_i: int = 10):
         """Show an execution whose second case of three runs.
 
@@ -393,7 +554,7 @@ class ExecutePanelTest(unittest.TestCase):
             count_i: the number of linear models of each case, or None.
         Outputs: the progress window.
         """
-        self.add_batches((FILTERED_CHOICE, PLAIN_CHOICE), (
+        self.add_sets((FILTERED_CHOICE, PLAIN_CHOICE), (
             *ANALYSIS_TUPLE, AnalysisElement("/x/b.m", "BL", "Bode")))
         controller = self.controller
         controller.matlab_controller = mock.Mock()
@@ -406,13 +567,15 @@ class ExecutePanelTest(unittest.TestCase):
         self.application.processEvents()
         return controller.view.progress_window
 
-    @covers("LLFR-00336", "LLFR-00337", "LLFR-00340", "LLFR-00341")
+    @covers("LLFR-00336", "LLFR-00337", "LLFR-00338", "LLFR-00340",
+            "LLFR-00341", "LLFR-00423")
     def test_the_progress_window(self) -> None:
         """The models of a case count at its end, once for each manager.
 
         Inputs: none.
         Outputs: none.
         """
+        from view import theme
         self.assertIsNone(self.controller.view.progress_window)
         window = self.running_window()
         self.assertTrue(window.isVisible())
@@ -426,10 +589,19 @@ class ExecutePanelTest(unittest.TestCase):
         self.assertEqual(window.case_label.full_text_str,
                          "Case 2 of 3, 10 linear models: "
                          "EnvFilter_b_flap10")
-        self.assertLess(window.matrix_bar.y(), window.plot_bar.y())
-        self.assertLess(window.plot_bar.y(), window.document_bar.y())
-        for label in (window.plot_label, window.document_label):
-            self.assertEqual(label.text(), "Not available yet")
+        self.assertLess(window.matrix_bar.y(), window.analysis_bar.y())
+        self.assertEqual(window.analysis_label.text(),
+                         "20 of 60 linear models")
+        self.assertEqual((window.analysis_bar.value(),
+                          window.analysis_bar.maximum()), (20, 60))
+        # LLFR-00423: green at the left, where it is done.
+        image = window.matrix_bar.grab().toImage()
+        color_list = [
+            image.pixelColor(int(image.width() * part_f),
+                             image.height() // 2).name()
+            for part_f in (0.1, 0.3, 0.4)]
+        self.assertEqual(color_list, [theme.PROGRESS_COLOR_STR] * 2
+                         + [theme.BUTTON_PRESSED_COLOR_STR])
         window.start_time_s -= 75
         window.show_time()
         self.assertEqual(window.time_label.text(), "Time: 1:15")
@@ -469,7 +641,7 @@ class ExecutePanelTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        self.add_batches((PLAIN_CHOICE,))
+        self.add_sets((PLAIN_CHOICE,))
         item = self.panel.case_tree.topLevelItem(0)
         self.assertEqual(item.text(1), "–")
         case, = self.controller.progress_dict
@@ -518,7 +690,9 @@ class ExecutePanelTest(unittest.TestCase):
                          "low")
         self.session_controller.change_session(Session())
         self.assertTrue(level_list[0].isChecked())
-        self.assertEqual(panel.reuse_box.text(), "Reuse")
+        self.assertEqual(panel.reuse_box.text(),
+                         "Reuse the saved SISO matrices")
+        self.assertLess(panel.reuse_box.y(), level_list[0].y())
         self.assertTrue(panel.reuse_box.toolTip())
         self.assertFalse(panel.reuse_box.isChecked())
         panel.reuse_box.click()
@@ -534,7 +708,7 @@ class ExecutePanelTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        self.add_batches((PLAIN_CHOICE,))
+        self.add_sets((PLAIN_CHOICE,))
         case, = self.controller.progress_dict
         self.controller.set_progress(case, CaseProgress(
             FAILED_STR, problem_str="No linear model passes."))
@@ -543,22 +717,22 @@ class ExecutePanelTest(unittest.TestCase):
 
     @covers("LLFR-00268")
     def test_the_text_without_cases(self) -> None:
-        """It says which batch is empty or that nothing is ticked.
+        """It says which set is empty or that nothing is ticked.
 
         Inputs: none.
         Outputs: none.
         """
         label = self.panel.message_label
         unticked_choice = FilterChoice("/m", "/i.mat", "/e.mat")
-        for batch_tuple, word_list in (
-                (((), ()), ["filter batch", "analysis batch"]),
-                (((PLAIN_CHOICE,), ()), ["analysis batch"]),
-                (((), ANALYSIS_TUPLE), ["filter batch"]),
+        for set_tuple, word_list in (
+                (((), ()), ["filter set", "analysis set"]),
+                (((PLAIN_CHOICE,), ()), ["analysis set"]),
+                (((), ANALYSIS_TUPLE), ["filter set"]),
                 (((unticked_choice,), ANALYSIS_TUPLE),
                  ["ticked configuration"]),
                 (((PLAIN_CHOICE,), ANALYSIS_TUPLE), ["Press +"])):
             with self.subTest(words=word_list):
-                self.use_batches(*batch_tuple)
+                self.use_sets(*set_tuple)
                 self.assertIs(self.panel.case_stack.currentWidget(),
                               label)
                 for word_str in word_list:

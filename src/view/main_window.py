@@ -1,4 +1,4 @@
-"""The main window, with its four panels."""
+"""The main window, with its five panels."""
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QCloseEvent
@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
 
 from view import theme
 from view.analysis_panel import AnalysisPanel
+from view.documentation_panel import DocumentationPanel
 from view.execute_panel import ExecutePanel
 from view.filtering_panel import FilteringPanel
 from view.panel_splitter import PanelSplitter
@@ -16,8 +17,8 @@ class MainWindow(QMainWindow):
     """The window of the app.
 
     Attributes:
-        top_panel, filtering_panel, analysis_panel, execute_panel: the
-            panels.
+        top_panel, filtering_panel, analysis_panel, execute_panel,
+            documentation_panel: the panels.
         may_close: a function without inputs that returns True when the
             window can close. The app sets it to the question about
             unsaved changes (LLFR-00011).
@@ -41,6 +42,7 @@ class MainWindow(QMainWindow):
         self.filtering_panel = FilteringPanel()
         self.analysis_panel = AnalysisPanel()
         self.execute_panel = ExecutePanel()
+        self.documentation_panel = DocumentationPanel()
         # LLFR-00002: the side panels, from left to right, share the space
         # below the top panel.
         self.side_splitter = PanelSplitter(Qt.Orientation.Horizontal)
@@ -49,6 +51,7 @@ class MainWindow(QMainWindow):
         self.side_splitter.addWidget(self.filtering_panel)
         self.side_splitter.addWidget(self.analysis_panel)
         self.side_splitter.addWidget(self.execute_panel)
+        self.side_splitter.addWidget(self.documentation_panel)
         # LLFR-00170: Qt shares the width in proportion to these sizes.
         self.side_splitter.setSizes([
             theme.WINDOW_WIDTH_I * part_i

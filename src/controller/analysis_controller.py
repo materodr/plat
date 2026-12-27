@@ -1,4 +1,4 @@
-"""Controller of the analysis panel and of the analysis batch.
+"""Controller of the analysis panel and of the analysis set.
 
 It never imports Qt (COR-00010): the view is any object with the
 functions that AnalysisController lists.
@@ -10,28 +10,30 @@ import functools
 from controller.matlab_controller import MatlabController
 from controller.session_controller import (
     DISCARD_ANSWER_STR, SAVE_ANSWER_STR, SessionController)
-from model.analysis import AnalysisElement, AnalysisState, add_elements
+from model.analysis import (
+    AnalysisElement, AnalysisState, add_elements, available_elements)
 from model.files import FileProblem, reason_of
 from model.matlab_link import MatlabProblem, check_class_file
-from model.session import Session, manager_paths
-from model.session_file import read_analysis_batch, write_analysis_batch
+from model.session import Session, manager_paths, with_cases
+from model.session_file import (
+    has_removed_analysis, read_analysis_set, write_analysis_set)
 
 
 class AnalysisController:
-    """Run the choices of the analysis panel and the analysis batch.
+    """Run the choices of the analysis panel and the analysis set.
 
     The managers are read one at a time, away from the window. A manager
     of the session that wasn't read yet is read as soon as there is a
-    MATLAB, whether it comes from a choice, a session or a batch.
+    MATLAB, whether it comes from a choice, a session or a set.
 
     Inputs:
         session_controller: holds the session that the choices change.
         matlab_controller: gives the MATLAB that reads the managers.
         view: an object with these functions, whose paths are "" when the
             user cancels:
-            ask_manager(), ask_batch_to_save(path_str) and
-            ask_batch_to_open() -> a path;
-            ask_unsaved_batch() -> an answer of session_controller;
+            ask_manager(), ask_set_to_save(path_str) and
+            ask_set_to_open() -> a path;
+            ask_unsaved_set() -> an answer of session_controller;
             show_file_problem(path_str, reason_str) and
             show_problem(title_str, text_str) -> none;
             show_analysis(state) -> none, with an AnalysisState;
@@ -45,7 +47,7 @@ class AnalysisController:
         problem_dict: why each manager that can't be used failed.
         chosen_path_str: the manager that the user chose and that is
             still to be read, or "".
-        batch_path_str: the last analysis batch file, or "".
+        analysis_set_path_str: the last analysis set file, or "".
     """
 
     def __init__(self, session_controller: SessionController,
@@ -62,7 +64,7 @@ class AnalysisController:
         self.siso_model_dict = {}
         self.problem_dict = {}
         self.chosen_path_str = ""
-        self.batch_path_str = ""
+        self.analysis_set_path_str = ""
         self.reading_path_str = ""
         self.replaced_count_i = session_controller.replaced_count_i
         session_controller.session_listener_list.append(self.follow_session)
@@ -97,7 +99,7 @@ class AnalysisController:
         """
         if self.replaced_count_i != self.session_controller.replaced_count_i:
             self.replaced_count_i = self.session_controller.replaced_count_i
-            self.batch_path_str = ""
+            self.analysis_set_path_str = ""
             self.chosen_path_str = ""
             self.read_all_again()
             return
@@ -117,7 +119,7 @@ class AnalysisController:
         self.show()
 
     def show(self) -> None:
-        """Show the choices and the batch (LLFR-00218).
+        """Show the choices and the set (LLFR-00218).
 
         Inputs: none.
         Outputs: none.
@@ -134,17 +136,17 @@ class AnalysisController:
         self.view.show_analysis(AnalysisState(
             path_str, self.siso_model_dict.get(path_str, ()),
             loading_path_str, is_waiting_b and not has_matlab_b,
-            session.analysis_batch_tuple,
-            frozenset(element for element in session.analysis_batch_tuple
+            session.analysis_set_tuple,
+            frozenset(element for element in session.analysis_set_tuple
                       if self.is_unavailable(element))))
 
     def is_unavailable(self, element: AnalysisElement) -> bool:
         """Tell whether an element can't be used.
 
         Inputs:
-            element: an element of the analysis batch.
+            element: an element of the analysis set.
         Outputs: True when its manager can't be used (LLFR-00234) or was
-            read and lacks its SISO model (LLFR-00220).
+            read and lacks its SISO system (LLFR-00220).
         """
         path_str = element.manager_path_str
         return path_str in self.problem_dict or (
@@ -215,7 +217,7 @@ class AnalysisController:
         Inputs:
             link: the MatlabLink that read it.
             path_str: the path of the manager.
-            siso_model_tuple: its SISO models, or None.
+            siso_model_tuple: its SISO systems, or None.
             error: why it can't be used, or None.
         Outputs: none.
         """
@@ -240,13 +242,13 @@ class AnalysisController:
 
     def manager_usable(self, path_str: str, siso_model_tuple: tuple,
                        is_chosen_b: bool) -> None:
-        """Keep the SISO models of a manager (LLFR-00206).
+        """Keep the SISO systems of a manager (LLFR-00206).
 
         Inputs:
             path_str: the path of the manager.
-            siso_model_tuple: its SISO models.
+            siso_model_tuple: its SISO systems.
             is_chosen_b: True when the user chose it now.
-        Outputs: none. The analysis batch stays (LLFR-00198).
+        Outputs: none. The analysis set stays (LLFR-00198).
         """
         self.siso_model_dict[path_str] = siso_model_tuple
         self.problem_dict.pop(path_str, None)
@@ -257,6 +259,45 @@ class AnalysisController:
             if not isinstance(error, MatlabProblem)}
         if is_chosen_b:
             self.change(manager_path_str=path_str)
+        self.remove_unavailable(path_str, siso_model_tuple)
+
+    def remove_unavailable(self, path_str: str,
+                           siso_model_tuple: tuple) -> None:
+        """Remove the analyses that a type doesn't have (LLFR-00387).
+
+        Inputs:
+            path_str: the path of the manager that was read.
+            siso_model_tuple: its SISO systems.
+        Outputs: none. The user is told which ones (LLFR-00388).
+        """
+        session = self.session()
+        keep = functools.partial(
+            available_elements, manager_path_str=path_str,
+            siso_model_tuple=siso_model_tuple)
+        removed_dict = dict.fromkeys(
+            element for element_tuple in (
+                session.analysis_set_tuple,
+                *(case.analysis_tuple for case in session.case_tuple))
+            for element in element_tuple if not keep((element,)))
+        if not removed_dict:
+            return
+        # A case without analyses has nothing to run.
+        new_session = with_cases(session, [
+            (dataclasses.replace(
+                case, analysis_tuple=keep(case.analysis_tuple)),
+             case in session.disabled_case_tuple)
+            for case in session.case_tuple if keep(case.analysis_tuple)])
+        self.change(
+            analysis_set_tuple=keep(session.analysis_set_tuple),
+            case_tuple=new_session.case_tuple,
+            disabled_case_tuple=new_session.disabled_case_tuple)
+        self.view.show_problem(
+            "Analyses removed",
+            "These analyses aren't available for the type of their SISO "
+            "system, so they were removed from the analysis set and from "
+            "the cases:\n" + "\n".join(
+                f"{element.siso_name_str}, {element.analysis_name_str}"
+                for element in removed_dict))
 
     def manager_problem(self, path_str: str, error: Exception,
                         is_chosen_b: bool) -> None:
@@ -288,92 +329,97 @@ class AnalysisController:
         else:
             self.view.show_file_problem(path_str, reason_of(error))
 
-    def add_to_batch(self, siso_name_list: list,
-                     analysis_name_list: list) -> None:
-        """Add the selected analyses to the batch (LLFR-00214).
+    def add_to_set(self, siso_name_list: list,
+                   analysis_name_list: list) -> None:
+        """Add the selected analyses to the set (LLFR-00214).
 
         Inputs:
-            siso_name_list: the names of the selected SISO models.
+            siso_name_list: the names of the selected SISO systems.
             analysis_name_list: the names of the selected analyses.
         Outputs: none.
         """
         session = self.session()
-        self.change(analysis_batch_tuple=add_elements(
-            session.analysis_batch_tuple, session.manager_path_str,
+        self.change(analysis_set_tuple=add_elements(
+            session.analysis_set_tuple, session.manager_path_str,
             siso_name_list, analysis_name_list))
 
-    def remove_from_batch(self, position_list: list) -> None:
-        """Remove elements of the analysis batch (LLFR-00221).
+    def remove_from_set(self, position_list: list) -> None:
+        """Remove elements of the analysis set (LLFR-00221).
 
         Inputs:
             position_list: the positions of the elements.
         Outputs: none. The other elements keep their order.
         """
-        self.change(analysis_batch_tuple=tuple(
+        self.change(analysis_set_tuple=tuple(
             element for position_i, element
-            in enumerate(self.session().analysis_batch_tuple)
+            in enumerate(self.session().analysis_set_tuple)
             if position_i not in position_list))
 
-    def save_batch(self) -> bool:
-        """Save the analysis batch to its own file (LLFR-00223).
+    def save_set(self) -> bool:
+        """Save the analysis set to its own file (LLFR-00223).
 
         Inputs: none.
         Outputs: True when it was saved.
         """
-        path_str = self.view.ask_batch_to_save(self.batch_path_str)
+        path_str = self.view.ask_set_to_save(self.analysis_set_path_str)
         if not path_str:
             return False
-        batch_tuple = self.session().analysis_batch_tuple
+        analysis_set_tuple = self.session().analysis_set_tuple
         try:
-            write_analysis_batch(path_str, batch_tuple)
+            write_analysis_set(path_str, analysis_set_tuple)
         except OSError as error:
             self.view.show_file_problem(path_str, reason_of(error))
             return False
-        self.batch_path_str = path_str
-        self.session_controller.saved_analysis_tuple = batch_tuple
+        self.analysis_set_path_str = path_str
+        self.session_controller.saved_analysis_tuple = analysis_set_tuple
         return True
 
-    def may_leave_batch(self) -> bool:
-        """Ask before unsaved changes of the batch are lost (LLFR-00226).
+    def may_leave_set(self) -> bool:
+        """Ask before unsaved changes of the set are lost (LLFR-00226).
 
         Inputs: none.
-        Outputs: True when the analysis batch can be replaced.
+        Outputs: True when the analysis set can be replaced.
         """
-        if (self.session().analysis_batch_tuple
+        if (self.session().analysis_set_tuple
                 == self.session_controller.saved_analysis_tuple):
             return True
-        answer_str = self.view.ask_unsaved_batch()
+        answer_str = self.view.ask_unsaved_set()
         if answer_str == SAVE_ANSWER_STR:
-            return self.save_batch()
+            return self.save_set()
         return answer_str == DISCARD_ANSWER_STR
 
-    def open_batch(self) -> None:
-        """Replace the analysis batch with that of a file (LLFR-00224).
+    def open_set(self) -> None:
+        """Replace the analysis set with that of a file (LLFR-00224).
 
         Inputs: none.
         Outputs: none. Nothing changes when the user cancels, when the
-            file isn't an analysis batch (LLFR-00225) or when a missing
+            file isn't an analysis set (LLFR-00225) or when a missing
             manager isn't found (LLFR-00228).
         """
-        if not self.may_leave_batch():
+        if not self.may_leave_set():
             return
-        path_str = self.view.ask_batch_to_open()
+        path_str = self.view.ask_set_to_open()
         if not path_str:
             return
         try:
-            saved_batch_tuple = read_analysis_batch(path_str)
+            saved_set_tuple = read_analysis_set(path_str)
         except (OSError, FileProblem) as error:
             self.view.show_file_problem(path_str, reason_of(error))
             return
         # LLFR-00227: the user says where each missing manager is now.
         session = self.session_controller.find_moved_files(
-            Session(analysis_batch_tuple=saved_batch_tuple))
+            Session(analysis_set_tuple=saved_set_tuple))
         if session is None:
             return
-        self.batch_path_str = path_str
-        self.session_controller.saved_analysis_tuple = saved_batch_tuple
+        self.analysis_set_path_str = path_str
+        self.session_controller.saved_analysis_tuple = saved_set_tuple
         # LLFR-00219: its managers are read again, as they may be new.
         for manager_str in manager_paths(session):
             self.siso_model_dict.pop(manager_str, None)
             self.problem_dict.pop(manager_str, None)
-        self.change(analysis_batch_tuple=session.analysis_batch_tuple)
+        self.change(analysis_set_tuple=session.analysis_set_tuple)
+        if has_removed_analysis(path_str):
+            # LLFR-00383: the user knows why something is missing.
+            self.view.show_problem(
+                "Analyses left out", "The handling qualities analysis "
+                "doesn't exist any more. The file was opened without it.")

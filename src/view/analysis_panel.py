@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
 from model.analysis import (
     AnalysisElement, AnalysisState, element_text, shared_analyses)
 from view import theme
-from view.analysis_lists import AnalysisBatchList, AnalysisList, ChoiceList
+from view.analysis_lists import AnalysisSetList, AnalysisList, ChoiceList
 from view.background import BackgroundRunner
 from view.file_dialogs import MANAGER_FILTER_STR, FileDialogs
 from view.icon_button import small_icon_button
@@ -23,11 +23,11 @@ MANAGER_TIP_STR = (
     "The file must be a MATLAB class with the methods\n"
     "get_siso_model_names and get_siso_models.")
 NO_MANAGER_STR = "No analysis model manager chosen"
-NEEDS_MATLAB_STR = ("The list of SISO models needs MATLAB.\nChoose it with "
+NEEDS_MATLAB_STR = ("The list of SISO systems needs MATLAB.\nChoose it with "
                     "the MATLAB button of the top panel.")
 UNAVAILABLE_STR = " unavailable"
-BATCH_FILTER_STR = "plat analysis batch (*.platanalysis)"
-DEFAULT_BATCH_NAME_STR = "analysis_batch.platanalysis"
+SET_FILTER_STR = "plat analysis set (*.platanalysis)"
+DEFAULT_SET_NAME_STR = "analysis_set.platanalysis"
 
 
 class AnalysisPanel(SidePanel):
@@ -36,14 +36,13 @@ class AnalysisPanel(SidePanel):
     connect_controller gives it the controller that its buttons call.
 
     Attributes:
-        manager_title_label: the title of the first block, with its tip.
         manager_button, manager_label: choose the manager and show it.
-        siso_list, analysis_list: the SISO models and their analyses.
+        siso_list, analysis_list: the SISO systems and their analyses.
         siso_message_label: the text shown in place of both lists.
         siso_stack: shows the lists or that text.
-        add_button, remove_button, save_batch_button, open_batch_button:
-            the buttons of the analysis batch.
-        batch_list: the elements of the analysis batch.
+        add_button, remove_button, save_set_button, open_set_button:
+            the buttons of the analysis set.
+        analysis_set_list: the elements of the analysis set.
     """
 
     def __init__(self) -> None:
@@ -61,7 +60,7 @@ class AnalysisPanel(SidePanel):
         self.add_line()
         self.create_siso_models()
         self.add_line()
-        self.create_batch()
+        self.create_set()
         self.show_analysis(AnalysisState())
 
     def create_manager(self) -> None:
@@ -70,15 +69,9 @@ class AnalysisPanel(SidePanel):
         Inputs: none.
         Outputs: none.
         """
-        self.manager_title_label = titled_label("Analysis model manager",
-                                                "section_title")
-        self.manager_title_label.setToolTip(MANAGER_TIP_STR)
-        # Only the text of the title shows the tip, not the empty space.
-        self.panel_layout.addWidget(self.manager_title_label, 0,
-                                    Qt.AlignmentFlag.AlignLeft)
         self.manager_button = small_icon_button(
             "manager", "Analysis model manager",
-            "Choose the .m file of the manager",
+            f"Choose the .m file of the manager.\n{MANAGER_TIP_STR}",
             lambda: self.controller.choose_manager())
         self.manager_label = ElidedLabel()
         choice_layout = QHBoxLayout()
@@ -93,7 +86,7 @@ class AnalysisPanel(SidePanel):
         Outputs: none.
         """
         self.siso_list = ChoiceList()
-        self.siso_list.setAccessibleName("SISO models")
+        self.siso_list.setAccessibleName("SISO systems")
         self.siso_list.itemSelectionChanged.connect(self.show_analyses)
         self.analysis_list = AnalysisList()
         self.analysis_list.setAccessibleName("Analyses")
@@ -104,7 +97,7 @@ class AnalysisPanel(SidePanel):
         lists_layout.setContentsMargins(0, 0, 0, 0)
         # LLFR-00253: the names of the analyses need less space.
         for title_str, list_widget, part_i in zip(
-                ("SISO models", "Analyses"),
+                ("SISO systems", "Analyses"),
                 (self.siso_list, self.analysis_list),
                 theme.ANALYSIS_LIST_WIDTH_TUPLE):
             column_layout = QVBoxLayout()
@@ -121,54 +114,55 @@ class AnalysisPanel(SidePanel):
         self.siso_stack.addWidget(self.siso_message_label)
         self.panel_layout.addWidget(self.siso_stack, 1)
 
-    def create_batch(self) -> None:
-        """Create the block of the analysis batch (LLFR-00222).
+    def create_set(self) -> None:
+        """Create the block of the analysis set (LLFR-00222).
 
         Inputs: none.
         Outputs: none.
         """
-        self.panel_layout.addWidget(titled_label("Analysis batch",
+        self.panel_layout.addWidget(titled_label("Analysis set",
                                                  "section_title"))
         self.add_button = small_icon_button(
-            "add", "Add to batch", "Add the selected analyses to the batch",
+            "add", "Add to set", "Add the selected analyses to the set",
             self.add_selected)
         self.remove_button = small_icon_button(
-            "remove", "Remove", "Remove the selected elements of the batch",
+            "remove", "Remove", "Remove the selected elements of the set",
             self.remove_selected)
-        self.save_batch_button = small_icon_button(
-            "save", "Save batch", "Save the analysis batch to a file",
-            lambda: self.controller.save_batch())
-        self.open_batch_button = small_icon_button(
-            "open", "Open batch", "Open a saved analysis batch",
-            lambda: self.controller.open_batch())
+        self.save_set_button = small_icon_button(
+            "save", "Save set", "Save the analysis set to a file",
+            lambda: self.controller.save_set())
+        self.open_set_button = small_icon_button(
+            "open", "Open set", "Open a saved analysis set",
+            lambda: self.controller.open_set())
         button_layout = QHBoxLayout()
         for button in (self.add_button, self.remove_button,
-                       self.save_batch_button, self.open_batch_button):
+                       self.save_set_button, self.open_set_button):
             button_layout.addWidget(button)
         button_layout.addStretch()
         self.panel_layout.addLayout(button_layout)
-        self.batch_list = AnalysisBatchList(self.analysis_list)
+        self.analysis_set_list = AnalysisSetList(self.analysis_list)
         # LLFR-00252: a drop adds as the button does.
-        self.batch_list.analyses_dropped.connect(self.add_selected)
-        self.batch_list.setObjectName("batch_list")
-        self.batch_list.setAccessibleName("Analysis batch")
-        self.batch_list.setItemDelegate(RichTextDelegate(self.batch_list))
-        self.batch_list.setResizeMode(QListWidget.ResizeMode.Adjust)
-        self.batch_list.setAlternatingRowColors(True)
-        add_remove_menu(self.batch_list, self.remove_selected)
-        self.batch_list.itemSelectionChanged.connect(
+        self.analysis_set_list.analyses_dropped.connect(self.add_selected)
+        self.analysis_set_list.setObjectName("set_list")
+        self.analysis_set_list.setAccessibleName("Analysis set")
+        self.analysis_set_list.setItemDelegate(
+            RichTextDelegate(self.analysis_set_list))
+        self.analysis_set_list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.analysis_set_list.setAlternatingRowColors(True)
+        add_remove_menu(self.analysis_set_list, self.remove_selected)
+        self.analysis_set_list.itemSelectionChanged.connect(
             self.show_remove_button)
         self.show_remove_button()
-        self.panel_layout.addWidget(self.batch_list, 1)
+        self.panel_layout.addWidget(self.analysis_set_list, 1)
 
     def add_selected(self) -> None:
-        """Add the selected analyses to the batch (LLFR-00214, LLFR-00252).
+        """Add the selected analyses to the set (LLFR-00214, LLFR-00252).
 
         Inputs: none.
         Outputs: none.
         """
-        self.controller.add_to_batch(selected_texts(self.siso_list),
-                                     selected_texts(self.analysis_list))
+        self.controller.add_to_set(selected_texts(self.siso_list),
+                                   selected_texts(self.analysis_list))
 
     def remove_selected(self) -> None:
         """Remove the selected elements (LLFR-00221, LLFR-00283).
@@ -176,7 +170,7 @@ class AnalysisPanel(SidePanel):
         Inputs: none.
         Outputs: none.
         """
-        self.controller.remove_from_batch(selected_rows(self.batch_list))
+        self.controller.remove_from_set(selected_rows(self.analysis_set_list))
 
     def connect_controller(self, controller) -> None:
         """Set what the buttons call (LLFR-00213, LLFR-00221).
@@ -188,7 +182,7 @@ class AnalysisPanel(SidePanel):
         self.controller = controller
 
     def show_analysis(self, state: AnalysisState) -> None:
-        """Show the manager, its SISO models and the batch.
+        """Show the manager, its SISO systems and the set.
 
         Inputs:
             state: what to show.
@@ -200,7 +194,7 @@ class AnalysisPanel(SidePanel):
         # LLFR-00207, LLFR-00247: why there is no list yet.
         message_str = ""
         if state.loading_path_str:
-            message_str = ("Loading the SISO models of "
+            message_str = ("Loading the SISO systems of "
                            f"{name_of(state.loading_path_str)}…\n"
                            "The first time, MATLAB takes some seconds to "
                            "start.")
@@ -209,13 +203,13 @@ class AnalysisPanel(SidePanel):
         self.siso_message_label.setText(message_str)
         self.siso_stack.setCurrentIndex(1 if message_str else 0)
         self.show_add_button()
-        self.show_batch(state.batch_tuple, state.unavailable_set)
+        self.show_set(state.analysis_set_tuple, state.unavailable_set)
 
     def show_siso_models(self, state: AnalysisState) -> None:
-        """List the SISO models of the manager (LLFR-00206).
+        """List the SISO systems of the manager (LLFR-00206).
 
         Inputs:
-            state: holds the manager and its SISO models.
+            state: holds the manager and its SISO systems.
         Outputs: none. The selection stays while they are the same.
         """
         if (state.siso_model_tuple == self.siso_model_tuple
@@ -231,7 +225,7 @@ class AnalysisPanel(SidePanel):
         self.show_analyses()
 
     def show_analyses(self) -> None:
-        """List the analyses of the selected SISO models (LLFR-00211).
+        """List the analyses of the selected SISO systems (LLFR-00211).
 
         Inputs: none.
         Outputs: none. The analyses that are still listed stay selected
@@ -266,38 +260,41 @@ class AnalysisPanel(SidePanel):
         Inputs: none.
         Outputs: none.
         """
-        self.remove_button.setEnabled(bool(selected_rows(self.batch_list)))
+        self.remove_button.setEnabled(
+            bool(selected_rows(self.analysis_set_list)))
 
-    def show_batch(self, batch_tuple: tuple,
-                   unavailable_set: frozenset) -> None:
-        """Show the elements of the analysis batch (LLFR-00218).
+    def show_set(self, analysis_set_tuple: tuple,
+                 unavailable_set: frozenset) -> None:
+        """Show the elements of the analysis set (LLFR-00218).
 
         Inputs:
-            batch_tuple: the AnalysisElement of each element.
+            analysis_set_tuple: the AnalysisElement of each element.
             unavailable_set: those that can't be used.
         Outputs: none.
         """
         row_list = [(element, element in unavailable_set)
-                    for element in batch_tuple]
+                    for element in analysis_set_tuple]
         shown_list = [
-            self.batch_list.item(row_i).data(Qt.ItemDataRole.UserRole + 1)
-            for row_i in range(self.batch_list.count())]
+            self.analysis_set_list.item(
+                row_i).data(Qt.ItemDataRole.UserRole + 1)
+            for row_i in range(self.analysis_set_list.count())]
         if row_list == shown_list:
             return
         selected_list = [shown_list[row_i][0]
-                         for row_i in selected_rows(self.batch_list)]
+                         for row_i in selected_rows(self.analysis_set_list)]
         is_longer_b = len(row_list) > len(shown_list)
-        self.batch_list.blockSignals(True)
-        self.batch_list.clear()
+        self.analysis_set_list.blockSignals(True)
+        self.analysis_set_list.clear()
         for row_tuple in row_list:
-            item = QListWidgetItem(batch_text(*row_tuple), self.batch_list)
-            item.setData(HTML_ROLE_I, batch_text(*row_tuple, True))
+            item = QListWidgetItem(
+                analysis_set_text(*row_tuple), self.analysis_set_list)
+            item.setData(HTML_ROLE_I, analysis_set_text(*row_tuple, True))
             item.setData(Qt.ItemDataRole.UserRole + 1, row_tuple)
             item.setToolTip(row_tuple[0].manager_path_str)
             item.setSelected(row_tuple[0] in selected_list)
-        self.batch_list.blockSignals(False)
+        self.analysis_set_list.blockSignals(False)
         if is_longer_b:
-            self.batch_list.scrollToBottom()
+            self.analysis_set_list.scrollToBottom()
         self.show_remove_button()
 
 
@@ -323,9 +320,9 @@ def selected_texts(list_widget: QListWidget) -> list:
             for row_i in selected_rows(list_widget)]
 
 
-def batch_text(element: AnalysisElement, is_unavailable_b: bool,
-               is_html_b: bool = False) -> str:
-    """Describe an element of the analysis batch (LLFR-00218).
+def analysis_set_text(element: AnalysisElement, is_unavailable_b: bool,
+                      is_html_b: bool = False) -> str:
+    """Describe an element of the analysis set (LLFR-00218).
 
     Inputs:
         element: the element.
@@ -373,28 +370,28 @@ class AnalysisView(FileDialogs):
         return self.ask_open_path("Choose the analysis model manager",
                                   MANAGER_FILTER_STR)
 
-    def ask_batch_to_save(self, path_str: str) -> str:
-        """Ask for the file in which the batch is saved (LLFR-00223).
+    def ask_set_to_save(self, path_str: str) -> str:
+        """Ask for the file in which the set is saved (LLFR-00223).
 
         Inputs:
             path_str: the file proposed, or "".
         Outputs: its path, or "" when the user cancels.
         """
-        return self.ask_save_path("Save analysis batch", BATCH_FILTER_STR,
-                                  path_str or DEFAULT_BATCH_NAME_STR)
+        return self.ask_save_path("Save analysis set", SET_FILTER_STR,
+                                  path_str or DEFAULT_SET_NAME_STR)
 
-    def ask_batch_to_open(self) -> str:
-        """Ask for the analysis batch file to open (LLFR-00224).
+    def ask_set_to_open(self) -> str:
+        """Ask for the analysis set file to open (LLFR-00224).
 
         Inputs: none.
         Outputs: its path, or "" when the user cancels.
         """
-        return self.ask_open_path("Open analysis batch", BATCH_FILTER_STR)
+        return self.ask_open_path("Open analysis set", SET_FILTER_STR)
 
-    def ask_unsaved_batch(self) -> str:
-        """Ask what to do with the unsaved batch (LLFR-00226).
+    def ask_unsaved_set(self) -> str:
+        """Ask what to do with the unsaved set (LLFR-00226).
 
         Inputs: none.
         Outputs: "save", "discard" or "cancel".
         """
-        return self.ask_unsaved("analysis batch")
+        return self.ask_unsaved("analysis set")
