@@ -15,6 +15,8 @@ from model.session import (
     HIGH_LEVEL_STR, MEDIUM_LEVEL_STR, FilterChoice)
 
 MATRIX_PREFIX_STR = "Siso_Matrix_"
+# LLFR-00308: the name of a case whose model folder is a whole disk.
+ROOT_NAME_STR = "models"
 # LLFR-00311, LLFR-00313: the names of the two cell matrices of a file.
 MATRIX_NAME_STR = "siso_matrix"
 INFORMATION_NAME_STR = "information"
@@ -110,7 +112,9 @@ def folder_name(choice: FilterChoice) -> str:
                          *choice.ticked_name_tuple])
     if choice.index_path_str:
         return base_name(choice.index_path_str)
-    return os.path.basename(os.path.normpath(choice.folder_path_str))
+    # The root of a disk has no name.
+    return (os.path.basename(os.path.normpath(choice.folder_path_str))
+            or ROOT_NAME_STR)
 
 
 def file_names(folder_name_str: str, part_list: list) -> list:

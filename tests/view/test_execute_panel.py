@@ -501,8 +501,11 @@ class ExecutePanelTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
+        from PyQt6.QtWidgets import QLabel
         panel = self.panel
         level_list = list(panel.level_button_dict.values())
+        self.assertIn("Reuse match level:", [
+            label.text() for label in panel.findChildren(QLabel)])
         self.assertEqual([button.text() for button in level_list],
                          ["High", "Medium", "Low"])
         self.assertEqual(len({button.y() for button in level_list}), 1)

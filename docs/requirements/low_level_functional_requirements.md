@@ -7,7 +7,7 @@ Each requirement names its parent in [high_level_functional_requirements.md](hig
 ## Layout
 
 ### LLFR-00001 Top panel position
-The top panel must span the full width of the main window, above the other two panels.
+The top panel must span the full width of the main window, above the other panels.
 
 *Parent: HLFR-00001*
 
@@ -1095,7 +1095,9 @@ The app must start MATLAB in the background the first time that it reads an anal
 *Parent: HLFR-00076*
 
 ### LLFR-00200 One MATLAB for all the managers
-The app must read every analysis model manager with the same MATLAB, from its start until the app closes or the user chooses another MATLAB.
+The app must read every analysis model manager with the same MATLAB, from its start until the app closes it.
+
+Note: The app closes it with itself, when the user chooses another MATLAB (LLFR-00244) and when the user stops or cancels the execution (LLFR-00326).
 
 *Parent: HLFR-00076*
 
@@ -1504,7 +1506,7 @@ When the user cancels the execution, the app must delete the files that it creat
 
 Note: Until the app creates documents, it keeps every SISO matrix file. The owner decided this on 2026-12-27.
 
-*Parent: HLFR-00103, HLFR-00111*
+*Parent: HLFR-00111*
 
 ### LLFR-00293 Stop button available
 The stop button must be available only while the execution runs.
@@ -1517,7 +1519,7 @@ The cancel button must be available only while the execution runs or is stopped.
 *Parent: HLFR-00103*
 
 ### LLFR-00295 Execution again
-When every case has ended, the play button must run them all again.
+When every case has ended, the play button must run them all again, except as in LLFR-00314.
 
 *Parent: HLFR-00100*
 
@@ -1659,7 +1661,7 @@ When no model passes the filters of a case, the case must fail.
 ### LLFR-00308 Name of the subfolder
 The name of the subfolder of a case must be that of its envelope filter file followed by its configuration or, without an envelope filter, that of its index file or else of its model folder.
 
-Note: For example, `EnvFilter_new_FlapsLIB_pos15`. The names have no extension.
+Note: For example, `EnvFilter_new_FlapsLIB_pos15`. The names have no extension. A model folder that is a whole disk, such as `D:\`, counts as `models`.
 
 *Parent: HLFR-00113*
 
@@ -1691,9 +1693,7 @@ Note: The files and the folder are there with their full paths.
 *Parent: HLFR-00115*
 
 ### LLFR-00327 Rest of the SISO matrix file name
-After its prefix, the name of a SISO matrix file must have the name of its subfolder.
-
-Note: When the case has several managers, the name of the manager comes after it.
+After its prefix, the name of a SISO matrix file must have the name of its subfolder, followed by the name of the manager when the case has several.
 
 *Parent: HLFR-00119*
 
@@ -1703,9 +1703,7 @@ The app must look for SISO matrices only in the `.mat` files whose names start w
 *Parent: HLFR-00119, HLFR-00116*
 
 ### LLFR-00314 Reuse ticked
-While the reuse tick box is ticked, the app must take as done each waiting case for which it finds a matching SISO matrix.
-
-Note: The app looks for them when the user ticks the box, adds cases, changes the level or the output folder, opens a session or clicks the play button.
+While the reuse tick box is ticked, the app must take as done each waiting case that has a matching SISO matrix at each of these moments: the tick, an add of cases, a change of the level or of the output folder, the opening of a session and the click on the play button.
 
 *Parent: HLFR-00116*
 
@@ -1715,11 +1713,19 @@ The title line of the execution batch must have a tick box with the text "Reuse"
 *Parent: HLFR-00116*
 
 ### LLFR-00316 Cases without a SISO matrix to reuse
-When the user ticks the reuse box or changes the level while it is ticked, the app must name in a message the cases that still wait.
-
-Note: The message also says when the reason is that the linear models of a case have changed since its SISO matrix was saved.
+When the user ticks the reuse box or changes the level while it is ticked, the app must name in a message the cases that still wait, except while no output folder is chosen.
 
 *Parent: HLFR-00116*
+
+### LLFR-00349 Linear models that have changed
+At the high level, the message of LLFR-00316 must say for which cases the linear models have changed since their SISO matrix was saved.
+
+*Parent: HLFR-00116*
+
+### LLFR-00350 Reused cases at the play
+When the user clicks the play button while the reuse box is ticked, the app must return the reused cases to their waiting state before it looks for matching SISO matrices.
+
+*Parent: HLFR-00117*
 
 ### LLFR-00317 Reuse undone
 When the user unticks the reuse box or changes the level of the match or the output folder, the app must return the reused cases to their waiting state.
@@ -1739,7 +1745,7 @@ The reuse box must be unticked at the start, in a new session and in an opened s
 *Parent: HLFR-00116, HLFR-00003, HLFR-00005*
 
 ### LLFR-00347 Nothing left to create
-When the user clicks the play button while every case has a SISO matrix to reuse, the app must say so in a message.
+When the user clicks the play button while the reuse box is ticked and every case that would run has a matching SISO matrix, the app must say so in a message.
 
 *Parent: HLFR-00116, HLFR-00104*
 
@@ -1761,12 +1767,17 @@ At the medium level, a SISO matrix must match when its information is that of th
 *Parent: HLFR-00117*
 
 ### LLFR-00321 Low level
-At the low level, every SISO matrix in the subfolder with the name of the case must match.
+At the low level, every SISO matrix in the subfolder with the name of the case must match, except as in LLFR-00348.
+
+*Parent: HLFR-00117*
+
+### LLFR-00348 Low level with several managers
+At the low level, a SISO matrix must match a manager of a case with several managers only when its file has the name of LLFR-00327 for that manager.
 
 *Parent: HLFR-00117*
 
 ### LLFR-00322 Choice of the level
-The levels must be three choices on one line at the end of the block of the options, in the order high, medium and low.
+The levels must be three choices on one line at the end of the block of the options, after the text "Reuse match level:", in the order high, medium and low.
 
 *Parent: HLFR-00118*
 

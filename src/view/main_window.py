@@ -1,4 +1,4 @@
-"""The main window, with its three panels."""
+"""The main window, with its four panels."""
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QCloseEvent

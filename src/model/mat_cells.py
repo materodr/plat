@@ -46,11 +46,11 @@ def cell_rows(value) -> list:
         value: what read_mat_file gave for a variable, or None.
     Outputs: a list with one list for each row, whose elements are a str,
         a float, or None for anything else. An empty list when the value
-        isn't a cell matrix.
+        isn't a cell matrix or has no cells.
     """
     # LLFR-00026, LLFR-00027: only a cell matrix has the type object.
     if (not isinstance(value, np.ndarray) or value.dtype != object
-            or value.ndim != 2):
+            or value.ndim != 2 or not value.size):
         return []
     return [[plain_value(cell) for cell in row] for row in value]
 

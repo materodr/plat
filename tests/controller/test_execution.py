@@ -7,6 +7,9 @@ import tempfile
 import unittest
 from unittest import mock
 
+import numpy as np
+import scipy.io
+
 from tests.mat_samples import (
     write_model, write_sample_filter, write_sample_index)
 from tests.matlab_samples import write_matlab
@@ -22,7 +25,7 @@ from model.mat_cells import cell_rows, read_mat_file
 from model.session import (
     HIGH_LEVEL_STR, LOW_LEVEL_STR, MEDIUM_LEVEL_STR, FilterChoice)
 from model.siso_matrix import (
-    case_models, find_saved, target_paths)
+    case_models, find_saved, folder_name, read_model_names, target_paths)
 
 
 @unittest.skipIf(sys.platform == "win32", "the stand-in is a shell script")
@@ -380,7 +383,8 @@ class ExecutionTest(unittest.TestCase):
         return self.states()
 
     @covers("LLFR-00314", "LLFR-00316", "LLFR-00317", "LLFR-00319",
-            "LLFR-00320", "LLFR-00321", "LLFR-00324", "LLFR-00335")
+            "LLFR-00320", "LLFR-00321", "LLFR-00324", "LLFR-00335",
+            "LLFR-00349")
     def test_the_levels_of_the_reuse(self) -> None:
         """Each level notices what its tip says.
 
@@ -543,6 +547,115 @@ class ExecutionTest(unittest.TestCase):
                 (lambda: self.controller.set_reuse(True), DONE_STR)):
             change()
             self.assertEqual(self.states(), [state_str])
+
+    def add_model(self) -> None:
+        """Add another model to the first configuration.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_model(self.model_str, "plm_c.mat", 0.0, 100.0)
+        write_sample_index(self.index_str, {
+            "plm_a.mat": [0.0, 100.0], "plm_b.mat": [10.0, 200.0],
+            "plm_c.mat": [0.0, 100.0]})
+
+    @covers("LLFR-00319", "LLFR-00320", "LLFR-00328")
+    def test_a_matrix_without_cells(self) -> None:
+        """A damaged file matches nothing and causes no error.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(self.name_list[0]))
+        self.run_all()
+        path_str = find_saved(self.output_str)[0].path_str
+        content_dict = scipy.io.loadmat(path_str)
+        for name_str in ("information", "siso_matrix"):
+            scipy.io.savemat(path_str, {
+                "information": content_dict["information"],
+                "siso_matrix": content_dict["siso_matrix"],
+                name_str: np.empty((3, 0), dtype=object)})
+            self.assertEqual(self.reused_at(HIGH_LEVEL_STR), [WAITING_STR])
+
+    @covers("LLFR-00350", "LLFR-00317")
+    def test_the_play_checks_the_reused_cases_again(self) -> None:
+        """A reused case whose models have changed runs too.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(self.name_list[0]))
+        self.run_all()
+        self.controller.cancel_execution()
+        self.controller.set_reuse(True)
+        self.add(self.choice(*self.name_list[:2]))
+        self.assertEqual(self.states(), [DONE_STR, WAITING_STR])
+        self.add_model()
+        self.controller.start_execution()
+        self.assertEqual(self.states(), [RUNNING_STR, WAITING_STR])
+        while self.background_list:
+            self.run_task()
+        self.assertEqual(self.states(), [DONE_STR] * 2)
+        first = next(iter(self.controller.progress_dict.values()))
+        self.assertFalse(first.is_reused_b)
+        self.assertEqual(len(read_model_names(
+            first.matrix_path_tuple[0])), 2)
+
+    @covers("LLFR-00330", "LLFR-00290")
+    def test_a_failure_before_a_stop_is_told_at_the_end(self) -> None:
+        """The message has the failed cases of the whole execution.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(*self.name_list[:3]))
+        failed_case = list(self.controller.progress_dict)[2]
+        self.controller.change_cases((
+            failed_case, *list(self.controller.progress_dict)[:2]))
+        self.controller.start_execution()
+        self.run_task()
+        self.assertEqual(self.states(),
+                         [FAILED_STR, RUNNING_STR, WAITING_STR])
+        self.controller.stop_execution()
+        self.background_list.clear()
+        self.view.show_problem.assert_not_called()
+        self.run_all()
+        self.assertEqual(self.states(), [FAILED_STR, DONE_STR, DONE_STR])
+        self.view.show_problem.assert_called_once()
+        self.assertIn("1 case(s) failed",
+                      self.view.show_problem.call_args[0][0])
+
+    @covers("LLFR-00316", "LLFR-00308")
+    def test_the_reuse_without_an_output_folder(self) -> None:
+        """There is no message, as nothing can be looked for yet.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(self.name_list[0]))
+        self.session_controller.change_session(dataclasses.replace(
+            self.controller.session(), output_folder_path_str=""))
+        self.controller.set_reuse(True)
+        self.assertEqual(self.states(), [WAITING_STR])
+        self.view.show_problem.assert_not_called()
+        self.assertEqual(folder_name(FilterChoice(os.sep)), "models")
+
+    @covers("LLFR-00321", "LLFR-00348")
+    def test_the_low_level_with_several_managers(self) -> None:
+        """Each manager needs the file with its own name.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(self.name_list[0]),
+                 ("a.m", "BL", "Bode"), ("b.m", "BL", "Bode"))
+        self.run_all()
+        self.assertEqual(self.reused_at(LOW_LEVEL_STR), [DONE_STR])
+        path_str = next(saved.path_str for saved
+                        in find_saved(self.output_str)
+                        if saved.path_str.endswith("_b.mat"))
+        os.rename(path_str, path_str[:-len("b.mat")] + "c.mat")
+        self.assertEqual(self.reused_at(LOW_LEVEL_STR), [WAITING_STR])
 
     @covers("LLFR-00305")
     def test_the_models_of_a_case(self) -> None:

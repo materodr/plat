@@ -45,8 +45,6 @@ class ExecutionController:
             after a stop.
         run_i: the number of the current run. What an earlier run still
             gives is ignored.
-        failed_list: the cases that failed since the play button
-            was clicked.
     """
 
     def __init__(self, session_controller: SessionController,
@@ -65,7 +63,6 @@ class ExecutionController:
         self.is_running_b = False
         self.is_stopped_b = False
         self.run_i = 0
-        self.failed_list = []
         self.reuse_tuple = ()
         self.replaced_count_i = session_controller.replaced_count_i
         session_controller.session_listener_list.append(self.refresh)
@@ -173,7 +170,13 @@ class ExecutionController:
             self.view.show_problem("The execution can't start yet",
                                    "\n".join(missing_list))
             return
-        run_list = self.waiting_list() or list(self.progress_dict)
+        has_waiting_b = bool(self.waiting_list())
+        # LLFR-00350: what was reused may not match any more.
+        self.progress_dict = {
+            case: CaseProgress() if progress.is_reused_b else progress
+            for case, progress in self.progress_dict.items()}
+        run_list = (self.waiting_list() if has_waiting_b
+                    else list(self.progress_dict))
         if self.session().reuses_matrices_b:
             run_list = self.take_saved(run_list)
             self.show()
@@ -189,7 +192,6 @@ class ExecutionController:
         # LLFR-00335: the files may have changed since the last count.
         self.model_count_dict.update(count_models(run_list))
         self.run_i += 1
-        self.failed_list = []
         self.is_running_b = True
         self.is_stopped_b = False
         self.run_next()
@@ -257,7 +259,6 @@ class ExecutionController:
                 DONE_STR, True, matrix_path_tuple=path_tuple))
         else:
             # LLFR-00298, LLFR-00329: the next one runs all the same.
-            self.failed_list.append(case)
             self.set_progress(case, CaseProgress(
                 FAILED_STR, problem_str=reason_of(error)))
         self.run_next()
@@ -270,13 +271,16 @@ class ExecutionController:
         """
         self.is_running_b = False
         self.show()
-        if self.failed_list:
+        # Also those that failed before a stop.
+        failed_list = [case for case, progress in self.progress_dict.items()
+                       if progress.state_str == FAILED_STR]
+        if failed_list:
             self.view.show_problem(
-                f"{len(self.failed_list)} case(s) failed",
+                f"{len(failed_list)} case(s) failed",
                 "\n\n".join(
                     f"{folder_name(case.choice)}:\n"
                     f"{self.progress_dict[case].problem_str}"
-                    for case in self.failed_list))
+                    for case in failed_list))
 
     def matlab_failed(self, reason_str: str) -> None:
         """Stop because MATLAB can't be started (LLFR-00331).
