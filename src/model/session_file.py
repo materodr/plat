@@ -5,11 +5,14 @@ nor plots (HLFR-00004, HLFR-00065, HLFR-00087). This module is pure
 Python and has no user interface code (COR-00009).
 """
 
+import dataclasses
 import json
 
 from model.analysis import ANALYSIS_NAME_TUPLE, AnalysisElement
+from model.execution import Case
 from model.files import FileProblem, write_file
-from model.session import FilterChoice, Session
+from model.session import (
+    HIGH_LEVEL_STR, LEVEL_TUPLE, ExecutionOptions, FilterChoice, Session)
 
 # Marks what a file holds, and tells its format apart from those of later
 # versions.
@@ -26,6 +29,17 @@ MANAGER_KEY_STR = "analysis_model_manager"
 ANALYSIS_BATCH_KEY_STR = "analysis_batch"
 SISO_KEY_STR = "siso_model"
 ANALYSIS_KEY_STR = "analysis"
+OUTPUT_KEY_STR = "output_folder"
+OPTIONS_KEY_STR = "options"
+COMBINATIONS_KEY_STR = "combinations"
+ANALYSES_KEY_STR = "analyses"
+LEVEL_KEY_STR = "match_level"
+REUSE_KEY_STR = "reuse_matrices"
+# LLFR-00272: the key of each field of ExecutionOptions.
+OPTION_KEY_DICT = {"saves_siso_matrix_b": "save_siso_matrix",
+                   "saves_plots_b": "save_plots_as_png",
+                   "creates_pdf_b": "create_pdf",
+                   "creates_word_b": "create_word"}
 
 
 def write_session(path_str: str, session: Session) -> None:
@@ -44,7 +58,19 @@ def write_session(path_str: str, session: Session) -> None:
         # LLFR-00230: the choices of the analysis panel.
         MANAGER_KEY_STR: session.manager_path_str,
         ANALYSIS_BATCH_KEY_STR: elements_to_list(
-            session.analysis_batch_tuple)})
+            session.analysis_batch_tuple),
+        # LLFR-00272: the choices of the execute panel.
+        OUTPUT_KEY_STR: session.output_folder_path_str,
+        OPTIONS_KEY_STR: {
+            key_str: getattr(session.options, field_str)
+            for field_str, key_str in OPTION_KEY_DICT.items()},
+        COMBINATIONS_KEY_STR: [
+            {**choice_to_dict(case.choice),
+             ANALYSES_KEY_STR: elements_to_list(case.analysis_tuple)}
+            for case in session.case_tuple],
+        # LLFR-00325: how strict the reuse is.
+        LEVEL_KEY_STR: session.match_level_str,
+        REUSE_KEY_STR: session.reuses_matrices_b})
 
 
 def read_session(path_str: str) -> Session:
@@ -59,10 +85,15 @@ def read_session(path_str: str) -> Session:
     content_dict = read_json(path_str, SESSION_TYPE_STR)
     return Session(choice_from_dict(content_dict.get("choices")),
                    batch_from_dict(content_dict),
-                   manager_from_dict(content_dict),
+                   path_from_dict(content_dict, MANAGER_KEY_STR),
                    # LLFR-00232: a file from before the analysis panel.
                    elements_from_list(content_dict.get(
-                       ANALYSIS_BATCH_KEY_STR, [])))
+                       ANALYSIS_BATCH_KEY_STR, [])),
+                   path_from_dict(content_dict, OUTPUT_KEY_STR),
+                   options_from_dict(content_dict),
+                   cases_from_dict(content_dict),
+                   level_from_dict(content_dict),
+                   reuse_from_dict(content_dict))
 
 
 def write_filter_batch(path_str: str, filter_batch_tuple: tuple) -> None:
@@ -152,18 +183,93 @@ def elements_from_list(content) -> tuple:
     return tuple(dict.fromkeys(element_list))
 
 
-def manager_from_dict(content_dict: dict) -> str:
-    """Read the manager of a session file (LLFR-00231, LLFR-00232).
+def path_from_dict(content_dict: dict, key_str: str) -> str:
+    """Read the manager or the output folder of a session file.
 
     Inputs:
         content_dict: the content of the file.
-    Outputs: its path, or "" when the file has none. Raises FileProblem
-        when it isn't a text.
+        key_str: the key of the path.
+    Outputs: the path (LLFR-00231, LLFR-00273), or "" when the file has
+        none (LLFR-00232, LLFR-00276). Raises FileProblem when it isn't a
+        text.
     """
-    path_str = content_dict.get(MANAGER_KEY_STR, "")
+    path_str = content_dict.get(key_str, "")
     if not isinstance(path_str, str):
-        raise FileProblem("Its analysis model manager is damaged.")
+        raise FileProblem(f"Its {key_str.replace('_', ' ')} is damaged.")
     return path_str
+
+
+def options_from_dict(content_dict: dict) -> ExecutionOptions:
+    """Read the options of a session file (LLFR-00273).
+
+    Inputs:
+        content_dict: the content of the file.
+    Outputs: the options, unticked when the file has none (LLFR-00276).
+        Raises FileProblem when they are damaged.
+    """
+    options_dict = content_dict.get(OPTIONS_KEY_STR, {})
+    if not isinstance(options_dict, dict):
+        raise FileProblem("Its options are damaged.")
+    options = ExecutionOptions(**{
+        field_str: options_dict.get(key_str, False)
+        for field_str, key_str in OPTION_KEY_DICT.items()})
+    if not all(isinstance(value, bool)
+               for value in dataclasses.astuple(options)):
+        raise FileProblem("Its options are damaged.")
+    return options
+
+
+def reuse_from_dict(content_dict: dict) -> bool:
+    """Read whether SISO matrices are reused (LLFR-00345).
+
+    Inputs:
+        content_dict: the content of the file.
+    Outputs: False when the file doesn't hold it (LLFR-00346). Raises
+        FileProblem when it is damaged.
+    """
+    reuses_matrices_b = content_dict.get(REUSE_KEY_STR, False)
+    if not isinstance(reuses_matrices_b, bool):
+        raise FileProblem("Its choice of the reuse is damaged.")
+    return reuses_matrices_b
+
+
+def level_from_dict(content_dict: dict) -> str:
+    """Read the level of the match of a session file (LLFR-00325).
+
+    Inputs:
+        content_dict: the content of the file.
+    Outputs: the level, high when the file has none (LLFR-00324). Raises
+        FileProblem when it is damaged.
+    """
+    level_str = content_dict.get(LEVEL_KEY_STR, HIGH_LEVEL_STR)
+    if level_str not in LEVEL_TUPLE:
+        raise FileProblem("Its level of the match is damaged.")
+    return level_str
+
+
+def cases_from_dict(content_dict: dict) -> tuple:
+    """Read the cases of a session file (LLFR-00273).
+
+    Inputs:
+        content_dict: the content of the file.
+    Outputs: the Case objects, each once (LLFR-00267); none when
+        the file has no such list (LLFR-00276). Raises FileProblem when
+        they are damaged.
+    """
+    value_list = content_dict.get(COMBINATIONS_KEY_STR, [])
+    if not isinstance(value_list, list):
+        raise FileProblem("Its cases are damaged.")
+    case_list = []
+    for value in value_list:
+        choice = choice_from_dict(value)
+        analysis_tuple = elements_from_list(value.get(ANALYSES_KEY_STR))
+        # LLFR-00263, LLFR-00264: one configuration for a filter, or none.
+        tick_count_i = 1 if choice.envelope_filter_path_str else 0
+        if (not analysis_tuple
+                or len(choice.ticked_name_tuple) != tick_count_i):
+            raise FileProblem("Its cases are damaged.")
+        case_list.append(Case(choice, analysis_tuple))
+    return tuple(dict.fromkeys(case_list))
 
 
 def write_json(path_str: str, type_str: str, content_dict: dict) -> None:

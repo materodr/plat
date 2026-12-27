@@ -4,19 +4,20 @@ import html
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QHBoxLayout, QListWidget, QListWidgetItem,
-    QStackedWidget, QVBoxLayout, QWidget)
+    QHBoxLayout, QListWidget, QListWidgetItem, QStackedWidget, QVBoxLayout,
+    QWidget)
 
 from model.analysis import (
     AnalysisElement, AnalysisState, element_text, shared_analyses)
 from view import theme
+from view.analysis_lists import AnalysisBatchList, AnalysisList, ChoiceList
 from view.background import BackgroundRunner
 from view.file_dialogs import MANAGER_FILTER_STR, FileDialogs
 from view.icon_button import small_icon_button
 from view.rich_text_delegate import HTML_ROLE_I, RichTextDelegate
 from view.side_panels import SidePanel
 from view.widgets import (
-    ElidedLabel, file_name_html, name_of, thin_line, titled_label)
+    ElidedLabel, add_remove_menu, file_name_html, name_of, titled_label)
 
 MANAGER_TIP_STR = (
     "The file must be a MATLAB class with the methods\n"
@@ -63,16 +64,6 @@ class AnalysisPanel(SidePanel):
         self.create_batch()
         self.show_analysis(AnalysisState())
 
-    def add_line(self) -> None:
-        """End a block with a line and some space (LLFR-00191).
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.panel_layout.addSpacing(theme.LINE_MARGIN_I)
-        self.panel_layout.addWidget(thin_line())
-        self.panel_layout.addSpacing(theme.LINE_MARGIN_I)
-
     def create_manager(self) -> None:
         """Create the block of the manager (LLFR-00192, LLFR-00194).
 
@@ -101,24 +92,27 @@ class AnalysisPanel(SidePanel):
         Inputs: none.
         Outputs: none.
         """
-        self.siso_list = choice_list()
+        self.siso_list = ChoiceList()
         self.siso_list.setAccessibleName("SISO models")
         self.siso_list.itemSelectionChanged.connect(self.show_analyses)
-        self.analysis_list = choice_list()
+        self.analysis_list = AnalysisList()
         self.analysis_list.setAccessibleName("Analyses")
         self.analysis_list.itemSelectionChanged.connect(
             self.show_add_button)
         lists_widget = QWidget()
         lists_layout = QHBoxLayout(lists_widget)
         lists_layout.setContentsMargins(0, 0, 0, 0)
-        for title_str, list_widget in (("SISO models", self.siso_list),
-                                       ("Analyses", self.analysis_list)):
+        # LLFR-00253: the names of the analyses need less space.
+        for title_str, list_widget, part_i in zip(
+                ("SISO models", "Analyses"),
+                (self.siso_list, self.analysis_list),
+                theme.ANALYSIS_LIST_WIDTH_TUPLE):
             column_layout = QVBoxLayout()
             column_layout.setSpacing(theme.BLOCK_SPACING_I)
             column_layout.addWidget(titled_label(title_str,
                                                  "section_title"))
             column_layout.addWidget(list_widget)
-            lists_layout.addLayout(column_layout, 1)
+            lists_layout.addLayout(column_layout, part_i)
         # LLFR-00207, LLFR-00247: a text takes the place of the lists.
         self.siso_message_label = titled_label("", "hint")
         self.siso_message_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -137,13 +131,10 @@ class AnalysisPanel(SidePanel):
                                                  "section_title"))
         self.add_button = small_icon_button(
             "add", "Add to batch", "Add the selected analyses to the batch",
-            lambda: self.controller.add_to_batch(
-                selected_texts(self.siso_list),
-                selected_texts(self.analysis_list)))
+            self.add_selected)
         self.remove_button = small_icon_button(
             "remove", "Remove", "Remove the selected elements of the batch",
-            lambda: self.controller.remove_from_batch(
-                selected_rows(self.batch_list)))
+            self.remove_selected)
         self.save_batch_button = small_icon_button(
             "save", "Save batch", "Save the analysis batch to a file",
             lambda: self.controller.save_batch())
@@ -156,16 +147,36 @@ class AnalysisPanel(SidePanel):
             button_layout.addWidget(button)
         button_layout.addStretch()
         self.panel_layout.addLayout(button_layout)
-        self.batch_list = choice_list()
+        self.batch_list = AnalysisBatchList(self.analysis_list)
+        # LLFR-00252: a drop adds as the button does.
+        self.batch_list.analyses_dropped.connect(self.add_selected)
         self.batch_list.setObjectName("batch_list")
         self.batch_list.setAccessibleName("Analysis batch")
         self.batch_list.setItemDelegate(RichTextDelegate(self.batch_list))
         self.batch_list.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.batch_list.setAlternatingRowColors(True)
+        add_remove_menu(self.batch_list, self.remove_selected)
         self.batch_list.itemSelectionChanged.connect(
             self.show_remove_button)
         self.show_remove_button()
         self.panel_layout.addWidget(self.batch_list, 1)
+
+    def add_selected(self) -> None:
+        """Add the selected analyses to the batch (LLFR-00214, LLFR-00252).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.add_to_batch(selected_texts(self.siso_list),
+                                     selected_texts(self.analysis_list))
+
+    def remove_selected(self) -> None:
+        """Remove the selected elements (LLFR-00221, LLFR-00283).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.remove_from_batch(selected_rows(self.batch_list))
 
     def connect_controller(self, controller) -> None:
         """Set what the buttons call (LLFR-00213, LLFR-00221).
@@ -288,20 +299,6 @@ class AnalysisPanel(SidePanel):
         if is_longer_b:
             self.batch_list.scrollToBottom()
         self.show_remove_button()
-
-
-def choice_list() -> QListWidget:
-    """Create a list that selects with Ctrl and Shift (LLFR-00209).
-
-    Inputs: none.
-    Outputs: the list.
-    """
-    list_widget = QListWidget()
-    list_widget.setObjectName("choice_list")
-    list_widget.setSelectionMode(
-        QAbstractItemView.SelectionMode.ExtendedSelection)
-    list_widget.setMinimumHeight(theme.LIST_MINIMUM_HEIGHT_I)
-    return list_widget
 
 
 def selected_rows(list_widget: QListWidget) -> list:

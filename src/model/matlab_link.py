@@ -7,6 +7,7 @@ is pure Python and has no user interface code (COR-00009).
 """
 
 import json
+import math
 import os
 import shutil
 import signal
@@ -20,8 +21,8 @@ from model.analysis import TYPE_ANALYSIS_DICT, SisoModel
 from model.files import FileProblem, write_file
 from model.matlab_program import WINDOWS_SYSTEM_STR, MatlabProgram
 from model.matlab_server_code import (
-    ALIVE_FILE_STR, ALIVE_LIMIT_S, ANSWER_FILE_STR, READY_FILE_STR,
-    REQUEST_FILE_STR, SERVER_CODE_STR, SERVER_NAME_STR)
+    ALIVE_FILE_STR, ALIVE_LIMIT_S, ANSWER_FILE_STR, MATRIX_FILE_STR,
+    READY_FILE_STR, REQUEST_FILE_STR, SERVER_CODE_STR, SERVER_NAME_STR)
 
 START_LIMIT_S = 180.0
 ANSWER_LIMIT_S = 120.0
@@ -55,6 +56,8 @@ class MatlabLink:
         self.is_closed_b = False
         # The window closes the link while a task may be starting MATLAB.
         self.lock = threading.Lock()
+        # MATLAB answers one request at a time.
+        self.request_lock = threading.Lock()
 
     def read_siso_models(self, manager_path_str: str) -> tuple:
         """Read the SISO models of a manager (LLFR-00205).
@@ -66,25 +69,69 @@ class MatlabLink:
             FileProblem when the manager can't be used (LLFR-00195,
             LLFR-00196).
         """
+        with self.request_lock:
+            answer_dict = self.ask({"manager": manager_path_str},
+                                   ANSWER_LIMIT_S)
+        return checked_models(answer_dict["names"], answer_dict["types"])
+
+    def create_siso_matrix(self, part, model_path_list: list,
+                           path_str: str) -> None:
+        """Create a SISO matrix file (LLFR-00311, LLFR-00313).
+
+        Inputs:
+            part: the MatrixPart with the manager and the SISO models.
+            model_path_list: the paths of the linear models.
+            path_str: the path of the file. Its folder is created.
+        Outputs: none. Raises MatlabProblem when MATLAB can't be started,
+            FileProblem when the manager fails (LLFR-00306) and OSError
+            when the file can't be written.
+        """
+        with self.request_lock:
+            # No limit: only the user knows how long is too long.
+            self.ask({"manager": part.manager_path_str,
+                      "models": model_path_list,
+                      "siso_names": list(part.siso_name_tuple),
+                      "information": [text_str for row_tuple
+                                      in part.information_tuple
+                                      for text_str in row_tuple]}, math.inf)
+            # A stop never leaves half a file in the output folder.
+            created_str = self.path_of(MATRIX_FILE_STR)
+            with open(created_str, "rb") as created_file:
+                content_bytes = created_file.read()
+            os.unlink(created_str)
+        if self.is_closed_b:
+            # LLFR-00289: the user stopped the execution meanwhile.
+            raise FileProblem("The app closed this MATLAB.")
+        os.makedirs(os.path.dirname(path_str), exist_ok=True)
+        write_file(path_str, content_bytes)
+
+    def ask(self, request_dict: dict, limit_s: float) -> dict:
+        """Send a request and wait for its answer (LLFR-00205).
+
+        Inputs:
+            request_dict: what MATLAB needs to know.
+            limit_s: the longest time to wait.
+        Outputs: the answer. Raises MatlabProblem when MATLAB can't be
+            started and FileProblem when the manager can't be used.
+        """
         self.start()
         self.request_i += 1
         write_file(self.path_of(REQUEST_FILE_STR), json.dumps(
-            {"id": self.request_i, "manager": manager_path_str}
-        ).encode("ascii"))
+            {"id": self.request_i, **request_dict}).encode("ascii"))
         answer_str = self.path_of(ANSWER_FILE_STR)
-        if not self.wait_for(answer_str, ANSWER_LIMIT_S):
+        if not self.wait_for(answer_str, limit_s):
             is_running_b = self.is_running()
             self.stop_process()
             raise FileProblem(
-                "Its method get_siso_model_names didn't answer in "
-                f"{ANSWER_LIMIT_S:.0f} seconds." if is_running_b
-                else "MATLAB closed while it was reading the file.")
+                f"It didn't answer in {limit_s:.0f} seconds."
+                if is_running_b
+                else "MATLAB closed while it was using the file.")
         with open(answer_str, encoding="utf-8") as answer_file:
             answer_dict = json.load(answer_file)
         os.unlink(answer_str)
         if answer_dict["problem"]:
             raise FileProblem(answer_dict["problem"])
-        return checked_models(answer_dict["names"], answer_dict["types"])
+        return answer_dict
 
     def start(self) -> None:
         """Start MATLAB, unless it runs already (LLFR-00199).

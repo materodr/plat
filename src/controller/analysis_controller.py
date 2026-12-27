@@ -66,7 +66,7 @@ class AnalysisController:
         self.reading_path_str = ""
         self.replaced_count_i = session_controller.replaced_count_i
         session_controller.session_listener_list.append(self.follow_session)
-        matlab_controller.matlab_listener = self.read_all_again
+        matlab_controller.matlab_listener_list.append(self.read_all_again)
         self.show()
 
     def session(self) -> Session:
@@ -221,6 +221,10 @@ class AnalysisController:
         """
         self.reading_path_str = ""
         is_chosen_b = path_str == self.chosen_path_str
+        if link is self.matlab_controller.link:
+            # LLFR-00303: the button shows whether MATLAB works.
+            self.matlab_controller.report_start(
+                isinstance(error, MatlabProblem))
         # LLFR-00244: a MATLAB that was replaced has nothing to say, and
         # neither has a manager that the user left while it was read.
         if link is self.matlab_controller.link and (

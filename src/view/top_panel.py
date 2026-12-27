@@ -48,7 +48,7 @@ class TopPanel(QFrame):
         self.criteria_table_button.setEnabled(False)
         # LLFR-00239: the choice of MATLAB, in a group of its own.
         self.matlab_button = IconButton("matlab", "MATLAB", "")
-        self.show_matlab(None)
+        self.show_matlab(None, False)
 
         panel_layout = QHBoxLayout(self)
         panel_layout.setContentsMargins(0, 0, 0, 0)
@@ -62,13 +62,16 @@ class TopPanel(QFrame):
             panel_layout.addSpacing(theme.GROUP_SPACING_I)
         panel_layout.addStretch()
 
-    def show_matlab(self, program: MatlabProgram) -> None:
+    def show_matlab(self, program: MatlabProgram,
+                    is_linked_b: bool) -> None:
         """Show the chosen MATLAB in the tip of its button (LLFR-00243).
 
         Inputs:
             program: the MATLAB, or None when none is chosen.
+            is_linked_b: True for a green button (LLFR-00303).
         Outputs: none.
         """
+        self.matlab_button.set_look("linked", is_linked_b)
         if program is None:
             self.matlab_button.show_detail(NO_MATLAB_STR)
             return

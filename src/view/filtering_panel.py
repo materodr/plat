@@ -17,12 +17,10 @@ from view.model_list_window import ModelListWindow
 from view.rich_text_delegate import HTML_ROLE_I, RichTextDelegate
 from view.side_panels import SidePanel
 from view.widgets import (
-    ElidedLabel, action_button, file_name_html, name_of, thin_line,
+    ElidedLabel, action_button, add_remove_menu, file_name_html, name_of,
     titled_label)
 
 NO_NUMBER_STR = "–"
-CHOOSE_INDEX_STR = "Choose the index of the models"
-CHOOSE_FILTER_STR = "Choose the envelope filter to apply"
 BATCH_FILTER_STR = "plat filter batch (*.platbatch)"
 DEFAULT_BATCH_NAME_STR = "filter_batch.platbatch"
 # LLFR-00126, LLFR-00137: the number of each block, with the name of its
@@ -68,10 +66,11 @@ class FilteringPanel(SidePanel):
             "Choose the folder of the plant linear models",
             lambda: self.controller.choose_folder())
         self.index_button = small_icon_button(
-            "index", "Index", CHOOSE_INDEX_STR,
+            "index", "Index", "Choose the index of the models",
             lambda: self.controller.choose_index())
         self.envelope_button = small_icon_button(
-            "envelope_filter", "Envelope filter", CHOOSE_FILTER_STR,
+            "envelope_filter", "Envelope filter",
+            "Choose the envelope filter to apply",
             lambda: self.controller.choose_envelope_filter())
         self.folder_label = ElidedLabel()
         self.index_label = ElidedLabel()
@@ -88,16 +87,6 @@ class FilteringPanel(SidePanel):
         self.create_ticks(self.create_number(*CONFIGURATION_NUMBER_TUPLE))
         self.add_line()
         self.create_batch()
-
-    def add_line(self) -> None:
-        """End a block with a line and some space (LLFR-00137).
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.panel_layout.addSpacing(theme.LINE_MARGIN_I)
-        self.panel_layout.addWidget(thin_line())
-        self.panel_layout.addSpacing(theme.LINE_MARGIN_I)
 
     def create_choice(self, button: QPushButton, label: ElidedLabel,
                       number_button: QPushButton) -> None:
@@ -169,8 +158,7 @@ class FilteringPanel(SidePanel):
             lambda: self.controller.add_to_batch())
         self.remove_button = small_icon_button(
             "remove", "Remove", "Remove the selected elements of the batch",
-            lambda: self.controller.remove_from_batch(
-                self.selected_positions()))
+            self.remove_selected)
         # LLFR-00172: icons, so the row fits in a narrow panel.
         self.save_batch_button = small_icon_button(
             "save", "Save batch", "Save the filter batch to a file",
@@ -194,8 +182,17 @@ class FilteringPanel(SidePanel):
         self.batch_list.setItemDelegate(RichTextDelegate(self.batch_list))
         self.batch_list.setResizeMode(QListWidget.ResizeMode.Adjust)
         self.batch_list.setAlternatingRowColors(True)
+        add_remove_menu(self.batch_list, self.remove_selected)
         self.batch_list.setMinimumHeight(theme.LIST_MINIMUM_HEIGHT_I)
         self.panel_layout.addWidget(self.batch_list, 1)
+
+    def remove_selected(self) -> None:
+        """Remove the selected elements (LLFR-00143, LLFR-00283).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.remove_from_batch(self.selected_positions())
 
     def selected_positions(self) -> list:
         """Return the selected elements of the batch (LLFR-00143).
@@ -254,19 +251,14 @@ class FilteringPanel(SidePanel):
                 (self.envelope_label, choice.envelope_filter_path_str,
                  "No envelope filter chosen")):
             label.show_path(path_str, empty_str)
-        # LLFR-00115: an envelope filter needs an index.
-        self.envelope_button.setEnabled(bool(choice.index_path_str))
-        self.envelope_button.show_detail(
-            CHOOSE_FILTER_STR if choice.index_path_str
-            else "Choose an index first")
         for field_str, button in self.number_button_dict.items():
             model_list = getattr(result, field_str)
             button.setEnabled(model_list is not None)
             button.setText(NO_NUMBER_STR if model_list is None
                            else str(len(model_list)))
         self.show_ticks(filter_data, choice.ticked_name_tuple)
-        # LLFR-00130: an element needs a folder.
-        self.add_button.setEnabled(bool(choice.folder_path_str))
+        # LLFR-00130: an element needs a folder, and a filter an index.
+        self.add_button.setEnabled(choice.is_complete())
         self.show_batch(session.filter_batch_tuple)
 
     def show_ticks(self, filter_data: FilterData,

@@ -17,13 +17,16 @@ class MatlabController:
             last_matlab() -> the path kept from before, or "";
             keep_matlab(path_str) -> none;
             ask_matlab() -> the path chosen, or "";
-            show_matlab(program) -> none, with None when none is chosen;
+            show_matlab(program, is_linked_b) -> none, with None when
+                none is chosen;
             show_file_problem(path_str, reason_str) -> none.
         create_link: makes a MatlabLink from a MatlabProgram.
 
     Attributes:
-        matlab_listener: a function without inputs, called after the user
-            chooses a MATLAB.
+        matlab_listener_list: functions without inputs, called after the
+            user chooses a MATLAB.
+        has_failed_b: True when the chosen MATLAB couldn't be started the
+            last time.
         is_app_closing_b: True once the app closes for good.
     """
 
@@ -36,10 +39,31 @@ class MatlabController:
         """
         self.view = view
         self.create_link = create_link
-        self.matlab_listener = None
+        self.matlab_listener_list = []
+        self.has_failed_b = False
         self.link = None
         self.is_app_closing_b = False
-        self.view.show_matlab(self.find_matlab())
+        self.show()
+
+    def show(self) -> None:
+        """Show the MATLAB and whether it is linked (LLFR-00303).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        program = self.find_matlab()
+        self.view.show_matlab(
+            program, program is not None and not self.has_failed_b)
+
+    def report_start(self, has_failed_b: bool) -> None:
+        """Take what happened when the MATLAB was used (LLFR-00303).
+
+        Inputs:
+            has_failed_b: True when it couldn't be started.
+        Outputs: none.
+        """
+        self.has_failed_b = has_failed_b
+        self.show()
 
     def find_matlab(self) -> MatlabProgram:
         """Return the chosen MATLAB, if it still exists (LLFR-00248).
@@ -66,6 +90,8 @@ class MatlabController:
         if program is None or (self.link is not None
                                and self.link.program != program):
             self.close()
+            # LLFR-00248: the MATLAB may have been uninstalled.
+            self.show()
         if program is not None and self.link is None:
             self.link = self.create_link(program)
         return self.link
@@ -88,10 +114,10 @@ class MatlabController:
         # LLFR-00244: the MATLAB that ran before closes.
         self.close()
         self.view.keep_matlab(path_str)
-        self.view.show_matlab(program)
+        self.report_start(False)
         # LLFR-00245: the managers are read with the new one.
-        if self.matlab_listener is not None:
-            self.matlab_listener()
+        for listener in self.matlab_listener_list:
+            listener()
 
     def close_with_app(self) -> None:
         """Close MATLAB so that no other one starts (LLFR-00200).

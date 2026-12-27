@@ -210,6 +210,102 @@ class AnalysisPanelTest(unittest.TestCase):
         panel.remove_button.click()
         self.assertEqual(batch_list.count(), 1)
 
+    @covers("LLFR-00253")
+    def test_the_analyses_have_half_the_width(self) -> None:
+        """The two lists keep their ratio when the window grows.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.show_models()
+        for width_i in (1006, 1600):
+            self.window.resize(width_i, 800)
+            self.application.processEvents()
+            self.assertAlmostEqual(self.panel.siso_list.width(),
+                                   2 * self.panel.analysis_list.width(),
+                                   delta=3)
+
+    @covers("LLFR-00252", "LLFR-00214")
+    def test_analyses_are_dropped_on_the_batch(self) -> None:
+        """Only a drop from the list of analyses adds the selected ones.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import Qt
+        panel, controller = self.panel, self.app.analysis_controller
+        controller.change(manager_path_str=self.manager_str)
+        controller.siso_model_dict[self.manager_str] = MODEL_TUPLE
+        controller.show()
+        for row_i in (0, 1):
+            panel.siso_list.item(row_i).setSelected(True)
+        panel.analysis_list.selectAll()
+        batch_list = panel.batch_list
+        for source in (panel.siso_list, batch_list, None):
+            event = mock.Mock()
+            event.source.return_value = source
+            batch_list.dropEvent(event)
+            event.ignore.assert_called_once_with()
+        self.application.processEvents()
+        self.assertEqual(batch_list.count(), 0)
+        event = mock.Mock()
+        event.source.return_value = panel.analysis_list
+        batch_list.dragEnterEvent(event)
+        batch_list.dragMoveEvent(event)
+        batch_list.dropEvent(event)
+        self.assertEqual(event.accept.call_count, 3)
+        event.setDropAction.assert_called_with(Qt.DropAction.CopyAction)
+        self.assertTrue(wait_until(lambda: batch_list.count() == 4, 2000))
+        self.assertEqual([element.analysis_name_str for element in
+                          controller.session().analysis_batch_tuple],
+                         ["Bode", "Nichols"] * 2)
+        self.assertEqual(self.analysis_names(), ["Bode", "Nichols"])
+        self.assertTrue(panel.analysis_list.dragEnabled())
+        self.assertTrue(batch_list.viewport().acceptDrops())
+        self.assertFalse(panel.siso_list.dragEnabled())
+
+    @covers("LLFR-00252")
+    def test_the_mouse_drags_every_selected_analysis(self) -> None:
+        """Pressing one of several selected analyses keeps them all.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import QPoint, Qt
+        from PyQt6.QtTest import QTest
+        self.show_models()
+        self.panel.siso_list.item(0).setSelected(True)
+        analysis_list = self.panel.analysis_list
+        analysis_list.selectAll()
+        name_list = []
+        place = analysis_list.visualItemRect(analysis_list.item(1)).center()
+        with mock.patch.object(
+                analysis_list, "startDrag",
+                side_effect=lambda action: name_list.extend(
+                    item.text() for item in analysis_list.selectedItems())):
+            viewport = analysis_list.viewport()
+            QTest.mousePress(viewport, Qt.MouseButton.LeftButton, pos=place)
+            for distance_i in (15, 40):
+                self.send_move(viewport, place + QPoint(0, distance_i))
+            QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton,
+                               pos=place)
+        self.assertEqual(sorted(set(name_list)), ["Bode", "Nichols"])
+
+    def send_move(self, widget, place) -> None:
+        """Move the mouse with the left button held.
+
+        Inputs:
+            widget: the widget under the mouse.
+            place: the QPoint in it.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import QEvent, QPointF, Qt
+        from PyQt6.QtGui import QMouseEvent
+        self.application.sendEvent(widget, QMouseEvent(
+            QEvent.Type.MouseMove, QPointF(place),
+            QPointF(widget.mapToGlobal(place)), Qt.MouseButton.NoButton,
+            Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+
     @covers("LLFR-00199", "LLFR-00202", "LLFR-00208", "LLFR-00239",
             "LLFR-00240", "LLFR-00243", "LLFR-00245", "LLFR-00249")
     @unittest.skipIf(sys.platform == "win32", "the stand-in is a script")

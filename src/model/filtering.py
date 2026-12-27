@@ -51,18 +51,19 @@ class FilterResult:
 
 
 def read_filter(path_str: str, index: ModelIndex) -> tuple:
-    """Read an envelope filter to use it with an index.
+    """Read an envelope filter, with or without an index (LLFR-00115).
 
     Inputs:
         path_str: the path of the envelope filter file.
-        index: the chosen index.
+        index: the chosen index, or None.
     Outputs: the tuple of read_envelope_filter. Raises OSError or
         FileProblem when it can't be used, also when the index lacks one
         of its variables (LLFR-00117).
     """
     envelope_filter, name_dict = read_envelope_filter(path_str)
     missing_list = [name_str for name_str in envelope_filter.variables()
-                    if name_str not in index.variable_list]
+                    if index is not None
+                    and name_str not in index.variable_list]
     if missing_list:
         raise FileProblem("The chosen index doesn't have these variables of "
                           f"the envelope filter: {', '.join(missing_list)}.")
@@ -88,8 +89,8 @@ def load_choice(choice: FilterChoice) -> tuple:
             index = read_index(choice.index_path_str)
         except (OSError, FileProblem) as error:
             problem_list.append((choice.index_path_str, reason_of(error)))
-    # LLFR-00115: an envelope filter needs an index.
-    if choice.envelope_filter_path_str and index is not None:
+    # LLFR-00115: the filter can be chosen before the index.
+    if choice.envelope_filter_path_str:
         try:
             envelope_filter, name_dict = read_filter(
                 choice.envelope_filter_path_str, index)
@@ -123,7 +124,10 @@ def filter_models(filter_data: FilterData,
                    for path_str in filter_data.path_list]
     index = filter_data.index
     if index is None:
-        # LLFR-00123, LLFR-00126: without an index everything passes.
+        # LLFR-00255: a filter can't be applied without the index.
+        if filter_data.envelope_filter is not None:
+            return FilterResult(folder_list, folder_list)
+        # LLFR-00123, LLFR-00126: without both files everything passes.
         return FilterResult(folder_list, folder_list, None, None,
                             folder_list, None, folder_list)
     # LLFR-00098, LLFR-00099, LLFR-00124: each file name counts once.

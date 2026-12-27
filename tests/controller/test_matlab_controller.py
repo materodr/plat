@@ -34,7 +34,8 @@ class MatlabControllerTest(unittest.TestCase):
         self.create_link = mock.Mock(
             side_effect=lambda program: mock.Mock(program=program))
         self.controller = MatlabController(self.view, self.create_link)
-        self.controller.matlab_listener = mock.Mock()
+        self.listener = mock.Mock()
+        self.controller.matlab_listener_list.append(self.listener)
 
     def keep(self, path_str: str) -> None:
         """Keep the choice as the settings do.
@@ -62,7 +63,7 @@ class MatlabControllerTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        self.view.show_matlab.assert_called_once_with(None)
+        self.view.show_matlab.assert_called_once_with(None, False)
         self.assertIsNone(self.controller.current_link())
         self.choose(self.path_list[0])
         first_link = self.controller.current_link()
@@ -74,7 +75,37 @@ class MatlabControllerTest(unittest.TestCase):
         program = self.view.show_matlab.call_args.args[0]
         self.assertEqual(program.release_str, "R2026b")
         self.assertEqual(self.controller.current_link().program, program)
-        self.assertEqual(self.controller.matlab_listener.call_count, 2)
+        self.assertEqual(self.listener.call_count, 2)
+
+    @covers("LLFR-00303", "LLFR-00248")
+    def test_when_the_matlab_is_linked(self) -> None:
+        """Not after a failed start, nor once it is uninstalled.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        def is_linked() -> bool:
+            """Look at what the view shows.
+
+            Inputs: none.
+            Outputs: True when it shows a linked MATLAB.
+            """
+            return self.view.show_matlab.call_args.args[1]
+
+        self.choose(self.path_list[0])
+        self.assertTrue(is_linked())
+        self.controller.report_start(True)
+        self.assertFalse(is_linked())
+        self.controller.report_start(False)
+        self.assertTrue(is_linked())
+        self.controller.report_start(True)
+        self.choose(self.path_list[1])
+        self.assertTrue(is_linked())
+        shutil.rmtree(self.path_list[1], ignore_errors=True)
+        if os.path.exists(self.path_list[1]):
+            os.remove(self.path_list[1])
+        self.assertIsNone(self.controller.current_link())
+        self.assertFalse(is_linked())
 
     @covers("LLFR-00242")
     def test_a_file_that_is_not_matlab_changes_nothing(self) -> None:

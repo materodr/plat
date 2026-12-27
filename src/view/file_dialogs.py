@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
 from model.envelope_filter_file import ENVELOPE_PREFIX_STR
 from model.model_index import INDEX_PREFIX_STR
 from model.session import (
-    ENVELOPE_KIND_STR, FOLDER_KIND_STR, INDEX_KIND_STR, MANAGER_KIND_STR)
+    ENVELOPE_KIND_STR, FOLDER_KIND_TUPLE, INDEX_KIND_STR, MANAGER_KIND_STR)
 from view import theme
 from view.last_folders import (
     last_folder, own_last_folder, remember_folder)
@@ -166,7 +166,7 @@ class FileDialogs:
             return ""
         title_str = f"Where is \"{os.path.basename(path_str)}\"?"
         start_str = last_folder(MOVED_OPERATION_STR)
-        if kind_str == FOLDER_KIND_STR:
+        if kind_str in FOLDER_KIND_TUPLE:
             found_str = QFileDialog.getExistingDirectory(
                 self.parent_widget, title_str, start_str)
             folder_str = found_str
