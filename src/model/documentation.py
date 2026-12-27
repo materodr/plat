@@ -36,8 +36,7 @@ class DocumentationState:
 
     Inputs:
         can_start_b: False while something is missing (LLFR-00470).
-        is_running_b, is_paused_b: whether it runs or is paused.
-        must_pause_b: True while it pauses after the running case.
+        is_running_b: whether it runs.
         done_i, total_i: the cases already documented and all of them.
         case_str: the name of the running case, or "".
         created_tuple: the paths of the files of the last generation.
@@ -129,6 +128,13 @@ class DocumentationRun:
                 self.left_out_list.append((
                     self.name_list[self.done_i],
                     f"{os.path.basename(path_str)}: {reason_of(error)}"))
+            except (TypeError, ValueError, LookupError,
+                    AttributeError):
+                # LLFR-00476: a cell holds what plat never writes.
+                self.left_out_list.append((
+                    self.name_list[self.done_i],
+                    f"{os.path.basename(path_str)}: its contents or those "
+                    "of its SISO matrix file are damaged."))
             self.done_i += 1
             yield True
         end_dict = self.file_ends()
@@ -170,7 +176,7 @@ class DocumentationRun:
         self.section_dict.setdefault(manager_str, []).append(section)
 
     def file_ends(self) -> dict:
-        """Name the files of each manager (LLFR-00453, LLFR-00455).
+        """Name the files of each manager (LLFR-00453 to LLFR-00455).
 
         Inputs: none.
         Outputs: what comes after the prefix, without the extension, by
@@ -182,15 +188,39 @@ class DocumentationRun:
             name_str = base_name(manager_str)
             own_str, number_i = name_str, 2
             # Most systems see no difference between "a" and "A".
-            while own_str.lower() in taken_set:
+            while (own_str.lower() in taken_set
+                   or self.is_there(own_str + self.date_str)):
                 own_str = f"{name_str}_{number_i}"
                 number_i += 1
             taken_set.add(own_str.lower())
             end_dict[manager_str] = own_str + self.date_str
         return end_dict
 
+    def is_there(self, end_str: str) -> bool:
+        """Tell whether a file would replace another one (LLFR-00533).
+
+        Inputs:
+            end_str: what comes after the prefix, without the extension.
+        Outputs: True when the document or the summary table exists.
+        """
+        name_list = [DOCUMENT_PREFIX_STR + end_str + self.document_type()]
+        if self.choice.creates_tables_b:
+            name_list.append(f"{TABLE_PREFIX_STR}{end_str}.xlsx")
+        return any(os.path.lexists(os.path.join(
+            self.choice.results_folder_path_str, name_str))
+            for name_str in name_list)
+
+    def document_type(self) -> str:
+        """Return the extension of the documents (LLFR-00509).
+
+        Inputs: none.
+        Outputs: the extension, with its dot.
+        """
+        return (".pdf" if self.choice.format_str == PDF_FORMAT_STR
+                else ".docx")
+
     def add_document(self, manager_str: str, end_str: str) -> None:
-        """Prepare the document of a manager (HLFR-00148).
+        """Prepare the document of a manager (LLFR-00460).
 
         Inputs:
             manager_str: the path of the manager.
@@ -212,12 +242,11 @@ class DocumentationRun:
         content = DocumentContent(
             f"Linear analysis: {base_name(manager_str)}",
             tuple(detail_list), tuple(self.section_dict[manager_str]))
-        # LLFR-00509: the types of the files.
-        is_pdf_b = self.choice.format_str == PDF_FORMAT_STR
+        type_str = self.document_type()
         path_str = os.path.join(
             self.choice.results_folder_path_str, DOCUMENT_PREFIX_STR
-            + end_str + (".pdf" if is_pdf_b else ".docx"))
-        self.file_dict[path_str] = (pdf_bytes if is_pdf_b
+            + end_str + type_str)
+        self.file_dict[path_str] = (pdf_bytes if type_str == ".pdf"
                                     else word_bytes)(content)
 
 

@@ -5,7 +5,9 @@ This module is pure Python and has no user interface code (COR-00009).
 
 import dataclasses
 import functools
+import ntpath
 import os
+import re
 
 import scipy.io
 
@@ -96,9 +98,11 @@ def base_name(path_str: str) -> str:
 
     Inputs:
         path_str: its path.
-    Outputs: the name.
+    Outputs: the name, also of a file that was used on Windows.
     """
-    return os.path.splitext(os.path.basename(path_str))[0]
+    path_module = (ntpath if re.match(r"[A-Za-z]:[\\/]|\\\\", path_str)
+                   else os.path)
+    return os.path.splitext(path_module.basename(path_str))[0]
 
 
 def parts_of(case: Case) -> list:

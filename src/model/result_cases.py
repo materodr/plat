@@ -204,6 +204,11 @@ def read_case(kpi_path_str: str, prefix_str: str = "") -> ResultCase:
     if not manager_path_str:
         raise FileProblem("It doesn't say which analysis model manager its "
                           "results are from.")
+    if not isinstance(manager_path_str, str) or not all(
+            row and row[0] and isinstance(row[0], str)
+            for row in manager_list):
+        raise FileProblem("The information of its analysis model manager "
+                          "is damaged.")
     return ResultCase(
         prefix_str + case_name(kpi_path_str, manager_path_str), kpi_path_str,
         matrix_path_str, manager_path_str,

@@ -51,6 +51,8 @@ class SessionController:
             the empty one.
         session_path_str: the path of the file of that session, or "".
         is_asking_b: True while the user is asked about the last session.
+        keeps_last_b: True when the last session couldn't be restored
+            (LLFR-00532).
     """
 
     def __init__(self, view, last_path_str: str = "") -> None:
@@ -63,6 +65,7 @@ class SessionController:
         self.view = view
         self.last_path_str = last_path_str
         self.is_asking_b = False
+        self.keeps_last_b = False
         self.session = Session()
         self.reference_session = Session()
         self.session_path_str = ""
@@ -192,6 +195,7 @@ class SessionController:
             session, reference_session, path_str = read_last_session(
                 self.last_path_str)
         except (OSError, FileProblem) as error:
+            self.keeps_last_b = True
             # LLFR-00525: the user knows why there is no question.
             self.view.show_problem("The last session can't be reopened",
                                    reason_of(error))
@@ -204,7 +208,9 @@ class SessionController:
         self.is_asking_b = True
         try:
             if self.view.ask_last_session(path_str):
-                self.restore_session(session, reference_session, path_str)
+                # LLFR-00532: its files may be on a disk that is missing.
+                self.keeps_last_b = not self.restore_session(
+                    session, reference_session, path_str)
         finally:
             self.is_asking_b = False
 
@@ -216,6 +222,9 @@ class SessionController:
         """
         if self.is_asking_b:
             # LLFR-00526: the user didn't choose yet.
+            return True
+        if self.keeps_last_b and self.session == Session():
+            # LLFR-00532: an empty session doesn't replace it.
             return True
         if not self.last_path_str:
             return self.may_leave_session()

@@ -325,6 +325,39 @@ class SessionControllerTest(unittest.TestCase):
             self.next_controller().session.choice.folder_path_str,
             folder_str)
 
+    @covers("LLFR-00532")
+    def test_a_last_session_that_cannot_be_restored_stays(self) -> None:
+        """An empty session doesn't replace it, and another one does.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.last_path_str = self.last_path_str
+        self.controller.change_session(Session(FilterChoice("/gone")))
+        self.view.ask_last_session.return_value = True
+        self.view.ask_moved_path.return_value = ""
+        for count_i in (1, 2):
+            self.controller = self.next_controller()
+            self.assertEqual(self.controller.session, Session())
+            self.assertEqual(self.view.ask_last_session.call_count, count_i)
+        self.view.ask_moved_path.return_value = os.path.dirname(
+            self.path_str)
+        self.controller = self.next_controller()
+        self.assertNotEqual(self.controller.session, Session())
+        self.controller.change_session(Session())
+        self.next_controller()
+        self.assertEqual(self.view.ask_last_session.call_count, 3)
+        # A file that can't be read stays as it is, too.
+        with open(self.last_path_str, "w", encoding="utf-8") as last_file:
+            last_file.write("{")
+        self.controller = SessionController(self.view, self.last_path_str)
+        self.controller.reopen_last_session()
+        self.assertTrue(self.controller.save_last_session())
+        with open(self.last_path_str, encoding="utf-8") as last_file:
+            self.assertEqual(last_file.read(), "{")
+        self.controller.change_session(self.session)
+        self.assertEqual(self.next_controller().session, self.session)
+
     @covers("LLFR-00525")
     def test_a_damaged_last_session(self) -> None:
         """The user is told why, and the app starts empty.

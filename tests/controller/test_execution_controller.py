@@ -242,6 +242,8 @@ class ExecutionControllerTest(unittest.TestCase):
         self.assertEqual(session.disabled_case_tuple, (second,))
         self.assertTrue(self.session_controller.has_unsaved_changes())
         self.session_controller.save_session()
+        self.session_view.ask_moved_path.side_effect = (
+            lambda path_str, _: path_str)
         self.session_controller.open_session()
         self.assertEqual(self.session_controller.session.case_tuple,
                          (first, third, second))

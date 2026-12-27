@@ -8,7 +8,9 @@ import unittest
 import zipfile
 
 import docx
+import numpy as np
 import openpyxl
+import scipy.io
 
 from tests.mat_samples import write_cells, write_sample_filter
 from tests.result_samples import DATE_STR, write_results
@@ -20,11 +22,24 @@ from model.mat_cells import cell_rows, read_mat_file
 from model.result_cases import (
     case_name, find_kpi_files, read_case, split_title)
 from model.session import WORD_FORMAT_STR, DocumentationChoice
-from model.summary_table import excel_value, tab_names
+from model.summary_table import excel_value, number_format, tab_names
 from model.table_definition import read_definition, write_definition
 from model.version import read_version
 
 NEW_DATE_STR = "_Jan-02-2027_08h00"
+
+
+def write_definition_of(folder_str: str, variable_list: list) -> str:
+    """Write a summary table definition.
+
+    Inputs:
+        folder_str: its folder.
+        variable_list: its variables.
+    Outputs: its path.
+    """
+    path_str = os.path.join(folder_str, "SummaryTableDefinition_a.mat")
+    write_definition(path_str, variable_list)
+    return path_str
 
 
 def pdf_outline(content_bytes: bytes) -> list:
@@ -343,6 +358,93 @@ class DocumentationTest(unittest.TestCase):
                          ["Index_2", "bad"])
         self.assertIn("wasn't found", run.left_out_list[0][1])
         self.assertEqual(self.table(run).sheetnames, ["Index_1"])
+
+    @covers("LLFR-00476", "LLFR-00477")
+    def test_a_case_with_damaged_contents(self) -> None:
+        """A cell that plat never writes leaves out only its case.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_results(self.root_str, index_name_str="Index_1.mat",
+                      analysis_list=[("BL", "Bode")])
+        matrix_str = write_results(self.root_str,
+                                   index_name_str="Index_2.mat",
+                                   analysis_list=[("BL", "Bode")])
+        kpi_str = matrix_str.replace("Siso_Matrix_", "PartialKPIMatrix_")
+        for damaged_str, matrix_name_str, row_i, column_i, bad_value in (
+                (kpi_str, "information", -1, 1, 3.0),
+                (kpi_str, "manager_information", 0, 0, 3.0),
+                (kpi_str, "subindex", 1, 1, "text"),
+                (matrix_str, "a_b_c_d_matrix", 1, 1, np.empty((0, 0)))):
+            with self.subTest(matrix_name_str):
+                with open(damaged_str, "rb") as good_file:
+                    good_bytes = good_file.read()
+                name_list = [name_str for name_str, _, _
+                             in scipy.io.whosmat(damaged_str)]
+                content_dict = {
+                    name_str: [["" if value is None else value
+                                for value in row]
+                               for row in cell_rows(cell_array)]
+                    for name_str, cell_array
+                    in read_mat_file(damaged_str, name_list).items()}
+                content_dict[matrix_name_str][row_i][column_i] = bad_value
+                write_cells(damaged_str, content_dict)
+                run = self.generate(
+                    creates_tables_b=True, definition_path_str=(
+                        write_definition_of(self.root_str, ["flap"])),
+                    sub_filter_path_str=write_sample_filter(
+                        os.path.join(self.root_str, "EnvFilter_s.mat"),
+                        [0.0, 10.0]))
+                self.assertEqual(
+                    [name_str for name_str, _ in run.left_out_list],
+                    ["Index_2"])
+                self.assertEqual(self.table(run).sheetnames, ["Index_1"])
+                with open(damaged_str, "wb") as damaged_file:
+                    damaged_file.write(good_bytes)
+
+    @covers("LLFR-00533", "LLFR-00453", "LLFR-00454")
+    def test_files_that_exist_stay(self) -> None:
+        """A number tells the new ones apart, also for Windows paths.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_results(self.root_str, "C:\\models\\mgr.m",
+                      analysis_list=[("BL", "Bode")])
+        run = self.generate(creates_tables_b=True)
+        self.assertEqual(
+            sorted(map(os.path.basename, run.file_dict)),
+            [f"Documentation_mgr{NEW_DATE_STR}.pdf",
+             f"SummaryTable_mgr{NEW_DATE_STR}.xlsx"])
+        with open(os.path.join(
+                self.root_str, f"SummaryTable_mgr{NEW_DATE_STR}.xlsx"), "w",
+                encoding="utf-8"):
+            pass
+        self.assertEqual(
+            sorted(map(os.path.basename,
+                       self.generate(creates_tables_b=True).file_dict)),
+            [f"Documentation_mgr_2{NEW_DATE_STR}.pdf",
+             f"SummaryTable_mgr_2{NEW_DATE_STR}.xlsx"])
+        # Without a summary table, no file has that name.
+        path_str, = self.generate().file_dict
+        self.assertEqual(os.path.basename(path_str),
+                         f"Documentation_mgr{NEW_DATE_STR}.pdf")
+
+    @covers("HLFR-00152", "LLFR-00466")
+    def test_the_numbers_as_excel_shows_them(self) -> None:
+        """No trailing point, and no small number that looks like zero.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for value, format_str in (
+                (2000.0, "General"), (0.0, "General"), (1, "General"),
+                (0.0002, "General"), (-0.0002, "General"),
+                (8.23456, "0.000"), (-7.9999, "0.000"), (0.25, "0.000"),
+                (math.inf, "General"), (math.nan, "General"),
+                (None, "General")):
+            self.assertEqual(number_format(value), format_str, value)
 
     @covers("LLFR-00440", "LLFR-00495")
     def test_choices_that_became_invalid(self) -> None:

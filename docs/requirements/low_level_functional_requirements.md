@@ -219,6 +219,13 @@ When the last session can't be read, the app must say why in a message.
 
 *Parent: HLFR-00167, HLFR-00067*
 
+### LLFR-00532 Last session that couldn't be restored
+When the last session can't be read or the user doesn't say where one of its missing files is, the app must keep it while the current session is empty.
+
+Note: For example, a session whose files are on a disk that isn't connected. The app then offers it again at the next start.
+
+*Parent: HLFR-00167*
+
 ### LLFR-00526 Closing during the question
 When the app closes while the question of HLFR-00167 is open, it must keep the last session as it was.
 
@@ -2721,6 +2728,13 @@ The name of a summary table file must be `SummaryTable_` followed by the name of
 
 ### LLFR-00455 Managers of the same name
 When two managers of different folders have the same name, the app must add a number before the date in the names of the files of the second one.
+
+*Parent: HLFR-00148, HLFR-00152*
+
+### LLFR-00533 Files of the documentation that already exist
+When a file that the generation would create for a manager already exists, the app must add a number before the date in the names of the files of that manager.
+
+Note: For example, a second generation in the same minute.
 
 *Parent: HLFR-00148, HLFR-00152*
 

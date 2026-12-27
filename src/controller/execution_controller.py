@@ -138,7 +138,7 @@ class ExecutionController:
         self.disabled_tuple = session.disabled_case_tuple
         if reuse_tuple != self.reuse_tuple:
             # LLFR-00317: what was reused may not match any more. What a
-            # stop left belongs to the output folder of that execution.
+            # pause left belongs to the output folder of that execution.
             has_moved_b = reuse_tuple[:1] != self.reuse_tuple[:1]
             self.reuse_tuple = reuse_tuple
             self.progress_dict = {
@@ -182,7 +182,7 @@ class ExecutionController:
                 if self.progress_dict[case].state_str == WAITING_STR]
 
     def has_own_matrix(self, case: Case) -> bool:
-        """Tell whether a stop left a new SISO matrix (LLFR-00425).
+        """Tell whether a pause left a new SISO matrix (LLFR-00425).
 
         Inputs:
             case: the case.
@@ -527,7 +527,7 @@ class ExecutionController:
         Inputs:
             case_list: the cases to look for.
         Outputs: none. All of them wait, those with a match with the check
-            mark of the SISO matrix (LLFR-00354). What a stopped execution
+            mark of the SISO matrix (LLFR-00354). What a paused execution
             created stays.
         """
         session = self.session()

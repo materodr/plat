@@ -27,6 +27,8 @@ MODEL_TITLE_STR = "linear model"
 HEADER_COLOR_STR = "E4E8EC"
 MINIMUM_WIDTH_I = 12
 HEADER_WIDTH_I = 18
+# Three decimals would show less than one digit of a smaller number.
+SMALL_NUMBER_F = 0.01
 
 
 class MissingVariables(Exception):
@@ -154,6 +156,21 @@ def tab_names(name_list: list) -> list:
     return tab_list
 
 
+def number_format(value) -> str:
+    """Choose how Excel shows a number (HLFR-00152, LLFR-00466).
+
+    Inputs:
+        value: the number, which the cell holds without rounding, or
+            None.
+    Outputs: three decimals, or the general format of Excel for a whole
+        number and for a small one, which would look like zero.
+    """
+    is_general_b = (value is None or not math.isfinite(value)
+                    or value == int(value)
+                    or abs(value) < SMALL_NUMBER_F)
+    return "General" if is_general_b else "0.000"
+
+
 def workbook_bytes(table_list: list) -> bytes:
     """Build a summary table file (HLFR-00152).
 
@@ -173,7 +190,7 @@ def workbook_bytes(table_list: list) -> bytes:
                     # A name that starts with "=" isn't a formula.
                     cell.data_type = "s"
                 elif column_i > 1:
-                    cell.number_format = "0.###"
+                    cell.number_format = number_format(value)
                     cell.alignment = Alignment(horizontal="right")
         for column_i, title_str in enumerate(table.row_list[0], 1):
             cell = sheet.cell(1, column_i)
