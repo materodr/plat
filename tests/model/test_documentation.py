@@ -158,11 +158,13 @@ class DocumentationTest(unittest.TestCase):
         """Generate the documentation of the folder.
 
         Inputs:
-            field_dict: fields of DocumentationChoice.
+            field_dict: fields of DocumentationChoice; the summary tables
+                are unticked by default.
         Outputs: the run, which wrote no file.
         """
         run = DocumentationRun(DocumentationChoice(
-            self.root_str, **field_dict), NEW_DATE_STR)
+            self.root_str, **{"creates_tables_b": False, **field_dict}),
+            NEW_DATE_STR)
         for _ in run.steps():
             pass
         return run

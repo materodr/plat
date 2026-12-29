@@ -465,8 +465,8 @@ class AnalysisManagerTest(unittest.TestCase):
         always_list = [f"PartialKPIMatrix_one{DATE_STR}.mat",
                        "Siso_Matrix_one.mat"]
         for options, name_list in (
-                (ExecutionOptions(), []),
-                (ExecutionOptions(saves_data_b=True),
+                (ExecutionOptions(saves_plots_b=False), []),
+                (ExecutionOptions(saves_plots_b=False, saves_data_b=True),
                  [f"AnalysisData_one{DATE_STR}.mat"]),
                 (ExecutionOptions(saves_plots_b=True),
                  [f"BL_Bode{DATE_STR}.png"])):

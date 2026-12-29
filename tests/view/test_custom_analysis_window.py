@@ -25,7 +25,7 @@ class CustomAnalysisWindowTest(unittest.TestCase):
         Outputs: none.
         """
         self.application = get_qt_application()
-        from main import App
+        from app import App
         self.app = App()
         self.main_window = self.app.main_window
         self.main_window.show()

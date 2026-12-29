@@ -364,14 +364,17 @@ class ExecuteView(FileDialogs):
         """
         self.panel.show_execution(session, state)
         self.parent_widget.lock_choices(state.is_running_b)
-        if state.is_running_b and self.progress_window is None:
+        # LLFR-00710: the full run has a window of its own.
+        if (state.is_running_b and not state.is_part_b
+                and self.progress_window is None):
             self.progress_window = ProgressWindow(
                 self.parent_widget, (self.panel.play_button.click,
                                      self.panel.pause_button.click,
                                      self.panel.cancel_button.click))
         if self.progress_window is None:
             return
-        if state.is_running_b or state.is_paused_b:
+        if not state.is_part_b and (state.is_running_b
+                                    or state.is_paused_b):
             # LLFR-00343: a window that the user closed stays closed until
             # the next click on play.
             if state.is_running_b and not self.was_running_b:

@@ -86,6 +86,9 @@ class ExecutionController:
             whatever changed, by case; () to create them again
             (LLFR-00677).
         batch_path_str: the last execution batch file, or "".
+        when_ended: what the full run does when the execution ends, a
+            function of the title and the text about the failed cases, or
+            None outside a full run (HLFR-00220).
         run_i: the number of the current run. What an earlier run still
             gives is ignored.
     """
@@ -107,6 +110,7 @@ class ExecutionController:
         self.is_paused_b = False
         self.run_i = 0
         self.batch_path_str = ""
+        self.when_ended = None
         self.execution_listener_list = []
         self.busy_reason = str
         self.folder_index_dict = {}
@@ -200,14 +204,22 @@ class ExecutionController:
         Inputs: none.
         Outputs: none.
         """
-        self.view.show_execution(self.session(), ExecutionState(
-            self.progress_dict, bool(self.new_cases()),
-            not self.missing_list(), self.is_running_b, self.is_paused_b,
-            self.model_count_dict, self.session().disabled_case_tuple,
-            self.check_tuple is not None))
+        self.view.show_execution(self.session(), self.state())
         # LLFR-00470: the documentation waits for the execution.
         for listener in self.execution_listener_list:
             listener()
+
+    def state(self) -> ExecutionState:
+        """Gather what the views show (LLFR-00277, LLFR-00710).
+
+        Inputs: none.
+        Outputs: the ExecutionState.
+        """
+        return ExecutionState(
+            self.progress_dict, bool(self.new_cases()),
+            not self.missing_list(), self.is_running_b, self.is_paused_b,
+            self.model_count_dict, self.session().disabled_case_tuple,
+            self.check_tuple is not None, self.when_ended is not None)
 
     def waiting_list(self) -> list:
         """List what the execution still has to run (LLFR-00290).
@@ -241,14 +253,17 @@ class ExecutionController:
         return [case for case in self.progress_dict
                 if case not in disabled_tuple]
 
-    def missing_list(self) -> list:
+    def missing_list(self, needs_folder_b: bool = True) -> list:
         """List what the execution still needs (LLFR-00296).
 
-        Inputs: none.
+        Inputs:
+            needs_folder_b: False for a full run, which chooses the output
+                folder itself (LLFR-00695).
         Outputs: a sentence for each missing thing.
         """
         missing_list = missing_for_execution(
-            self.session(), self.matlab_controller.find_matlab() is not None)
+            self.session(), needs_folder_b,
+            self.matlab_controller.find_matlab() is not None)
         busy_str = self.busy_reason()
         return missing_list + ([busy_str] if busy_str else [])
 
@@ -598,17 +613,20 @@ class ExecutionController:
         """
         self.is_running_b = False
         self.accepted_dict = {}
+        when_ended, self.when_ended = self.when_ended, None
         self.show()
         # Also those that failed before a pause.
         failed_list = [case for case in self.enabled_list()
                        if self.progress_dict[case].state_str == FAILED_STR]
-        if failed_list:
-            self.view.show_problem(
-                f"{len(failed_list)} case(s) failed",
-                "\n\n".join(
-                    f"{case_text(case)}:\n"
-                    f"{self.progress_dict[case].problem_str}"
-                    for case in failed_list))
+        title_str = f"{len(failed_list)} case(s) failed"
+        text_str = "\n\n".join(
+            f"{case_text(case)}:\n{self.progress_dict[case].problem_str}"
+            for case in failed_list)
+        if when_ended is not None:
+            # LLFR-00701: the full run tells it at its end.
+            when_ended(title_str, text_str)
+        elif failed_list:
+            self.view.show_problem(title_str, text_str)
 
     def matlab_failed(self, reason_str: str) -> None:
         """Stop because MATLAB can't be started (LLFR-00331).

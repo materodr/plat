@@ -332,14 +332,16 @@ class DocumentationView(FileDialogs):
         """
         self.panel.show_documentation(choice, state)
         self.parent_widget.lock_documentation(state.is_running_b)
-        if state.is_running_b and self.progress_window is None:
+        # LLFR-00710: the full run has a window of its own.
+        is_shown_b = state.is_running_b and not state.is_part_b
+        if is_shown_b and self.progress_window is None:
             # LLFR-00508: the same as the button of the panel.
             self.progress_window = DocumentationWindow(
                 self.parent_widget, self.panel.cancel_button.click)
             # LLFR-00506: a window that the user closed stays closed until
             # the next generation.
             self.progress_window.show()
-        if state.is_running_b:
+        if is_shown_b:
             self.progress_window.show_progress(state)
         elif self.progress_window is not None:
             # LLFR-00507: there is nothing left to show.

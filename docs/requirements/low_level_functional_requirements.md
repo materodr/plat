@@ -39,7 +39,7 @@ The analysis panel must show its title at its top.
 *Parent: HLFR-00001*
 
 ### LLFR-00004 Session buttons
-The first group of the top panel must hold the buttons "New", "Save" and "Open", in this order.
+The first group of the top panel must hold the buttons "New session", "Save session" and "Open saved session", in this order.
 
 *Parent: HLFR-00002*
 
@@ -48,8 +48,8 @@ The second group of the top panel must hold the buttons "Index", "Envelope filte
 
 *Parent: HLFR-00002*
 
-### LLFR-00239 MATLAB button
-The third group of the top panel must hold the button "MATLAB".
+### LLFR-00239 Buttons of the third group
+The third group of the top panel must hold the buttons "Play", "Pause", "Cancel" and "MATLAB", in this order.
 
 *Parent: HLFR-00002*
 
@@ -100,6 +100,51 @@ A button of the top panel must have a dark background while its function runs or
 
 *Parent: HLFR-00002*
 
+### LLFR-00716 Look of the author and the version
+The top panel must show the name "Mateus Rodrigues" underlined and the version as the letter `v` followed by the number of COR-00022.
+
+*Parent: HLFR-00225*
+
+### LLFR-00717 Author in a narrow window
+When the top panel is too narrow for its buttons and the text of the author, the app must hide the author and the version.
+
+*Parent: HLFR-00225*
+
+### LLFR-00718 Information button
+The fourth group of the top panel must hold the button "Information", with the icon of a letter i in a circle.
+
+*Parent: HLFR-00002, HLFR-00226*
+
+### LLFR-00719 Parts of the information window
+The information window must show, from top to bottom, the parts "Author", "Terms of use" and "Command line".
+
+*Parent: HLFR-00226*
+
+### LLFR-00720 Contact of the author
+The part "Author" must show the e-mail address `materodr@outlook.com` as a link that opens a new message in the mail program of the system.
+
+*Parent: HLFR-00226*
+
+### LLFR-00721 Text of the terms of use
+The part "Terms of use" must show the text "© 2026 Mateus Rodrigues. plat is free to use and to share. You may copy and redistribute it, unchanged and with this notice, at no charge. You may not sell it, alone or as part of any product, package or paid service."
+
+*Parent: HLFR-00226*
+
+### LLFR-00722 Text of the command line
+The part "Command line" must say that the use of plat from the command line will come in a later version.
+
+*Parent: HLFR-00226*
+
+### LLFR-00723 Mail program that can't be opened
+When the mail program can't be opened, the app must say so in a message with the e-mail address.
+
+*Parent: HLFR-00226, HLFR-00067*
+
+### LLFR-00724 Texts that can be copied
+The user must be able to select and copy the texts of the information window.
+
+*Parent: HLFR-00226*
+
 ## MATLAB
 
 ### LLFR-00241 Files accepted as MATLAB
@@ -149,7 +194,7 @@ The app must keep the chosen MATLAB when the user starts a new session or opens 
 ## Session
 
 ### LLFR-00006 New session clears the choices
-When the user clicks "New", the app must clear every choice of the filtering panel and the filter set.
+When the user clicks "New session", the app must clear every choice of the filtering panel and the filter set.
 
 *Parent: HLFR-00003*
 
@@ -1830,7 +1875,7 @@ When the user doesn't say where a missing manager is (LLFR-00227), the app must 
 ## Analysis panel in the session
 
 ### LLFR-00229 New session clears the analysis panel
-When the user clicks "New", the app must clear every choice of the analysis panel and the analysis set.
+When the user clicks "New session", the app must clear every choice of the analysis panel and the analysis set.
 
 *Parent: HLFR-00003*
 
@@ -1906,7 +1951,7 @@ The execute panel must show the name of the output folder without the path that 
 *Parent: HLFR-00093*
 
 ### LLFR-00261 Options at the start
-Every option of the execute panel must start unticked.
+The option of the PNG files must start ticked and the other options of the execute panel unticked, also in a new session.
 
 *Parent: HLFR-00095, HLFR-00130*
 
@@ -2465,6 +2510,16 @@ When the user closes the progress window, the app must go on with the execution.
 The app must close the progress window when the execution ends or is cancelled.
 
 *Parent: HLFR-00120*
+
+### LLFR-00714 Width of the progress windows
+The progress windows of the execution, of the documentation and of the full run must have a third of the width with which the main window opens.
+
+*Parent: HLFR-00120, HLFR-00146, HLFR-00224*
+
+### LLFR-00715 Line of the running case
+The progress windows must show the name of the running case on a line of its own.
+
+*Parent: HLFR-00120, HLFR-00146, HLFR-00224*
 
 ## SISO matrix
 
@@ -3231,7 +3286,7 @@ When the user opens a session file, the app must replace the output folder, the 
 *Parent: HLFR-00005*
 
 ### LLFR-00274 New session clears the execute panel
-When the user clicks "New", the app must clear the output folder, the options and the cases.
+When the user clicks "New session", the app must clear the output folder, the options and the cases.
 
 *Parent: HLFR-00003*
 
@@ -3323,7 +3378,7 @@ The tick box of the summary tables must have the text "Create the summary tables
 *Parent: HLFR-00142*
 
 ### LLFR-00437 Summary tables at the start
-The tick box of the summary tables must start unticked.
+The tick box of the summary tables must start ticked, also in a new session.
 
 *Parent: HLFR-00142*
 
@@ -3365,7 +3420,7 @@ When the user opens a session file, the app must replace the choices of the docu
 *Parent: HLFR-00005*
 
 ### LLFR-00445 New session clears the documentation panel
-When the user clicks "New", the app must clear every choice of the documentation panel.
+When the user clicks "New session", the app must clear every choice of the documentation panel.
 
 *Parent: HLFR-00003*
 
@@ -3722,6 +3777,169 @@ When the app leaves out a summary table file (LLFR-00467), it must name the case
 The message about missing PNG files must ask the user to tick the option of the PNG files.
 
 *Parent: HLFR-00219*
+
+## Full run
+
+### LLFR-00695 What the full run needs
+The full run must be unable to start while no MATLAB is chosen, the execution batch has no enabled case or the documentation is generated.
+
+*Parent: HLFR-00220*
+
+### LLFR-00696 Full run that can't start
+When the user clicks the play button of the top panel while the full run can't start (LLFR-00695), the app must say why.
+
+*Parent: HLFR-00220, HLFR-00067*
+
+### LLFR-00697 Look of the play button of the full run
+While the full run can't start (LLFR-00695), the play button of the top panel must look unavailable.
+
+*Parent: HLFR-00220*
+
+### LLFR-00698 Full run without the PNG files
+When the user starts a full run while the option of the PNG files is unticked, the app must ask whether to tick it.
+
+Note: The documents need these files (HLFR-00217). The answers are to tick it and start, to start without it and to cancel. The question doesn't come again after a pause.
+
+*Parent: HLFR-00220*
+
+### LLFR-00699 Full run after a pause
+After a pause of the full run, the play button of the execute panel must continue it as that of the top panel does.
+
+*Parent: HLFR-00220, HLFR-00102*
+
+### LLFR-00700 Full run with failed cases
+The full run must generate the documentation also when cases failed.
+
+*Parent: HLFR-00220*
+
+### LLFR-00701 Messages of the full run
+The app must show the failed cases and the missing results of a full run together, at its end.
+
+Note: A MATLAB that can't be started is told at once, because it pauses the full run (LLFR-00331).
+
+*Parent: HLFR-00220, HLFR-00067*
+
+### LLFR-00702 Only one folder
+When only one of the output folder and the results folder is chosen, the full run must use it for both.
+
+*Parent: HLFR-00223*
+
+### LLFR-00703 Different folders
+When the output folder and the results folder are different, the full run must choose the output folder as the results folder.
+
+Note: The documentation then shows what the execution created.
+
+*Parent: HLFR-00220*
+
+### LLFR-00704 Name of the new folder
+The name of the new folder must be that of the session file without its extension or, without a file, `Session`, followed by the date of LLFR-00406.
+
+Note: For example, `vs_law_Dec-29-2026_16h33`.
+
+*Parent: HLFR-00223*
+
+### LLFR-00705 New folder that already exists
+When a folder with the name of LLFR-00704 already exists, the app must add a number before the date in the name of the new one.
+
+*Parent: HLFR-00223*
+
+### LLFR-00706 Folder that can't be created
+When the new folder can't be created, the app must say why in a message in place of starting the full run.
+
+*Parent: HLFR-00223, HLFR-00067*
+
+### LLFR-00707 Pause button of the top panel
+The pause button of the top panel must be available only while the execution runs.
+
+Note: The generation of the documentation has no pause.
+
+*Parent: HLFR-00221*
+
+### LLFR-00708 Cancel button of the top panel
+The cancel button of the top panel must be available only while the execution runs or is paused and while the full run generates the documentation.
+
+*Parent: HLFR-00222*
+
+### LLFR-00709 Cancel during the documentation
+When the user cancels the full run while it generates the documentation, the app must keep the states and the files of the execution.
+
+*Parent: HLFR-00222*
+
+### LLFR-00710 One progress window
+During a full run, the app must show its progress window in place of those of the execution and of the documentation.
+
+*Parent: HLFR-00224*
+
+### LLFR-00711 Bar of the documentation
+The bar of the documentation must count the linear models of the cases already documented among those of all the cases of the results folder.
+
+Note: Before the generation starts, its total is that of the execution batch.
+
+*Parent: HLFR-00224*
+
+### LLFR-00712 Value of the percentage of the full run
+The percentage of the full run must be rounded down to a whole number, of at most 99 until the full run ends.
+
+*Parent: HLFR-00228*
+
+### LLFR-00713 Buttons of the window of the full run
+The continue, pause and cancel buttons of the progress window of the full run must do the same as the play, pause and cancel buttons of the top panel.
+
+*Parent: HLFR-00224, HLFR-00221, HLFR-00222*
+
+## Speed of the dialogs
+
+### LLFR-00725 Panels loaded in advance
+On macOS, the app must load the open and the save panels of the system after its main window opens, without showing them.
+
+Note: The first dialog of a program is slow because the system loads them then. A click in the first instants can still be slower.
+
+*Parent: HLFR-00227*
+
+## Icon and splash screen
+
+### LLFR-00726 Drawing of the icon
+The icon must be a pole map with two red pitangas and an orange one, seen from below, in the place of the poles.
+
+Note: The four sepals of each pitanga are the X of a pole. The owner chose the drawing on 2026-12-29.
+
+*Parent: HLFR-00229*
+
+### LLFR-00732 Outline of the icon
+The icon must have the outline and the margins of the icons of macOS.
+
+Note: macOS makes an icon with another outline smaller and puts it on a dark plate.
+
+*Parent: HLFR-00229*
+
+### LLFR-00727 Files of the icon
+The executables must be built with the files of `src/view/images`: `app_icon.icns` on macOS and `app_icon.ico` on Windows.
+
+Note: With PyInstaller, `--icon` gives the icon and `--add-data` adds the folder of the images.
+
+*Parent: HLFR-00229*
+
+### LLFR-00728 Drawing of the splash screen
+The splash screen must show a pole map with five pitangas in the place of the poles, the name "Plat" and the text "Linear analysis".
+
+*Parent: HLFR-00230*
+
+### LLFR-00729 Start of the splash screen
+The app must show the splash screen before it loads its panels and its controllers.
+
+Note: Loading them is most of the time of the start.
+
+*Parent: HLFR-00230*
+
+### LLFR-00730 End of the splash screen
+The splash screen must close when the main window appears.
+
+*Parent: HLFR-00230*
+
+### LLFR-00731 Missing image
+When an image of the icon or of the splash screen can't be read, the app must start without it.
+
+*Parent: HLFR-00230*
 
 ## Errors
 

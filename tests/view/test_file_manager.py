@@ -113,8 +113,8 @@ class NameAndDialogTest(unittest.TestCase):
         Outputs: none.
         """
         from PyQt6.QtWidgets import QFileDialog
-        import main
-        app = main.App()
+        import app
+        app = app.App()
         app.main_window.top_panel.envelope_filter_button.click()
         self.addCleanup(app.envelope_window.close)
         panel_view = app.filtering_controller.view

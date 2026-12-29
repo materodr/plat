@@ -51,8 +51,8 @@ class ExecutionOptions:
         saves_data_b: True to save the analysis data.
     """
 
-    # LLFR-00261: every option starts unticked.
-    saves_plots_b: bool = False
+    # LLFR-00261: the documents need the PNG files.
+    saves_plots_b: bool = True
     saves_data_b: bool = False
 
 
@@ -77,10 +77,10 @@ class DocumentationChoice:
             colors the results, or "" (HLFR-00196).
     """
 
-    # LLFR-00434, LLFR-00437: PDF, without the tables, at the start.
+    # LLFR-00434, LLFR-00437: PDF, with the tables, at the start.
     results_folder_path_str: str = ""
     format_str: str = PDF_FORMAT_STR
-    creates_tables_b: bool = False
+    creates_tables_b: bool = True
     sub_filter_path_str: str = ""
     definition_path_str: str = ""
     criteria_path_str: str = ""

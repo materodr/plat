@@ -55,7 +55,8 @@ DOCUMENTATION_MINIMUM_WIDTH_I = 160
 GROUP_SPACING_I = 16
 EXECUTION_SPACING_I = 8
 FORMAT_SPACING_I = 12
-PROGRESS_WINDOW_WIDTH_I = 420
+# LLFR-00714: a third of the main window.
+PROGRESS_WINDOW_WIDTH_I = WINDOW_WIDTH_I // 3
 PROGRESS_BAR_HEIGHT_I = 10
 # LLFR-00189: the joined buttons are bigger than the other icon buttons.
 JOINED_BUTTON_SIZE_I = 36
@@ -65,6 +66,7 @@ ICON_SIZE_I = 20
 SMALL_ICON_SIZE_I = 16
 ACTIVE_TIME_MS_I = 300
 MESSAGE_WIDTH_I = 560
+INFORMATION_WINDOW_WIDTH_I = 520
 MESSAGE_HEIGHT_I = 420
 MODEL_LIST_WIDTH_I = 760
 MODEL_LIST_HEIGHT_I = 560
@@ -161,6 +163,7 @@ def style_sheet() -> str:
         }}
         QLabel#panel_title {{ font-size: 15px; font-weight: 600; }}
         QLabel#section_title {{ font-weight: 600; }}
+        QLabel#credit {{ color: {HINT_COLOR_STR}; font-size: 12px; }}
         QLabel#hint {{ color: {HINT_COLOR_STR}; }}
         QListWidget, QTreeWidget, QTableView, QTableWidget, QPlainTextEdit {{
             background: {SURFACE_COLOR_STR};

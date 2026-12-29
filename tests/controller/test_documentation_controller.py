@@ -151,6 +151,7 @@ class GenerationTest(unittest.TestCase):
         Outputs: none.
         """
         self.choose_folder()
+        self.controller.change_choice(creates_tables_b=False)
         self.controller.start_generation()
         self.run_task()
         run = self.controller.run
@@ -179,7 +180,7 @@ class GenerationTest(unittest.TestCase):
         self.assertEqual(self.documents(), [])
         self.controller.start_generation()
         self.run_all()
-        self.assertEqual(self.documents(), ["Documentation"])
+        self.assertEqual(self.documents(), ["Documentation", "SummaryTable"])
 
     @covers("LLFR-00694")
     def test_the_warnings_about_missing_results(self) -> None:
