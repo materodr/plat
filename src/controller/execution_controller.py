@@ -89,6 +89,11 @@ class ExecutionController:
         when_ended: what the full run does when the execution ends, a
             function of the title and the text about the failed cases, or
             None outside a full run (HLFR-00220).
+        when_refused: a function without inputs, called when the user
+            cancels a question of the start, or None. The full run sets it
+            for its first click (LLFR-00676).
+        is_settling_b: True while the user is asked about the old files,
+            before the execution runs (HLFR-00136).
         run_i: the number of the current run. What an earlier run still
             gives is ignored.
     """
@@ -111,6 +116,8 @@ class ExecutionController:
         self.run_i = 0
         self.batch_path_str = ""
         self.when_ended = None
+        self.when_refused = None
+        self.is_settling_b = False
         self.execution_listener_list = []
         self.busy_reason = str
         self.folder_index_dict = {}
@@ -368,6 +375,7 @@ class ExecutionController:
             if run_i == self.run_i:
                 # LLFR-00676: as before the click on play.
                 self.interrupt(True)
+                self.refuse()
             return
         self.accepted_dict = {**self.accepted_dict, **path_dict}
         if answer_str == CREATE_ANSWER_STR:
@@ -406,11 +414,18 @@ class ExecutionController:
             continues_b: True after a pause (LLFR-00413).
         Outputs: none.
         """
-        if not continues_b and not self.settle_old_files(
-                run_list, old_progress_dict):
+        self.is_settling_b = True
+        try:
+            can_run_b = continues_b or self.settle_old_files(
+                run_list, old_progress_dict)
+        finally:
+            self.is_settling_b = False
+        if not can_run_b:
             self.progress_dict = self.current_progress(old_progress_dict)
             self.show()
+            self.refuse()
             return
+        self.when_refused = None
         # LLFR-00335: the files may have changed since the last count.
         self.model_count_dict.update(count_models(run_list))
         if not continues_b:
@@ -421,6 +436,16 @@ class ExecutionController:
         self.is_running_b = True
         self.is_paused_b = False
         self.run_next()
+
+    def refuse(self) -> None:
+        """Tell that the user cancelled the start (LLFR-00676).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        when_refused, self.when_refused = self.when_refused, None
+        if when_refused is not None:
+            when_refused()
 
     def settle_old_files(self, run_list: list,
                          old_progress_dict: dict) -> bool:

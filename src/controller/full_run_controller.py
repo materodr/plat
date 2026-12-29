@@ -6,13 +6,16 @@ functions that FullRunController lists.
 
 import dataclasses
 import datetime
+import os
 
 from controller.documentation_controller import DocumentationController
 from controller.execution_controller import ExecutionController
 from controller.session_controller import SessionController
+from model.execution import DONE_STR
 from model.files import reason_of
 from model.full_run import FullRunState, create_folder
 from model.result_files import date_text
+from model.siso_matrix import case_text
 
 # The answers of ask_plots besides "cancel" (LLFR-00698).
 TICK_ANSWER_STR = "tick"
@@ -83,6 +86,7 @@ class FullRunController:
                                and documentation.run is None)
         else:
             was_cancelled_b = (execution.when_ended is not None
+                               and not execution.is_settling_b
                                and not execution.is_running_b
                                and not execution.is_paused_b)
         if was_cancelled_b:
@@ -98,8 +102,7 @@ class FullRunController:
         Inputs: none.
         Outputs: none. The user is told why when it can't start.
         """
-        if (self.execution_controller.is_running_b
-                or self.documentation_controller.run is not None):
+        if self.execution_controller.is_running_b or self.is_documenting_b:
             return
         missing_list = self.missing_list()
         if missing_list:
@@ -109,6 +112,10 @@ class FullRunController:
         # LLFR-00698: a full run that was paused already has its answer.
         if self.is_active_b or (self.settle_plots()
                                 and self.settle_folders()):
+            # LLFR-00676: a refused start leaves a full run that was
+            # paused as it was.
+            self.execution_controller.when_refused = (
+                None if self.is_active_b else self.leave)
             self.is_active_b = True
             self.execution_controller.when_ended = self.execution_ended
             self.execution_controller.start_execution()
@@ -173,13 +180,34 @@ class FullRunController:
                 (LLFR-00701).
         Outputs: none.
         """
-        self.problem_list.append((title_str, text_str))
+        self.problem_list += [(title_str, text_str), self.other_folders()]
         self.is_documenting_b = True
         # The user may have changed one of them meanwhile.
         self.use_folder(
             self.session_controller.session.output_folder_path_str)
         self.documentation_controller.when_ended = self.documentation_ended
         self.documentation_controller.start_generation()
+
+    def other_folders(self) -> tuple:
+        """Name the cases that aren't in the output folder (LLFR-00733).
+
+        Inputs: none.
+        Outputs: the title and the text of the message, "" without one.
+        """
+        folder_str = os.path.abspath(
+            self.session_controller.session.output_folder_path_str)
+        name_list = [
+            case_text(case) for case, progress
+            in self.execution_controller.progress_dict.items()
+            if progress.state_str == DONE_STR and any(
+                os.path.dirname(os.path.dirname(os.path.abspath(path_str)))
+                != folder_str for path_str in progress.matrix_path_tuple)]
+        if not name_list:
+            return "", ""
+        return ("Results in another folder", "The output folder changed "
+                "during the pause. The documentation has only the results "
+                "of the new one, without those of these cases:\n"
+                + "\n".join(name_list))
 
     def documentation_ended(self, title_str: str, text_str: str) -> None:
         """End the full run (LLFR-00701).
@@ -220,6 +248,7 @@ class FullRunController:
         self.is_documenting_b = False
         self.problem_list = []
         self.execution_controller.when_ended = None
+        self.execution_controller.when_refused = None
         self.documentation_controller.when_ended = None
 
     def pause(self) -> None:

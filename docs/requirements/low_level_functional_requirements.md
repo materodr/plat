@@ -141,7 +141,7 @@ When the mail program can't be opened, the app must say so in a message with the
 *Parent: HLFR-00226, HLFR-00067*
 
 ### LLFR-00724 Texts that can be copied
-The user must be able to select and copy the texts of the information window.
+The information window must let the user select and copy its texts.
 
 *Parent: HLFR-00226*
 
@@ -3781,7 +3781,7 @@ The message about missing PNG files must ask the user to tick the option of the 
 ## Full run
 
 ### LLFR-00695 What the full run needs
-The full run must be unable to start while no MATLAB is chosen, the execution batch has no enabled case or the documentation is generated.
+The full run must be unable to start while no MATLAB is chosen, the execution batch has no enabled case or a generation of the documentation runs.
 
 *Parent: HLFR-00220*
 
@@ -3815,19 +3815,24 @@ The full run must generate the documentation also when cases failed.
 ### LLFR-00701 Messages of the full run
 The app must show the failed cases and the missing results of a full run together, at its end.
 
-Note: A MATLAB that can't be started is told at once, because it pauses the full run (LLFR-00331).
+Note: A MATLAB that can't be started is told at once, because it stops the full run (LLFR-00331).
 
 *Parent: HLFR-00220, HLFR-00067*
 
 ### LLFR-00702 Only one folder
 When only one of the output folder and the results folder is chosen, the full run must use it for both.
 
-*Parent: HLFR-00223*
+*Parent: HLFR-00220*
 
 ### LLFR-00703 Different folders
 When the output folder and the results folder are different, the full run must choose the output folder as the results folder.
 
 Note: The documentation then shows what the execution created.
+
+*Parent: HLFR-00220*
+
+### LLFR-00733 Output folder changed during a pause
+When the output folder changes during a pause of the full run, the app must name at its end the cases whose results are in another folder.
 
 *Parent: HLFR-00220*
 

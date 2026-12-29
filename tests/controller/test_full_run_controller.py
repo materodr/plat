@@ -14,6 +14,7 @@ from controller.documentation_controller import DocumentationController
 from controller.full_run_controller import FullRunController
 from model.execution import DONE_STR, FAILED_STR, WAITING_STR
 from model.full_run import create_folder
+from model.siso_matrix import case_text
 
 MOMENT = datetime.datetime(2026, 12, 29, 16, 33)
 
@@ -174,13 +175,104 @@ class FullRunTest(unittest.TestCase):
         self.assertEqual(self.full_view.show_problem.call_count, 2)
         self.assertEqual(self.background_list, [])
         self.assertEqual(os.listdir(self.desktop_str), [])
-        # While the documentation is generated, the click does nothing.
+        # Another generation of the documentation runs.
         self.controller.add_cases()
         self.set_folders("", self.output_str)
         self.documentation.start_generation()
         self.assertFalse(self.state().can_start_b)
         self.full_run.start()
         self.assertFalse(self.full_run.is_active_b)
+        self.assertEqual(self.full_view.show_problem.call_count, 3)
+        self.assertIn("documentation",
+                      self.full_view.show_problem.call_args[0][1])
+
+    @covers("HLFR-00220", "LLFR-00710")
+    def test_a_change_during_the_question_about_the_files(self) -> None:
+        """A manager read meanwhile doesn't lose the documentation.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.set_folders(self.output_str, "")
+        self.controller.start_execution()
+        self.finish()
+
+        def change_and_keep(*_) -> str:
+            """Change the session while the question is open.
+
+            Inputs: what ask_old_files gets.
+            Outputs: its answer.
+            """
+            self.controller.set_option(
+                "saves_data_b",
+                not self.controller.session().options.saves_data_b)
+            return "keep"
+
+        self.view.ask_old_files.side_effect = change_and_keep
+        self.full_run.start()
+        self.view.ask_old_files.assert_called_once()
+        self.assertTrue(self.state().is_active_b)
+        self.finish()
+        self.assertEqual(self.documents(self.output_str),
+                         ["Documentation", "SummaryTable"])
+
+    @covers("LLFR-00676")
+    def test_a_refused_start_after_a_pause(self) -> None:
+        """A plain execution stays plain, and a full run stays full.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.set_folders(self.output_str, "")
+        self.controller.start_execution()
+        self.finish()
+        self.view.ask_old_files.return_value = "keep"
+        self.view.ask_changed_versions.return_value = "reuse"
+        self.controller.set_reuse(True)
+        for play, is_active_b in ((self.controller.start_execution, False),
+                                  (self.full_run.start, True)):
+            self.view.ask_changed_versions.return_value = "reuse"
+            play()
+            self.run_task()
+            self.full_run.pause()
+            self.background_list.clear()
+            self.assertTrue(self.controller.is_paused_b)
+            # The files changed during the pause.
+            self.controller.accepted_dict = {}
+            self.view.ask_changed_versions.reset_mock()
+            self.view.ask_changed_versions.return_value = "cancel"
+            self.full_run.start()
+            self.run_task()
+            self.view.ask_changed_versions.assert_called_once()
+            self.assertTrue(self.controller.is_paused_b)
+            self.assertEqual(self.full_run.is_active_b, is_active_b)
+            self.assertEqual(self.controller.when_ended is not None,
+                             is_active_b)
+            self.full_run.cancel()
+
+    @covers("LLFR-00733")
+    def test_another_output_folder_after_a_pause(self) -> None:
+        """The cases of the earlier folder are named at the end.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.set_folders(self.output_str, "")
+        self.full_run.start()
+        while DONE_STR not in self.states():
+            self.run_task()
+        self.full_run.pause()
+        self.background_list.clear()
+        other_str = os.path.join(self.root_str, "other")
+        os.makedirs(other_str)
+        self.set_folders(other_str, other_str)
+        self.full_run.start()
+        self.finish()
+        self.assertEqual(self.states(), [DONE_STR, DONE_STR])
+        title_str, text_str = self.full_view.show_problem.call_args[0]
+        self.assertIn("another folder", title_str + text_str)
+        self.assertIn(case_text(self.controller.session().case_tuple[0]),
+                      text_str)
 
     @covers("LLFR-00698")
     def test_the_question_about_the_png_files(self) -> None:

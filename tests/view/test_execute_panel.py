@@ -905,6 +905,25 @@ class ExecutePanelTest(unittest.TestCase):
         self.assertEqual(window.time_label.text(), "Time: 1:15")
         self.assertFalse(window.continue_button.isEnabled())
 
+    @covers("LLFR-00343", "LLFR-00710")
+    def test_the_progress_window_after_a_full_run(self) -> None:
+        """It comes back for the next execution of the panel.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.running_window().pause_button.click()
+        view, session = self.controller.view, self.controller.session()
+        running_state = dataclasses.replace(
+            self.controller.state(), is_running_b=True, is_paused_b=False)
+        view.show_execution(session, dataclasses.replace(
+            running_state, is_part_b=True))
+        self.assertIsNone(view.progress_window)
+        view.show_execution(session, dataclasses.replace(
+            running_state, is_running_b=False))
+        view.show_execution(session, running_state)
+        self.assertTrue(view.progress_window.isVisible())
+
     @covers("LLFR-00342", "LLFR-00343", "LLFR-00344")
     def test_the_end_of_the_progress_window(self) -> None:
         """Its X only hides it; cancel and the end close it.

@@ -141,12 +141,12 @@ ICON_SHAPE_DICT = {
          ("L", 18.0, 6.5)),
         (("M", 10.0, 10.5), ("L", 10.0, 16.5)),
         (("M", 14.0, 10.5), ("L", 14.0, 16.5))),
-    # LLFR-00288: a triangle, two bars and a cross in a circle.
     # LLFR-00718: a letter i in a circle.
     "information": (
         (("O", 12.0, 12.0, 9.0),),
         (("M", 12.0, 7.5), ("L", 12.0, 7.75)),
         (("M", 12.0, 11.0), ("L", 12.0, 17.0))),
+    # LLFR-00288: a triangle, two bars and a cross in a circle.
     "play": (
         (("M", 7.0, 4.5), ("L", 19.0, 12.0), ("L", 7.0, 19.5), ("Z",)),),
     "pause": (
