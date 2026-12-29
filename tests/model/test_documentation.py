@@ -571,6 +571,47 @@ class DocumentationTest(unittest.TestCase):
         self.assertEqual(run.no_kpi_list,
                          ["a_Index_1", "a_Index_2", "b_Index_i"])
 
+    @covers("LLFR-00690")
+    def test_a_newer_matrix_without_its_kpis(self) -> None:
+        """Older results don't stand for a cancelled execution.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.write_three()
+        write_results(self.root_str, index_name_str="Index_1.mat",
+                      date_str=NEW_DATE_STR)
+        folder_str = os.path.join(self.root_str, "a_Index_1")
+        # An older matrix without KPIs says nothing.
+        os.unlink(os.path.join(
+            folder_str, f"PartialKPIMatrix_a_Index_1{DATE_STR}.mat"))
+        self.assertEqual(self.generate().no_kpi_list, [])
+        os.rename(
+            os.path.join(folder_str,
+                         f"PartialKPIMatrix_a_Index_1{NEW_DATE_STR}.mat"),
+            os.path.join(folder_str,
+                         f"PartialKPIMatrix_a_Index_1{DATE_STR}.mat"))
+        run = self.generate()
+        self.assertEqual(run.no_kpi_list, ["a_Index_1"])
+        self.assertEqual(self.names(run),
+                         [f"Documentation_b{NEW_DATE_STR}.pdf"])
+
+    @covers("LLFR-00477", "LLFR-00692")
+    def test_a_damaged_matrix_without_its_kpis(self) -> None:
+        """Without its manager, only the case is left out.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        matrix_str = self.write_three()
+        os.unlink(matrix_str.replace("Siso_Matrix_", "PartialKPIMatrix_"))
+        os.truncate(matrix_str, 300)
+        run = self.generate()
+        self.assertEqual(run.no_kpi_list, [])
+        self.assertEqual([name_str for name_str, _ in run.left_out_list],
+                         ["a_Index_1"])
+        self.assertEqual(len(run.file_dict), 2)
+
     @covers("LLFR-00686")
     def test_the_png_files_of_an_earlier_version(self) -> None:
         """Without their list, the names and the date find them.

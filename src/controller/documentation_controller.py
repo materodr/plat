@@ -324,7 +324,7 @@ def missing_result_texts(run: DocumentationRun) -> list:
     if run.no_kpi_list:
         text_list.append("\n".join([
             "The files of the managers of these cases weren't created, "
-            "because the cases have no partial KPI matrix:",
+            "because their last SISO matrix has no partial KPI matrix:",
             *run.no_kpi_list,
             "Run these cases again with the play button of the execute "
             "panel."]))

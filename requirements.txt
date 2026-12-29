@@ -7,3 +7,5 @@ matplotlib>=3.8     # plots of the analyses, as PNG files (HLFR-00127)
 reportlab>=4.0      # PDF documents with a navigation panel (HLFR-00150)
 python-docx>=1.1    # Word documents (HLFR-00141)
 openpyxl>=3.1       # summary tables (HLFR-00152)
+Pillow>=10.0        # check of the PNG files (HLFR-00217), also needed by
+                    # matplotlib and reportlab

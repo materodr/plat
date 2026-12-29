@@ -978,7 +978,7 @@ Note: The columns are the name, the original analysis, the smallest frequency an
 *Parent: HLFR-00174*
 
 ### LLFR-00541 Invalid custom analysis and criteria file
-When a file opened as a custom analysis and criteria file doesn't have the format of LLFR-00540 and LLFR-00603, the app must refuse it with a message that says why.
+When a file opened as a custom analysis and criteria file doesn't have the format of LLFR-00540 and LLFR-00603, the app must refuse it with a message that says why, except as in LLFR-00601.
 
 *Parent: HLFR-00173, HLFR-00176, HLFR-00067*
 
@@ -3693,9 +3693,9 @@ When the subindex of a case lacks a variable of the definition or of the sub-fil
 *Parent: HLFR-00152, HLFR-00144*
 
 ### LLFR-00690 Case without its partial KPI matrix
-A subfolder with a SISO matrix must count as a case without its partial KPI matrix when it has none for that SISO matrix.
+A subfolder with a SISO matrix must count as a case without its partial KPI matrix when it has none for its most recent SISO matrix.
 
-Note: For example, after a cancelled execution.
+Note: For example, after a cancelled execution, also when older results are there.
 
 *Parent: HLFR-00218*
 

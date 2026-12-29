@@ -65,8 +65,9 @@ class DocumentationPanel(SidePanel):
         # HLFR-00196: directly below the results folder.
         self.criteria_button = small_icon_button(
             "custom", "Custom analyses and criteria",
-            "Choose the file with the criteria that color the plots and\n"
-            "the summary tables. Without one, they have no such colors.",
+            "Choose the file with the criteria that color the summary\n"
+            "tables. Without one, they have no colors. The plots keep the\n"
+            "colors that they got in the execution.",
             lambda: self.controller.choose_criteria())
         self.criteria_label = ElidedLabel(NO_CRITERIA_STR)
         self.remove_criteria_button = small_icon_button(

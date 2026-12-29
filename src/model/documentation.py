@@ -195,9 +195,15 @@ class DocumentationRun:
         for kpi_path_str, matrix_path_str in missing_dict.items():
             manager_str = str(dict_of(read_information(
                 matrix_path_str)).get(MANAGER_ROW_STR, ""))
-            self.no_kpi_list.append(
-                self.prefix_dict[kpi_path_str]
-                + case_name(kpi_path_str, manager_str))
+            name_str = (self.prefix_dict[kpi_path_str]
+                        + case_name(kpi_path_str, manager_str))
+            if not manager_str:
+                # Nothing tells which files it belongs to.
+                self.left_out_list.append((
+                    name_str, "it has no partial KPI matrix, and its SISO "
+                    "matrix file doesn't say its manager."))
+                continue
+            self.no_kpi_list.append(name_str)
             self.no_document_set.add(manager_str)
             self.no_table_set.add(manager_str)
 

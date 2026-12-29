@@ -969,6 +969,76 @@ class ExecutionTest(unittest.TestCase):
             self.view.ask_changed_versions.assert_not_called()
             self.assertFalse(self.last_state().is_running_b)
 
+    @covers("LLFR-00387", "LLFR-00672", "LLFR-00676")
+    def test_a_case_that_changes_during_the_check(self) -> None:
+        """The app goes on with the cases that the list has now.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for answer_str in ("reuse", "create", "cancel"):
+            for place_i in (0, 1):
+                for is_asking_b in (False, True):
+                    with self.subTest(answer_str, place_i=place_i,
+                                      is_asking_b=is_asking_b):
+                        self.change_during_the_check(answer_str, place_i,
+                                                     is_asking_b)
+
+    def change_during_the_check(self, answer_str: str, place_i: int,
+                                is_asking_b: bool) -> None:
+        """Replace a case while the versions are checked.
+
+        Inputs:
+            answer_str: what the user answers.
+            place_i: the place of the case.
+            is_asking_b: True to do it while the question is open.
+        Outputs: none.
+        """
+        self.controller.set_reuse(False)
+        self.controller.change_cases(())
+        self.add(self.choice(*self.name_list[:2]))
+        self.run_all()
+        self.controller.set_reuse(True)
+
+        def change() -> None:
+            """Take an analysis from the case, as LLFR-00387 does.
+
+            Inputs: none.
+            Outputs: none.
+            """
+            case_list = list(self.controller.session().case_tuple)
+            case = case_list[place_i]
+            case_list[place_i] = dataclasses.replace(
+                case, analysis_tuple=case.analysis_tuple[:1])
+            self.controller.change_cases(tuple(case_list))
+
+        def answer(_: list) -> str:
+            """Answer the question about the versions.
+
+            Inputs: the texts of the question.
+            Outputs: the answer.
+            """
+            if is_asking_b:
+                change()
+            return answer_str
+
+        self.view.ask_changed_versions.side_effect = answer
+        self.controller.start_execution()
+        self.assertTrue(self.last_state().is_checking_b)
+        if not is_asking_b:
+            change()
+        while self.background_list:
+            self.run_task()
+        self.view.ask_changed_versions.side_effect = None
+        self.assertEqual(tuple(self.controller.progress_dict),
+                         self.controller.session().case_tuple)
+        self.assertFalse(self.last_state().is_running_b)
+        # LLFR-00676: after a cancel only the changed case waits, as the
+        # other one had ended before the click on play.
+        self.assertEqual(self.states(), [
+            WAITING_STR if answer_str == "cancel" and case_i == place_i
+            else DONE_STR for case_i in range(2)])
+
     @covers("LLFR-00677")
     def test_the_answer_stays_after_a_pause(self) -> None:
         """The same SISO matrices aren't asked about again.

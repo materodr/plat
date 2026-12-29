@@ -294,7 +294,7 @@ class MainWindowTest(unittest.TestCase):
                              (size_i, size_i))
             self.assertEqual(button.iconSize().width(), icon_size_i)
 
-    @covers("LLFR-00188")
+    @covers("LLFR-00188", "LLFR-00595")
     def test_the_pencil_of_the_creation_buttons(self) -> None:
         """Only these icons have it, blue unless the button is disabled.
 
@@ -325,6 +325,12 @@ class MainWindowTest(unittest.TestCase):
 
         panel = self.window.top_panel
         modes, states = QIcon.Mode, QIcon.State
+        right_list = [max(blue_places(button, modes.Normal, states.Off))[0]
+                      for button in (panel.index_button,
+                                     panel.envelope_filter_button,
+                                     panel.summary_table_button,
+                                     panel.custom_analysis_button)]
+        self.assertGreater(right_list[-1], max(right_list[:-1]))
         for button in (panel.index_button, panel.envelope_filter_button,
                        panel.summary_table_button,
                        panel.custom_analysis_button):

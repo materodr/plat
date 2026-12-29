@@ -281,7 +281,17 @@ class ExecutionController:
             self.progress_dict = {**self.progress_dict, **{
                 case: CaseProgress() for case in run_list
                 if not self.has_own_matrix(case)}}
-        # LLFR-00672, LLFR-00677: what the user hasn't answered about.
+        self.check_or_run(run_list, old_progress_dict, continues_b)
+
+    def check_or_run(self, run_list: list, old_progress_dict: dict,
+                     continues_b: bool) -> None:
+        """Run the cases, after a check of what they reuse (LLFR-00672).
+
+        Inputs:
+            run_list, old_progress_dict, continues_b: see begin_run.
+        Outputs: none.
+        """
+        # LLFR-00677: only what the user hasn't answered about.
         path_dict = {
             case: self.progress_dict[case].matrix_path_tuple
             for case in run_list if self.progress_dict[case].is_reused_b
@@ -311,16 +321,16 @@ class ExecutionController:
         self.view.run_in_background(
             functools.partial(changed_versions, link, path_dict),
             functools.partial(self.versions_checked, self.run_i, path_dict,
-                              run_list, continues_b))
+                              continues_b))
 
-    def versions_checked(self, run_i: int, path_dict: dict, run_list: list,
+    def versions_checked(self, run_i: int, path_dict: dict,
                          continues_b: bool, reason_dict: dict,
                          error: Exception) -> None:
         """Ask about what may have changed, and go on (LLFR-00672).
 
         Inputs:
             run_i: the run that the check belongs to.
-            path_dict, run_list, continues_b: see check_versions.
+            path_dict, continues_b: see check_versions.
             reason_dict: what changed_versions gave, or None.
             error: why the versions can't be read, or None.
         Outputs: none.
@@ -348,12 +358,28 @@ class ExecutionController:
         if answer_str == CREATE_ANSWER_STR:
             # LLFR-00675: MATLAB creates them in this execution.
             self.accepted_dict.update(dict.fromkeys(reason_dict, ()))
-            self.progress_dict = {**self.progress_dict, **dict.fromkeys(
-                reason_dict, CaseProgress())}
+            self.progress_dict = self.current_progress({
+                **self.progress_dict,
+                **dict.fromkeys(reason_dict, CaseProgress())})
         old_progress_dict, self.is_paused_b = self.check_tuple
         self.check_tuple = None
         self.is_running_b = False
-        self.begin_run(run_list, old_progress_dict, continues_b)
+        # LLFR-00387: other cases may have taken the place of some, and
+        # what those reuse isn't checked yet.
+        self.check_or_run(self.waiting_list(),
+                          self.current_progress(old_progress_dict),
+                          continues_b)
+
+    def current_progress(self, progress_dict: dict) -> dict:
+        """Keep only the progress of the cases of the list (LLFR-00387).
+
+        Inputs:
+            progress_dict: a progress from before the list changed.
+        Outputs: the progress of each case of the list, in its order. A
+            case that isn't in progress_dict waits.
+        """
+        return {case: progress_dict.get(case, CaseProgress())
+                for case in self.session().case_tuple}
 
     def begin_run(self, run_list: list, old_progress_dict: dict,
                   continues_b: bool) -> None:
@@ -367,7 +393,7 @@ class ExecutionController:
         """
         if not continues_b and not self.settle_old_files(
                 run_list, old_progress_dict):
-            self.progress_dict = old_progress_dict
+            self.progress_dict = self.current_progress(old_progress_dict)
             self.show()
             return
         # LLFR-00335: the files may have changed since the last count.
@@ -605,7 +631,8 @@ class ExecutionController:
         self.run_i += 1
         if self.check_tuple is not None:
             # LLFR-00676: nothing has run since the click on play.
-            self.progress_dict, was_paused_b = self.check_tuple
+            old_progress_dict, was_paused_b = self.check_tuple
+            self.progress_dict = self.current_progress(old_progress_dict)
             is_paused_b = is_paused_b and was_paused_b
             self.check_tuple = None
         self.is_running_b = False

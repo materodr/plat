@@ -194,7 +194,8 @@ class GenerationTest(unittest.TestCase):
                 ("BL_", ["a_Index_2: 1 of 1 missing", "Save PNG files",
                          "play button of the execute panel"],
                  ["SummaryTable"]),
-                ("PartialKPIMatrix_", ["a_Index_2", "no partial KPI matrix",
+                ("PartialKPIMatrix_", ["a_Index_2",
+                                       "has no partial KPI matrix",
                                        "play button of the execute panel"],
                  [])):
             folder_str = os.path.join(self.root_str, "a_Index_2")

@@ -128,14 +128,17 @@ def find_missing_kpis(folder_path_str: str, kpi_path_list: list) -> dict:
     Inputs:
         folder_path_str: the results folder.
         kpi_path_list: the paths that find_kpi_files gave.
-    Outputs: the path of a SISO matrix file, by the path that the partial
-        KPI matrix file of the same case would have.
+    Outputs: the path of the most recent SISO matrix file of each case that
+        has no KPIs or only older ones, by the path that the partial KPI
+        matrix file would have.
     """
-    found_set = set()
+    date_dict = {}
     for path_str in kpi_path_list:
         plain_str = os.path.splitext(without_date(path_str))[0]
         # LLFR-00429: a number may tell two cases of one matrix apart.
-        found_set |= {plain_str, re.sub(r"_\d+$", "", plain_str)}
+        for start_str in {plain_str, re.sub(r"_\d+$", "", plain_str)}:
+            date_dict[start_str] = max(date_of(path_str),
+                                       date_dict.get(start_str, ()))
     missing_dict = {}
     for folder_str, subfolder_list, name_list in os.walk(folder_path_str):
         subfolder_list.sort()
@@ -144,7 +147,12 @@ def find_missing_kpis(folder_path_str: str, kpi_path_list: list) -> dict:
                     and name_str.lower().endswith(".mat")):
                 kpi_str = os.path.join(folder_str, without_date(
                     KPI_PREFIX_STR + name_str[len(MATRIX_PREFIX_STR):]))
-                if os.path.splitext(kpi_str)[0] not in found_set:
+                # LLFR-00407: the KPIs of a matrix never have an older date.
+                kpi_date_tuple = date_dict.get(os.path.splitext(kpi_str)[0])
+                if ((kpi_date_tuple is None
+                     or date_of(name_str) > kpi_date_tuple)
+                        and date_of(name_str) >= date_of(
+                            missing_dict.get(kpi_str, ""))):
                     missing_dict[kpi_str] = os.path.join(folder_str,
                                                          name_str)
     return missing_dict
