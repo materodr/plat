@@ -8,10 +8,6 @@ import io
 import math
 import re
 
-import openpyxl
-from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.utils import get_column_letter
-
 from model.analysis_manager import column_title
 from model.criteria import (
     ACCEPTABLE_STR, SATISFACTORY_STR, UNACCEPTABLE_STR, worst_result)
@@ -211,6 +207,8 @@ def write_introduction(sheet, row_list: list) -> None:
         row_list: rows with a name and a text, or with only a title.
     Outputs: none.
     """
+    # LLFR-00734: not needed to open the app.
+    from openpyxl.styles import Alignment, Font
     for row_i, row in enumerate(row_list, 1):
         for column_i, text_str in enumerate(row, 1):
             cell = sheet.cell(row_i, column_i, text_str)
@@ -233,6 +231,10 @@ def workbook_bytes(table_list: list, introduction_list: list) -> bytes:
         introduction_list: the rows of the introduction (HLFR-00199).
     Outputs: the content of the .xlsx file (LLFR-00509).
     """
+    # LLFR-00734: not needed to open the app.
+    import openpyxl
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
     workbook = openpyxl.Workbook()
     workbook.remove(workbook.active)
     first_str, *tab_list = tab_names([

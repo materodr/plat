@@ -8,8 +8,7 @@ import io
 import os
 import re
 
-import scipy.io
-from PIL import Image
+import scipy
 
 from model.analysis import ANALYSIS_NAME_TUPLE, AnalysisDefinition
 from model.analysis_manager import (
@@ -309,6 +308,8 @@ def read_plot(case: ResultCase, title_str: str) -> bytes:
     Outputs: the content of the file that the execution of these results
         saved, or b"" when it is missing or damaged (LLFR-00688).
     """
+    # LLFR-00734: not needed to open the app.
+    from PIL import Image
     if case.plot_dict is not None:
         name_list = [case.plot_dict.get(title_str, "")]
     else:

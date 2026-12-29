@@ -10,7 +10,7 @@ import ntpath
 import os
 import re
 
-import scipy.io
+import scipy
 
 from model.custom_analysis import element_definitions
 from model.execution import Case
