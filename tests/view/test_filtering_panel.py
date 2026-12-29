@@ -1,5 +1,6 @@
 """Tests of the filtering panel and the model lists (HLFR-00046 to 64)."""
 
+import dataclasses
 import os
 import tempfile
 import unittest
@@ -8,6 +9,9 @@ from unittest import mock
 from tests.mat_samples import (
     write_model, write_sample_filter, write_sample_index)
 from tests.support import covers, get_qt_application, requires_qt
+
+from model.analysis import AnalysisElement
+from model.session import FilterChoice
 
 
 @requires_qt
@@ -32,8 +36,8 @@ class FilteringPanelTest(unittest.TestCase):
         self.filter_str = write_sample_filter(
             os.path.join(folder.name, "EnvFilter_a.mat"), [0.0, 10.0, 20.0])
         self.application = get_qt_application()
-        import main
-        self.app = main.App()
+        import app
+        self.app = app.App()
         self.window = self.app.main_window
         self.panel = self.window.filtering_panel
         self.view = self.app.filtering_controller.view
@@ -74,7 +78,7 @@ class FilteringPanelTest(unittest.TestCase):
         return [button.text() for button in button_list]
 
     @covers("LLFR-00095", "LLFR-00115", "LLFR-00125", "LLFR-00126",
-            "LLFR-00128", "LLFR-00130")
+            "LLFR-00128", "LLFR-00130", "LLFR-00255")
     def test_the_choices_and_the_numbers(self) -> None:
         """The names, the numbers and the buttons follow the choices.
 
@@ -83,22 +87,26 @@ class FilteringPanelTest(unittest.TestCase):
         """
         panel = self.panel
         self.assertEqual(self.numbers(), ["–"] * 4)
-        self.assertFalse(panel.envelope_button.isEnabled())
+        self.assertTrue(panel.envelope_button.isEnabled())
         self.assertFalse(panel.add_button.isEnabled())
         panel.folder_button.click()
         self.assertEqual(self.numbers(), ["2", "2", "2", "2"])
-        self.assertFalse(panel.envelope_button.isEnabled())
         self.assertTrue(panel.add_button.isEnabled())
+        self.view.ask_open_path = mock.Mock(return_value=self.filter_str)
+        panel.envelope_button.click()
+        self.assertEqual(self.numbers(), ["2", "2", "–", "–"])
+        self.assertEqual(panel.tick_list.count(), 3)
+        self.assertFalse(panel.add_button.isEnabled())
         self.choose_all()
         self.assertEqual(self.numbers(), ["2", "2", "2", "2"])
-        self.assertTrue(panel.envelope_button.isEnabled())
+        self.assertTrue(panel.add_button.isEnabled())
         self.assertEqual([label.full_text_str for label in (
             panel.folder_label, panel.index_label, panel.envelope_label)],
             ["models", "Index_a.mat", "EnvFilter_a.mat"])
 
     @covers("LLFR-00156")
     def test_the_names_are_blue_and_underlined(self) -> None:
-        """Only the names have the look, also in the filter batch.
+        """Only the names have the look, also in the filter set.
 
         Inputs: none.
         Outputs: none.
@@ -112,14 +120,14 @@ class FilteringPanelTest(unittest.TestCase):
         self.assertIn("underline", file_name_html("a"))
         self.assertIn(file_name_html("Index_a.mat"),
                       panel.index_label.text())
-        html_str = panel.batch_list.item(0).data(HTML_ROLE_I)
+        html_str = panel.filter_set_list.item(0).data(HTML_ROLE_I)
         for name_str in ("models", "Index_a.mat", "EnvFilter_a.mat"):
             self.assertIn(f": {file_name_html(name_str)}", html_str)
         self.application.processEvents()
-        row_height_i = panel.batch_list.visualItemRect(
-            panel.batch_list.item(0)).height()
+        row_height_i = panel.filter_set_list.visualItemRect(
+            panel.filter_set_list.item(0)).height()
         self.assertGreater(row_height_i,
-                           4 * panel.batch_list.fontMetrics().height())
+                           4 * panel.filter_set_list.fontMetrics().height())
 
     @covers("LLFR-00163")
     def test_the_descriptions_are_only_tips(self) -> None:
@@ -205,7 +213,7 @@ class FilteringPanelTest(unittest.TestCase):
             panel.folder_button, line_list[0], panel.index_button,
             line_list[1], panel.envelope_button, line_list[2],
             number_dict["configuration_list"], panel.tick_list,
-            line_list[3], panel.add_button, panel.batch_list]
+            line_list[3], panel.add_button, panel.filter_set_list]
         for height_i in (800, 300):
             self.window.resize(1200, height_i)
             self.application.processEvents()
@@ -239,12 +247,13 @@ class FilteringPanelTest(unittest.TestCase):
             self.assertEqual(label.geometry().bottom(),
                              button.geometry().bottom())
             self.assertTrue(label.alignment() & Qt.AlignmentFlag.AlignBottom)
-        self.assertEqual(panel.tick_list.width(), panel.batch_list.width())
+        self.assertEqual(panel.tick_list.width(),
+                         panel.filter_set_list.width())
         self.assertLessEqual(panel.tick_list.height(), 110)
         for button in (panel.add_button, panel.remove_button,
-                       panel.save_batch_button, panel.open_batch_button):
+                       panel.save_set_button, panel.open_set_button):
             self.assertEqual(button.text(), "")
-            self.assertIn("batch", button.toolTip())
+            self.assertIn("set", button.toolTip())
             self.assertFalse(button.icon().isNull())
 
     @covers("LLFR-00176", "LLFR-00177")
@@ -263,7 +272,7 @@ class FilteringPanelTest(unittest.TestCase):
                 panel.envelope_label)],
             ["No model folder chosen", "No index chosen",
              "No envelope filter chosen"])
-        self.assertIn("Choose an index first",
+        self.assertIn("Choose the envelope filter",
                       panel.envelope_button.toolTip())
         self.choose_all()
         for button, icon_str, name_str in (
@@ -316,7 +325,7 @@ class FilteringPanelTest(unittest.TestCase):
         self.assertEqual(self.numbers()[2:], ["2", "1"])
 
     @covers("LLFR-00131", "LLFR-00132")
-    def test_the_filter_batch(self) -> None:
+    def test_the_filter_set(self) -> None:
         """The list is the last part and describes each element.
 
         Inputs: none.
@@ -324,17 +333,79 @@ class FilteringPanelTest(unittest.TestCase):
         """
         self.choose_all()
         self.panel.add_button.click()
-        self.assertEqual(self.panel.batch_list.item(0).text(),
+        self.assertEqual(self.panel.filter_set_list.item(0).text(),
                          "Folder: models\nIndex: Index_a.mat\n"
                          "Envelope filter: EnvFilter_a.mat\n"
                          "Configurations: flap0, flap10, flap20")
         self.application.processEvents()
-        bottom_i = self.panel.batch_list.geometry().bottom()
+        bottom_i = self.panel.filter_set_list.geometry().bottom()
         from PyQt6.QtCore import Qt
         from PyQt6.QtWidgets import QWidget
         self.assertEqual(bottom_i, max(
             child.geometry().bottom() for child in self.panel.findChildren(
                 QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly)))
+
+    @covers("LLFR-00649", "LLFR-00650", "LLFR-00651", "LLFR-00652")
+    def test_the_elements_of_both_sets_are_dragged(self) -> None:
+        """They go to the blue line and stay selected.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import QMimeData, QPointF, Qt
+        from PyQt6.QtGui import QDragMoveEvent, QDropEvent
+        session_controller = self.app.session_controller
+        window = self.app.main_window
+        session_controller.change_session(dataclasses.replace(
+            session_controller.session,
+            filter_set_tuple=tuple(FilterChoice(f"/x/{name_str}")
+                                   for name_str in "abcd"),
+            analysis_set_tuple=tuple(
+                AnalysisElement("/x/m.m", name_str, "Bode")
+                for name_str in "abcd")))
+        self.application.processEvents()
+        for set_list, names in (
+                (window.filtering_panel.filter_set_list, lambda: [
+                    choice.folder_path_str[-1] for choice
+                    in session_controller.session.filter_set_tuple]),
+                (window.analysis_panel.analysis_set_list, lambda: [
+                    element.siso_name_str for element
+                    in session_controller.session.analysis_set_tuple])):
+            set_list.item(0).setSelected(True)
+            set_list.item(2).setSelected(True)
+            set_list.scrollToBottom()
+            bottom_i = set_list.block_rect(3).bottom() - 1
+            mime_data = QMimeData()
+            for source, order_str in ((window, "abcd"), (set_list, "bdac")):
+                for event_type in (QDragMoveEvent, QDropEvent):
+                    point = QPointF(10, bottom_i)
+                    event = event_type(
+                        point.toPoint() if event_type is QDragMoveEvent
+                        else point, Qt.DropAction.CopyAction, mime_data,
+                        Qt.MouseButton.LeftButton,
+                        Qt.KeyboardModifier.NoModifier)
+                    event.source = lambda source=source: source
+                    if event_type is QDragMoveEvent:
+                        set_list.dragMoveEvent(event)
+                        self.assertEqual(
+                            set_list.drop_row_i,
+                            4 if source is set_list else None)
+                    else:
+                        set_list.dropEvent(event)
+                    self.assertEqual(event.isAccepted(), source is set_list)
+                self.application.processEvents()
+                self.assertIsNone(set_list.drop_row_i)
+                self.assertEqual(names(), list(order_str))
+            self.assertEqual(set_list.selected_positions(), [2, 3])
+            set_list.place_elements(
+                self.app.filtering_controller.place_in_set
+                if set_list is window.filtering_panel.filter_set_list
+                else self.app.analysis_controller.place_in_set, [2, 3], 0)
+            self.assertEqual(names(), list("acbd"))
+            self.assertEqual(set_list.selected_positions(), [0, 1])
+            window.lock_choices(True)
+            self.assertFalse(set_list.isEnabled())
+            window.lock_choices(False)
 
     @covers("LLFR-00143", "LLFR-00144")
     def test_the_selected_element_is_removed(self) -> None:
@@ -350,11 +421,11 @@ class FilteringPanelTest(unittest.TestCase):
         self.choose_all()
         panel.add_button.click()
         self.assertFalse(panel.remove_button.isEnabled())
-        panel.batch_list.item(0).setSelected(True)
+        panel.filter_set_list.item(0).setSelected(True)
         self.assertTrue(panel.remove_button.isEnabled())
         panel.remove_button.click()
-        self.assertEqual(panel.batch_list.count(), 1)
-        self.assertIn("EnvFilter_a.mat", panel.batch_list.item(0).text())
+        self.assertEqual(panel.filter_set_list.count(), 1)
+        self.assertIn("EnvFilter_a.mat", panel.filter_set_list.item(0).text())
         self.assertFalse(panel.remove_button.isEnabled())
         for button in (panel.add_button, panel.remove_button):
             self.assertFalse(button.icon().isNull())
@@ -426,6 +497,27 @@ class FilteringPanelTest(unittest.TestCase):
         window.search_box.setText("new")
         window.tab_bar.setCurrentIndex(0)
         self.assertTrue(window.no_match_label.isVisible())
+
+    @covers("LLFR-00426", "LLFR-00427")
+    def test_the_dialogs_of_the_filter_set(self) -> None:
+        """An old file can be opened, and is saved with the new extension.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        view = self.view
+        with mock.patch.object(view, "ask_save_path") as ask_save, \
+                mock.patch.object(view, "ask_open_path") as ask_open:
+            for old_str, proposed_str in (
+                    ("", "filter_set.platfilter"),
+                    ("/x/a.platfilter", "/x/a.platfilter"),
+                    ("/x/a.b.platbatch", "/x/a.b.platfilter")):
+                view.ask_set_to_save(old_str)
+                self.assertEqual(ask_save.call_args.args[1:], (
+                    "plat filter set (*.platfilter)", proposed_str))
+            view.ask_set_to_open()
+            self.assertIn("(*.platfilter *.platbatch)",
+                          ask_open.call_args.args[1])
 
 
 if __name__ == "__main__":

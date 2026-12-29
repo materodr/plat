@@ -1,5 +1,6 @@
-"""Tests of the filtering panel and the filter batch (HLFR-00046 to 66)."""
+"""Tests of the filtering panel and the filter set (HLFR-00046 to 66)."""
 
+import itertools
 import os
 import tempfile
 import unittest
@@ -11,8 +12,9 @@ from tests.support import covers
 
 from controller.filtering_controller import FilteringController
 from controller.session_controller import SessionController
+from model.filtering import FilterData
 from model.session import FilterChoice, Session
-from model.session_file import read_filter_batch, write_filter_batch
+from model.session_file import read_filter_set, write_filter_set
 
 
 class FilteringControllerTest(unittest.TestCase):
@@ -35,13 +37,13 @@ class FilteringControllerTest(unittest.TestCase):
             {"plm_a.mat": [0.0, 1.0], "plm_b.mat": [10.0, 2.0]})
         self.filter_str = write_sample_filter(
             os.path.join(folder.name, "EnvFilter_a.mat"), [0.0, 10.0])
-        self.batch_str = os.path.join(folder.name, "a.platbatch")
+        self.filter_set_str = os.path.join(folder.name, "a.platfilter")
         self.view = mock.Mock()
         self.view.ask_model_folder.return_value = self.folder_str
         self.view.ask_index_to_use.return_value = self.index_str
         self.view.ask_filter_to_use.return_value = self.filter_str
-        self.view.ask_batch_to_save.return_value = self.batch_str
-        self.view.ask_batch_to_open.return_value = self.batch_str
+        self.view.ask_set_to_save.return_value = self.filter_set_str
+        self.view.ask_set_to_open.return_value = self.filter_set_str
         self.session_view = mock.Mock()
         self.session_controller = SessionController(self.session_view)
         self.controller = FilteringController(self.session_controller,
@@ -87,6 +89,38 @@ class FilteringControllerTest(unittest.TestCase):
         self.assertEqual(self.controller.current_choice(), choice)
         self.assertIs(self.view.show_choices.call_args.args[2],
                       self.controller.result)
+
+    @covers("LLFR-00115", "LLFR-00121", "LLFR-00125", "LLFR-00130",
+            "LLFR-00255")
+    def test_the_choices_can_come_in_any_order(self) -> None:
+        """The last of the three choices brings the same numbers.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        controller = self.controller
+        for action_tuple in itertools.permutations((
+                controller.choose_folder, controller.choose_index,
+                controller.choose_envelope_filter)):
+            with self.subTest(order=[action.__name__
+                                     for action in action_tuple]):
+                self.session_controller.change_session(
+                    Session(), FilterData())
+                for action in action_tuple:
+                    action()
+                self.assertEqual(
+                    controller.current_choice(), FilterChoice(
+                        self.folder_str, self.index_str, self.filter_str,
+                        ("flap0", "flap10")))
+                self.assertEqual(self.last_count(), 2)
+        self.session_controller.change_session(Session(), FilterData())
+        controller.choose_envelope_filter()
+        controller.choose_folder()
+        self.assertIsNone(controller.result.envelope_list)
+        controller.add_to_set()
+        self.assertEqual(
+            self.session_controller.session.filter_set_tuple, ())
+        self.view.show_file_problem.assert_not_called()
 
     @covers("LLFR-00097", "LLFR-00116", "LLFR-00117")
     def test_a_wrong_file_changes_nothing(self) -> None:
@@ -220,98 +254,99 @@ class FilteringControllerTest(unittest.TestCase):
         self.assertEqual(self.controller.result, result)
 
     @covers("LLFR-00143")
-    def test_elements_are_removed_from_the_batch(self) -> None:
+    def test_elements_are_removed_from_the_set(self) -> None:
         """Only the chosen ones go, and that is an unsaved change.
 
         Inputs: none.
         Outputs: none.
         """
         self.controller.choose_folder()
-        self.controller.add_to_batch()
-        self.controller.add_to_batch()
+        self.controller.add_to_set()
+        self.controller.add_to_set()
         self.controller.choose_index()
-        self.controller.add_to_batch()
-        self.assertTrue(self.controller.save_batch())
+        self.controller.add_to_set()
+        self.assertTrue(self.controller.save_set())
         choice = self.session_controller.session.choice
-        self.controller.remove_from_batch([0, 2])
+        self.controller.remove_from_set([0, 2])
         self.assertEqual(self.session_controller.session,
                          Session(choice, (FilterChoice(self.folder_str),)))
-        self.view.ask_unsaved_batch.return_value = "cancel"
-        self.assertFalse(self.controller.may_leave_batch())
+        self.view.ask_unsaved_set.return_value = "cancel"
+        self.assertFalse(self.controller.may_leave_set())
 
     @covers("LLFR-00129", "LLFR-00130", "LLFR-00133", "LLFR-00134")
-    def test_the_filter_batch_is_saved_and_opened(self) -> None:
+    def test_the_filter_set_is_saved_and_opened(self) -> None:
         """The elements keep their order, and the choices don't change.
 
         Inputs: none.
         Outputs: none.
         """
-        self.controller.add_to_batch()
+        self.controller.add_to_set()
         self.assertEqual(self.session_controller.session, Session())
         self.controller.choose_folder()
-        self.controller.add_to_batch()
+        self.controller.add_to_set()
         self.controller.choose_index()
-        self.controller.add_to_batch()
-        batch_tuple = (FilterChoice(self.folder_str),
-                       FilterChoice(self.folder_str, self.index_str))
-        self.assertTrue(self.controller.save_batch())
-        self.assertEqual(read_filter_batch(self.batch_str), batch_tuple)
+        self.controller.add_to_set()
+        filter_set_tuple = (FilterChoice(self.folder_str),
+                            FilterChoice(self.folder_str, self.index_str))
+        self.assertTrue(self.controller.save_set())
+        self.assertEqual(read_filter_set(self.filter_set_str),
+                         filter_set_tuple)
         self.session_view.ask_unsaved_changes.return_value = "discard"
         self.session_controller.new_session()
-        self.controller.open_batch()
-        self.view.ask_unsaved_batch.assert_not_called()
+        self.controller.open_set()
+        self.view.ask_unsaved_set.assert_not_called()
         self.assertEqual(self.session_controller.session,
-                         Session(FilterChoice(), batch_tuple))
+                         Session(FilterChoice(), filter_set_tuple))
 
     @covers("LLFR-00012")
-    def test_opening_asks_about_an_unsaved_batch(self) -> None:
-        """Saved in either kind of file, the batch isn't asked about.
+    def test_opening_asks_about_an_unsaved_set(self) -> None:
+        """Saved in either kind of file, the set isn't asked about.
 
         Inputs: none.
         Outputs: none.
         """
-        write_filter_batch(self.batch_str, ())
+        write_filter_set(self.filter_set_str, ())
         self.controller.choose_folder()
-        self.controller.add_to_batch()
-        self.view.ask_unsaved_batch.return_value = "cancel"
-        self.controller.open_batch()
-        self.view.ask_batch_to_open.assert_not_called()
+        self.controller.add_to_set()
+        self.view.ask_unsaved_set.return_value = "cancel"
+        self.controller.open_set()
+        self.view.ask_set_to_open.assert_not_called()
         self.session_view.ask_session_to_save.return_value = os.path.join(
             self.root_str, "a.plat")
         self.session_controller.save_session()
-        self.view.ask_unsaved_batch.reset_mock()
-        self.controller.open_batch()
-        self.view.ask_unsaved_batch.assert_not_called()
+        self.view.ask_unsaved_set.reset_mock()
+        self.controller.open_set()
+        self.view.ask_unsaved_set.assert_not_called()
         self.assertEqual(
-            self.session_controller.session.filter_batch_tuple, ())
+            self.session_controller.session.filter_set_tuple, ())
 
     @covers("LLFR-00009", "LLFR-00010")
-    def test_moved_files_of_a_batch(self) -> None:
+    def test_moved_files_of_a_set(self) -> None:
         """The new path is used everywhere, or nothing changes.
 
         Inputs: none.
         Outputs: none.
         """
         lost = FilterChoice("/lost/models")
-        write_filter_batch(self.batch_str, (lost, lost))
+        write_filter_set(self.filter_set_str, (lost, lost))
         self.session_view.ask_moved_path.return_value = ""
-        self.controller.open_batch()
+        self.controller.open_set()
         self.assertEqual(self.session_controller.session, Session())
         self.session_view.ask_moved_path.return_value = self.folder_str
-        self.controller.open_batch()
+        self.controller.open_set()
         self.assertEqual(
-            self.session_controller.session.filter_batch_tuple,
+            self.session_controller.session.filter_set_tuple,
             (FilterChoice(self.folder_str),) * 2)
 
     @covers("LLFR-00134", "LLFR-00135")
-    def test_a_wrong_batch_file_is_refused(self) -> None:
-        """The message names the file, and the batch stays.
+    def test_a_wrong_set_file_is_refused(self) -> None:
+        """The message names the file, and the set stays.
 
         Inputs: none.
         Outputs: none.
         """
-        self.view.ask_batch_to_open.return_value = self.index_str
-        self.controller.open_batch()
+        self.view.ask_set_to_open.return_value = self.index_str
+        self.controller.open_set()
         self.assertEqual(self.view.show_file_problem.call_args.args[0],
                          self.index_str)
 

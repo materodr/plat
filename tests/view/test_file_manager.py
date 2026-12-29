@@ -113,15 +113,15 @@ class NameAndDialogTest(unittest.TestCase):
         Outputs: none.
         """
         from PyQt6.QtWidgets import QFileDialog
-        import main
-        app = main.App()
+        import app
+        app = app.App()
         app.main_window.top_panel.envelope_filter_button.click()
         self.addCleanup(app.envelope_window.close)
         panel_view = app.filtering_controller.view
         window = app.envelope_window
         for ask, pattern_str in (
                 (panel_view.ask_index_to_use, "(Index_*.mat)"),
-                (window.ask_filter_index, "(Index_*.mat)"),
+                (window.ask_index, "(Index_*.mat)"),
                 (panel_view.ask_filter_to_use, "(EnvFilter_*.mat)"),
                 (window.ask_filter_to_edit, "(EnvFilter_*.mat)")):
             with mock.patch.object(QFileDialog, "getOpenFileName",

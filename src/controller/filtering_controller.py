@@ -1,4 +1,4 @@
-"""Controller of the filtering panel and of the filter batch.
+"""Controller of the filtering panel and of the filter set.
 
 It never imports Qt (COR-00010): the view is any object with the
 functions that FilteringController lists.
@@ -14,28 +14,29 @@ from model.files import FileProblem, reason_of
 from model.filtering import (
     FilterData, FilterResult, filter_models, load_choice,
     rejection_reasons)
+from model.order import place_positions
 from model.session import FilterChoice, Session
-from model.session_file import read_filter_batch, write_filter_batch
+from model.session_file import read_filter_set, write_filter_set
 
 
 class FilteringController:
-    """Run the choices of the filtering panel and the filter batch.
+    """Run the choices of the filtering panel and the filter set.
 
     Inputs:
         session_controller: holds the session that the choices change.
         view: an object with these functions, whose paths are "" when the
             user cancels:
             ask_model_folder(), ask_index_to_use(),
-            ask_filter_to_use(), ask_batch_to_save(path_str) and
-            ask_batch_to_open() -> a path;
-            ask_unsaved_batch() -> an answer of session_controller;
+            ask_filter_to_use(), ask_set_to_save(path_str) and
+            ask_set_to_open() -> a path;
+            ask_unsaved_set() -> an answer of session_controller;
             show_file_problem(path_str, reason_str) -> none;
             show_choices(session, filter_data, result) -> none;
             show_models(title_str, section_list, find_reasons) -> none.
 
     Attributes:
         result: the models behind each number of the panel.
-        batch_path_str: the last filter batch file, or "".
+        filter_set_path_str: the last filter set file, or "".
     """
 
     def __init__(self, session_controller: SessionController, view) -> None:
@@ -48,8 +49,8 @@ class FilteringController:
         self.session_controller = session_controller
         self.view = view
         self.result = FilterResult()
-        self.batch_path_str = ""
-        session_controller.session_listener = self.refresh
+        self.filter_set_path_str = ""
+        session_controller.session_listener_list.append(self.refresh)
         self.refresh()
 
     def refresh(self) -> None:
@@ -74,9 +75,9 @@ class FilteringController:
                 same files.
         Outputs: none.
         """
-        batch_tuple = self.session_controller.session.filter_batch_tuple
-        self.session_controller.change_session(Session(choice, batch_tuple),
-                                               filter_data)
+        self.session_controller.change_session(
+            dataclasses.replace(self.session_controller.session,
+                                choice=choice), filter_data)
 
     def current_choice(self) -> FilterChoice:
         """Return the current choices of the panel (LLFR-00129).
@@ -245,20 +246,22 @@ class FilteringController:
                 rejection_reasons, self.session_controller.filter_data)
         self.view.show_models(title_str, section_list, find_reasons)
 
-    def add_to_batch(self) -> None:
-        """Add the current choices to the filter batch (LLFR-00129).
+    def add_to_set(self) -> None:
+        """Add the current choices to the filter set (LLFR-00129).
 
         Inputs: none.
-        Outputs: none. It does nothing without a folder (LLFR-00130).
+        Outputs: none. It does nothing while the choices aren't complete
+            (LLFR-00130).
         """
         choice = self.current_choice()
-        if choice.folder_path_str:
-            batch_tuple = self.session_controller.session.filter_batch_tuple
-            self.session_controller.change_session(
-                Session(choice, (*batch_tuple, choice)))
+        if choice.is_complete():
+            session = self.session_controller.session
+            self.session_controller.change_session(dataclasses.replace(
+                session, filter_set_tuple=(
+                    *session.filter_set_tuple, choice)))
 
-    def remove_from_batch(self, position_list: list) -> None:
-        """Remove elements of the filter batch (LLFR-00143).
+    def remove_from_set(self, position_list: list) -> None:
+        """Remove elements of the filter set (LLFR-00143).
 
         Inputs:
             position_list: the positions of the elements.
@@ -267,67 +270,92 @@ class FilteringController:
         session = self.session_controller.session
         kept_tuple = tuple(
             choice for position_i, choice
-            in enumerate(session.filter_batch_tuple)
+            in enumerate(session.filter_set_tuple)
             if position_i not in position_list)
         self.session_controller.change_session(
-            Session(session.choice, kept_tuple))
+            dataclasses.replace(session, filter_set_tuple=kept_tuple))
 
-    def save_batch(self) -> bool:
-        """Save the filter batch to its own file (LLFR-00133).
+    def place_in_set(self, position_list: list, row_i: int) -> None:
+        """Move elements to another place of the set (LLFR-00649).
+
+        Inputs:
+            position_list: their positions.
+            row_i: the position before which they go, or the number of
+                elements.
+        Outputs: none.
+        """
+        session = self.session_controller.session
+        self.session_controller.change_session(dataclasses.replace(
+            session, filter_set_tuple=tuple(place_positions(
+                session.filter_set_tuple, position_list, row_i))))
+
+    def remove_all(self) -> None:
+        """Empty the filter set after a question (LLFR-00577).
+
+        Inputs: none.
+        Outputs: none. Nothing changes when the user cancels (LLFR-00579).
+        """
+        count_i = len(self.session_controller.session.filter_set_tuple)
+        if count_i and self.view.ask_remove_all("filter set", count_i):
+            self.remove_from_set(range(count_i))
+
+    def save_set(self) -> bool:
+        """Save the filter set to its own file (LLFR-00133).
 
         Inputs: none.
         Outputs: True when it was saved.
         """
-        path_str = self.view.ask_batch_to_save(self.batch_path_str)
+        path_str = self.view.ask_set_to_save(self.filter_set_path_str)
         if not path_str:
             return False
-        batch_tuple = self.session_controller.session.filter_batch_tuple
+        filter_set_tuple = self.session_controller.session.filter_set_tuple
         try:
-            write_filter_batch(path_str, batch_tuple)
+            write_filter_set(path_str, filter_set_tuple)
         except OSError as error:
             self.view.show_file_problem(path_str, reason_of(error))
             return False
-        self.batch_path_str = path_str
-        self.session_controller.saved_batch_tuple = batch_tuple
+        self.filter_set_path_str = path_str
+        self.session_controller.saved_set_tuple = filter_set_tuple
         return True
 
-    def may_leave_batch(self) -> bool:
-        """Ask before unsaved changes of the batch are lost (LLFR-00012).
+    def may_leave_set(self) -> bool:
+        """Ask before unsaved changes of the set are lost (LLFR-00012).
 
         Inputs: none.
-        Outputs: True when the filter batch can be replaced.
+        Outputs: True when the filter set can be replaced.
         """
-        if (self.session_controller.session.filter_batch_tuple
-                == self.session_controller.saved_batch_tuple):
+        if (self.session_controller.session.filter_set_tuple
+                == self.session_controller.saved_set_tuple):
             return True
-        answer_str = self.view.ask_unsaved_batch()
+        answer_str = self.view.ask_unsaved_set()
         if answer_str == SAVE_ANSWER_STR:
-            return self.save_batch()
+            return self.save_set()
         return answer_str == DISCARD_ANSWER_STR
 
-    def open_batch(self) -> None:
-        """Replace the filter batch with that of a file (LLFR-00134).
+    def open_set(self) -> None:
+        """Replace the filter set with that of a file (LLFR-00134).
 
         Inputs: none.
         Outputs: none. Nothing changes when the user cancels or doesn't
             say where a missing file is (LLFR-00010).
         """
-        if not self.may_leave_batch():
+        if not self.may_leave_set():
             return
-        path_str = self.view.ask_batch_to_open()
+        path_str = self.view.ask_set_to_open()
         if not path_str:
             return
         try:
-            saved_batch_tuple = read_filter_batch(path_str)
+            saved_set_tuple = read_filter_set(path_str)
         except (OSError, FileProblem) as error:
             self.view.show_file_problem(path_str, reason_of(error))
             return
         # LLFR-00009: the user says where each missing path is now.
         session = self.session_controller.find_moved_files(
-            Session(FilterChoice(), saved_batch_tuple))
+            Session(FilterChoice(), saved_set_tuple))
         if session is None:
             return
-        self.batch_path_str = path_str
-        self.session_controller.saved_batch_tuple = saved_batch_tuple
-        self.session_controller.change_session(
-            Session(self.current_choice(), session.filter_batch_tuple))
+        self.filter_set_path_str = path_str
+        self.session_controller.saved_set_tuple = saved_set_tuple
+        self.session_controller.change_session(dataclasses.replace(
+            self.session_controller.session,
+            filter_set_tuple=session.filter_set_tuple))

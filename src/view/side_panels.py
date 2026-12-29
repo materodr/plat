@@ -1,8 +1,9 @@
-"""The base of the side panels, and the analysis panel."""
+"""The base of the side panels."""
 
 from PyQt6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
 from view import theme
+from view.widgets import thin_line
 
 
 class SidePanel(QFrame):
@@ -27,22 +28,19 @@ class SidePanel(QFrame):
         super().__init__()
         self.setObjectName(name_str)
         self.setMinimumWidth(theme.PANEL_MINIMUM_WIDTH_I)
-        # LLFR-00003: the title, the only content of the analysis panel.
+        # LLFR-00003: the title, at the top of the panel.
         self.title_label = QLabel(title_str)
         self.title_label.setObjectName("panel_title")
         self.panel_layout = QVBoxLayout(self)
         self.panel_layout.setContentsMargins(*[theme.PANEL_PADDING_I] * 4)
         self.panel_layout.addWidget(self.title_label)
 
-
-class AnalysisPanel(SidePanel):
-    """The panel on the right, where the user chooses the analyses."""
-
-    def __init__(self) -> None:
-        """Create the panel, with only its title (LLFR-00003).
+    def add_line(self) -> None:
+        """End a block with a line (LLFR-00137, LLFR-00191, LLFR-00257).
 
         Inputs: none.
         Outputs: none.
         """
-        super().__init__("analysis_panel", "Analysis")
-        self.panel_layout.addStretch()
+        self.panel_layout.addSpacing(theme.LINE_MARGIN_I)
+        self.panel_layout.addWidget(thin_line())
+        self.panel_layout.addSpacing(theme.LINE_MARGIN_I)

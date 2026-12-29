@@ -9,11 +9,14 @@ from unittest import mock
 
 from tests.support import covers
 
+from model.analysis import AnalysisElement
 from model.files import FileProblem
 from model.session import (
-    FilterChoice, Session, missing_paths, with_new_paths)
+    WORD_FORMAT_STR, DocumentationChoice, FilterChoice, Session,
+    missing_paths, with_new_paths)
 from model.session_file import (
-    read_filter_batch, read_session, write_filter_batch, write_session)
+    elements_from_list, read_filter_set, read_session, write_filter_set,
+    write_session)
 
 FULL_CHOICE = FilterChoice("/models", "/files/Index_a.mat",
                            "/files/EnvFilter_a.mat",
@@ -38,7 +41,7 @@ class SessionFileTest(unittest.TestCase):
 
     @covers("LLFR-00007", "LLFR-00008")
     def test_a_session_comes_back_as_it_was_saved(self) -> None:
-        """Paths, ticks and batch survive a save and an opening.
+        """Paths, ticks and set survive a save and an opening.
 
         Inputs: none.
         Outputs: none.
@@ -47,9 +50,41 @@ class SessionFileTest(unittest.TestCase):
             write_session(self.path_str, session)
             self.assertEqual(read_session(self.path_str), session)
 
+    @covers("LLFR-00434", "LLFR-00443", "LLFR-00444", "LLFR-00447")
+    def test_the_choices_of_the_documentation(self) -> None:
+        """They come back, are those of the start or are refused.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        session = Session(documentation=DocumentationChoice(
+            "/results", WORD_FORMAT_STR, True, "/x/EnvFilter_s.mat",
+            "/x/SummaryTableDefinition_d.mat"))
+        write_session(self.path_str, session)
+        self.assertEqual(read_session(self.path_str), session)
+        with open(self.path_str, encoding="utf-8") as session_file:
+            content_dict = json.load(session_file)
+        for value, is_valid_b in (
+                (None, True), ({}, True), ([], False),
+                ({"format": "txt"}, False), ({"format": ["pdf"]}, False),
+                ({"create_summary_tables": "yes"}, False),
+                ({"results_folder": 3}, False)):
+            with self.subTest(value=value):
+                content_dict.pop("documentation", None)
+                if value is not None:
+                    content_dict["documentation"] = value
+                with open(self.path_str, "w",
+                          encoding="utf-8") as session_file:
+                    json.dump(content_dict, session_file)
+                if is_valid_b:
+                    self.assertEqual(read_session(self.path_str), Session())
+                else:
+                    with self.assertRaises(FileProblem):
+                        read_session(self.path_str)
+
     @covers("LLFR-00007")
     def test_the_file_holds_the_five_contents(self) -> None:
-        """The file holds the three paths, the ticks and the batch.
+        """The file holds the three paths, the ticks and the set.
 
         Inputs: none.
         Outputs: none.
@@ -65,21 +100,21 @@ class SessionFileTest(unittest.TestCase):
         self.assertEqual(len(content_dict["filter_batch"]), 3)
 
     @covers("LLFR-00129", "LLFR-00133", "LLFR-00134")
-    def test_a_filter_batch_file_keeps_its_order(self) -> None:
-        """The elements come back whole, and a session isn't a batch.
+    def test_a_filter_set_file_keeps_its_order(self) -> None:
+        """The elements come back whole, and a session isn't a set.
 
         Inputs: none.
         Outputs: none.
         """
-        batch_tuple = (FilterChoice("/b", "/i", "/f", ("flap0",)),
-                       FilterChoice("/a"), FilterChoice("/b"))
-        write_filter_batch(self.path_str, batch_tuple)
-        self.assertEqual(read_filter_batch(self.path_str), batch_tuple)
+        set_tuple = (FilterChoice("/b", "/i", "/f", ("flap0",)),
+                     FilterChoice("/a"), FilterChoice("/b"))
+        write_filter_set(self.path_str, set_tuple)
+        self.assertEqual(read_filter_set(self.path_str), set_tuple)
         with self.assertRaises(FileProblem):
             read_session(self.path_str)
         write_session(self.path_str, FULL_SESSION)
         with self.assertRaises(FileProblem):
-            read_filter_batch(self.path_str)
+            read_filter_set(self.path_str)
 
     @covers("LLFR-00007")
     @unittest.skipIf(os.name == "nt", "Windows has no such permissions")
@@ -156,6 +191,41 @@ class SessionFileTest(unittest.TestCase):
                 with self.assertRaises(FileProblem):
                     read_session(self.path_str)
 
+    @covers("LLFR-00230", "LLFR-00232")
+    def test_a_session_from_before_the_analysis_panel_opens(self) -> None:
+        """Without its keys, the manager and the analysis set are empty.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        element = AnalysisElement("/a.m", "BL", "Bode")
+        write_session(self.path_str, Session(
+            manager_path_str="/a.m", analysis_set_tuple=(element,)))
+        with open(self.path_str, encoding="utf-8") as session_file:
+            content_dict = json.load(session_file)
+        self.assertEqual(content_dict.pop("analysis_model_manager"), "/a.m")
+        self.assertEqual(len(content_dict.pop("analysis_batch")), 1)
+        with open(self.path_str, "w", encoding="utf-8") as session_file:
+            json.dump(content_dict, session_file)
+        self.assertEqual(read_session(self.path_str), Session())
+
+    @covers("LLFR-00223", "LLFR-00225")
+    def test_a_damaged_analysis_set_is_refused(self) -> None:
+        """Each element needs its three texts and a known analysis.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        whole_dict = {"analysis_model_manager": "/a.m", "siso_model": "BL",
+                      "analysis": "Bode"}
+        for value in (None, {}, [1], [{**whole_dict, "analysis": "Other"}],
+                      [{**whole_dict, "siso_model": 3}]):
+            with self.subTest(value=value):
+                with self.assertRaises(FileProblem):
+                    elements_from_list(value)
+        self.assertEqual(elements_from_list([whole_dict, whole_dict]),
+                         (AnalysisElement("/a.m", "BL", "Bode"),))
+
 
 class MissingPathsTest(unittest.TestCase):
     """Check how the moved files of a session are found and replaced."""
@@ -180,6 +250,27 @@ class MissingPathsTest(unittest.TestCase):
             new_choice = FilterChoice(folder_str, "/new/Index_a.mat")
             self.assertEqual(found,
                              Session(new_choice, (present, new_choice)))
+
+    @covers("LLFR-00009", "LLFR-00444")
+    def test_the_moved_files_of_the_documentation(self) -> None:
+        """The three paths of its panel are found and replaced.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        session = Session(documentation=DocumentationChoice(
+            "/lost/r", sub_filter_path_str="/lost/f",
+            definition_path_str="/lost/d"))
+        lost_list = missing_paths(session)
+        self.assertEqual(lost_list, [
+            ("/lost/r", "results folder"), ("/lost/f", "envelope filter"),
+            ("/lost/d", "summary table definition")])
+        found = with_new_paths(session, {
+            lost_tuple: lost_tuple[0].replace("lost", "new")
+            for lost_tuple in lost_list})
+        self.assertEqual(found.documentation, DocumentationChoice(
+            "/new/r", sub_filter_path_str="/new/f",
+            definition_path_str="/new/d"))
 
     @covers("LLFR-00009")
     def test_a_file_in_place_of_a_folder_is_missing(self) -> None:

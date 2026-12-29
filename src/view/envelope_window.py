@@ -2,26 +2,23 @@
 
 import os
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QCloseEvent, QFocusEvent
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QFocusEvent
 from PyQt6.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
     QHBoxLayout, QHeaderView, QLineEdit, QListWidget,
-    QListWidgetItem, QStackedLayout, QTableWidget, QTableWidgetItem,
-    QVBoxLayout, QWidget)
+    QListWidgetItem, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from model.envelope_filter import PASS_LIMITS_TUPLE
 from model.envelope_filter_file import ENVELOPE_PREFIX_STR
-from model.model_search import search_models
 from model.numbers import number_text
 from view import theme
-from view.file_dialogs import (
-    ENVELOPE_FILTER_STR, INDEX_FILTER_STR, MAT_FILTER_STR, FileDialogs)
-from view.icon_button import (
-    IconButton, add_button, add_joined_buttons, small_icon_button)
+from view.creation_window import (
+    CreationWindow, selected_texts, show_texts)
+from view.file_dialogs import ENVELOPE_FILTER_STR, MAT_FILTER_STR
+from view.icon_button import add_button, small_icon_button
 from view.side_panels import SidePanel
-from view.variable_list import VariableList
-from view.widgets import ElidedLabel, action_button, titled_label
+from view.widgets import action_button, titled_label
 
 ROUNDING_TEXT_STR = ("Values are rounded to three decimals. A limit can be a "
                      "number, Inf or -Inf.")
@@ -119,7 +116,7 @@ class CopyDialog(QDialog):
         window_layout.addWidget(button_box)
 
 
-class EnvelopeWindow(QWidget, FileDialogs):
+class EnvelopeWindow(CreationWindow):
     """The window in which the user creates and edits envelope filters.
 
     It has the functions that EnvelopeController asks of its view.
@@ -128,9 +125,8 @@ class EnvelopeWindow(QWidget, FileDialogs):
         parent_widget: the main window.
 
     Attributes:
-        available_list, configuration_list, envelope_list: the variables
-            of the index that are free and the two lists of the filter.
-        variable_search_box: filters available_list.
+        configuration_list, envelope_list: the two lists of the filter.
+        height_timer: fits the rows of the limits table to a new width.
         breakpoint_list, breakpoint_box: the breakpoints of the variable
             selected in configuration_list, and a new one.
         configuration_menu: the drop-down menu of the configurations.
@@ -144,112 +140,28 @@ class EnvelopeWindow(QWidget, FileDialogs):
             parent_widget: see the class.
         Outputs: none.
         """
-        QWidget.__init__(self, parent_widget, Qt.WindowType.Window)
-        self.parent_widget = self
-        self.may_leave_b = False
-        self.controller = None
-        self.shown_configuration_list = []
-        self.setObjectName("creation_window")
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         # LLFR-00041: the title of the window.
-        self.setWindowTitle("Envelope filter creation")
+        super().__init__(parent_widget, "Envelope filter creation",
+                         "envelope filter")
+        self.shown_configuration_list = []
         self.resize(theme.ENVELOPE_WINDOW_WIDTH_I,
                     theme.ENVELOPE_WINDOW_HEIGHT_I)
-        body_layout = QHBoxLayout()
-        body_layout.setSpacing(theme.PANEL_SPACING_I)
-        body_layout.addWidget(self.create_variables_panel(), 1)
-        body_layout.addWidget(self.create_configuration_panel(), 1)
-        body_layout.addWidget(self.create_limits_panel(), 2)
-        window_layout = QVBoxLayout(self)
-        window_layout.setContentsMargins(*[theme.WINDOW_MARGIN_I] * 4)
-        window_layout.setSpacing(theme.PANEL_SPACING_I)
-        window_layout.addLayout(self.create_file_row())
-        window_layout.addLayout(body_layout, 1)
-        # LLFR-00190: without this, Qt gives the focus to the first button.
-        self.setFocus()
-
-    # The parts of the window
-
-    def create_file_row(self) -> QHBoxLayout:
-        """Create the buttons of the filter file (LLFR-00043).
-
-        Inputs: none.
-        Outputs: the layout of the row.
-        """
-        # LLFR-00145: the icons and the order of the main window.
-        self.new_button = IconButton(
-            "new", "New", "Start an empty envelope filter")
-        self.save_button = IconButton(
-            "save", "Save", "Save the envelope filter to a file")
-        self.open_button = IconButton(
-            "open", "Open", "Open a saved envelope filter")
-        self.new_button.connect_action(
-            lambda: self.act(self.controller.new_filter))
-        self.save_button.connect_action(
-            lambda: self.act(self.controller.save_filter))
-        self.open_button.connect_action(
-            lambda: self.act(self.controller.open_filter))
-        self.file_label = ElidedLabel()
-        row_layout = QHBoxLayout()
-        row_layout.setSpacing(0)
-        add_joined_buttons(row_layout, [self.new_button, self.save_button,
-                                        self.open_button])
-        row_layout.addSpacing(theme.GROUP_SPACING_I)
-        row_layout.addWidget(self.file_label, 1)
-        return row_layout
-
-    def create_variable_list(self, target_str: str) -> VariableList:
-        """Create a list that receives dropped variables (LLFR-00153).
-
-        Inputs:
-            target_str: the name of the list for the controller.
-        Outputs: the empty list.
-        """
-        variable_list = VariableList()
-        variable_list.variables_dropped.connect(
-            lambda name_list: self.act(self.controller.move_variables,
-                                       name_list, target_str))
-        return variable_list
-
-    def create_variables_panel(self) -> QWidget:
-        """Create the index and its variables (LLFR-00046).
-
-        Inputs: none.
-        Outputs: the panel.
-        """
-        panel = SidePanel("window_panel", "Variables of the index")
-        # LLFR-00178: the icon of a list, without the pencil.
-        self.index_button = small_icon_button(
-            "index", "Index", "Choose the index that gives the variables",
-            lambda: self.act(self.controller.choose_index))
-        self.index_label = ElidedLabel()
-        index_layout = QHBoxLayout()
-        index_layout.addWidget(self.index_button)
-        index_layout.addWidget(self.index_label, 1)
-        self.available_list = self.create_variable_list("available")
-        # LLFR-00142: the same search as that of the model lists.
-        self.no_variable_label = titled_label("No matching variables", "hint")
-        self.no_variable_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.available_layout = QStackedLayout()
-        self.available_layout.addWidget(self.available_list)
-        self.available_layout.addWidget(self.no_variable_label)
-        self.variable_search_box = QLineEdit()
-        self.variable_search_box.setPlaceholderText("Search the variables")
-        self.variable_search_box.setClearButtonEnabled(True)
-        self.variable_search_box.textChanged.connect(
-            lambda _: self.show_available_variables())
         self.add_configuration_button = add_button(
             "Add to configuration", lambda: self.act(
                 self.controller.add_configuration_variables,
                 selected_texts(self.available_list)))
         self.add_envelope_button = add_button(
             "Add to flight envelope", lambda: self.act(self.add_envelope))
-        panel.panel_layout.addLayout(index_layout)
-        panel.panel_layout.addLayout(self.available_layout, 1)
-        panel.panel_layout.addWidget(self.variable_search_box)
-        panel.panel_layout.addWidget(self.add_configuration_button)
-        panel.panel_layout.addWidget(self.add_envelope_button)
-        return panel
+        self.place_parts(
+            (lambda: self.controller.new_filter(),
+             lambda: self.controller.save_filter(),
+             lambda: self.controller.open_filter()),
+            [(self.create_variables_panel([self.add_configuration_button,
+                                           self.add_envelope_button]), 1),
+             (self.create_configuration_panel(), 1),
+             (self.create_limits_panel(), 2)])
+
+    # The parts of the window
 
     def create_configuration_panel(self) -> QWidget:
         """Create the two lists and the breakpoints (LLFR-00051).
@@ -347,6 +259,13 @@ class EnvelopeWindow(QWidget, FileDialogs):
             FILTER_COLUMN_I, QHeaderView.ResizeMode.Fixed)
         # LLFR-00175: the tick boxes with the space before them.
         header.resizeSection(FILTER_COLUMN_I, theme.FILTER_COLUMN_WIDTH_I)
+        # LLFR-00598: a long name takes more lines in a narrower column.
+        # The timer waits until every column has its new width.
+        self.height_timer = QTimer(self)
+        self.height_timer.setSingleShot(True)
+        self.height_timer.timeout.connect(
+            self.limits_table.resizeRowsToContents)
+        header.sectionResized.connect(lambda: self.height_timer.start(0))
         self.pass_button = action_button(
             "Pass all", lambda: self.act(self.controller.pass_all))
         self.block_button = action_button(
@@ -367,17 +286,6 @@ class EnvelopeWindow(QWidget, FileDialogs):
         return panel
 
     # What the user does
-
-    def act(self, action, *input_tuple) -> None:
-        """Take the limit being edited and then do what was clicked.
-
-        Inputs:
-            action: a function of the controller or of the window.
-            input_tuple: its inputs.
-        Outputs: none. The limit is checked first (LLFR-00069).
-        """
-        self.finish_editing()
-        action(*input_tuple)
 
     def finish_editing(self) -> None:
         """Take the text of the limit box being edited (LLFR-00078).
@@ -454,36 +362,6 @@ class EnvelopeWindow(QWidget, FileDialogs):
             [item.data(Qt.ItemDataRole.UserRole)
              for item in self.breakpoint_list.selectedItems()])
 
-    def closeEvent(self, event: QCloseEvent) -> None:
-        """Close the window unless the user cancels (LLFR-00013).
-
-        Inputs:
-            event: the event of Qt, ignored to keep the window open.
-        Outputs: none.
-        """
-        if self.may_leave_b or self.may_close():
-            event.accept()
-        else:
-            event.ignore()
-
-    def close_without_question(self) -> None:
-        """Close the window after the user answered (LLFR-00013).
-
-        Inputs: none.
-        Outputs: none.
-        """
-        self.may_leave_b = True
-        self.close()
-
-    def may_close(self) -> bool:
-        """Ask before unsaved changes are lost (LLFR-00013).
-
-        Inputs: none.
-        Outputs: True when the window can close.
-        """
-        self.finish_editing()
-        return self.controller.may_leave_filter()
-
     # What the window shows
 
     def show_filter(self, controller) -> None:
@@ -507,23 +385,6 @@ class EnvelopeWindow(QWidget, FileDialogs):
         self.show_breakpoints()
         self.show_menu(controller)
         self.show_limits(controller)
-
-    def show_available_variables(self) -> None:
-        """Show the free variables that match the search (LLFR-00142).
-
-        Inputs: none.
-        Outputs: none.
-        """
-        # A variable is searched as a model without a path.
-        variable_tuple_list = [
-            (name_str, "") for name_str
-            in self.controller.available_variables()]
-        typed_str = self.variable_search_box.text()
-        found_list = [name_str for name_str, _ in search_models(
-            variable_tuple_list, typed_str)]
-        show_texts(self.available_list, found_list)
-        self.available_layout.setCurrentIndex(
-            int(not found_list and bool(typed_str.strip())))
 
     def show_breakpoints(self) -> None:
         """Show the breakpoints of the selected variable (LLFR-00051).
@@ -661,14 +522,6 @@ class EnvelopeWindow(QWidget, FileDialogs):
 
     # The questions of the controller
 
-    def ask_filter_index(self) -> str:
-        """Ask for the index of the variables (LLFR-00046).
-
-        Inputs: none.
-        Outputs: its path, or "" when the user cancels.
-        """
-        return self.ask_open_path("Choose the index", INDEX_FILTER_STR)
-
     def ask_filter_to_edit(self) -> str:
         """Ask for the filter file to open (LLFR-00043).
 
@@ -707,38 +560,6 @@ class EnvelopeWindow(QWidget, FileDialogs):
         """
         dialog = CopyDialog(target_str, text_list, self)
         position_i = dialog.source_list.currentRow
-        return position_i() if dialog.exec() and position_i() >= 0 else None
-
-
-def selected_texts(list_widget: QListWidget) -> list:
-    """Return the selected rows of a list (LLFR-00049).
-
-    Inputs:
-        list_widget: the list.
-    Outputs: their texts, from top to bottom.
-    """
-    return [list_widget.item(row_i).text()
-            for row_i in range(list_widget.count())
-            if list_widget.item(row_i).isSelected()]
-
-
-def show_texts(list_widget: QListWidget, text_list: list) -> None:
-    """Show texts in a list, which keeps its selection if they are the same.
-
-    Inputs:
-        list_widget: the list.
-        text_list: the texts (LLFR-00046, LLFR-00051).
-    Outputs: none.
-    """
-    if text_list == [list_widget.item(row_i).text()
-                     for row_i in range(list_widget.count())]:
-        return
-    current_item = list_widget.currentItem()
-    current_str = current_item.text() if current_item else ""
-    list_widget.blockSignals(True)
-    list_widget.clear()
-    list_widget.addItems(text_list)
-    if (current_str in text_list and list_widget.selectionMode()
-            == QAbstractItemView.SelectionMode.SingleSelection):
-        list_widget.setCurrentRow(text_list.index(current_str))
-    list_widget.blockSignals(False)
+        is_chosen_b = bool(dialog.exec())
+        self.return_focus()
+        return position_i() if is_chosen_b and position_i() >= 0 else None

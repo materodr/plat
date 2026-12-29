@@ -39,7 +39,7 @@ class EnvelopeControllerTest(unittest.TestCase):
             variable_list: its variables; the values are 0 and 10.
         Outputs: none.
         """
-        self.view.ask_filter_index.return_value = write_sample_index(
+        self.view.ask_index.return_value = write_sample_index(
             os.path.join(self.root_str, name_str),
             {"plm_a.mat": [0.0] * len(variable_list),
              "plm_b.mat": [10.0004] * len(variable_list)}, variable_list)
@@ -329,7 +329,7 @@ class EnvelopeControllerTest(unittest.TestCase):
         self.controller.new_filter()
         self.assertEqual(self.controller.envelope_filter, EnvelopeFilter())
         self.view.ask_unsaved_filter.reset_mock()
-        self.assertTrue(self.controller.may_leave_filter())
+        self.assertTrue(self.controller.may_leave())
         self.view.ask_unsaved_filter.assert_not_called()
 
     @covers("LLFR-00043", "LLFR-00044", "LLFR-00045", "LLFR-00116")
@@ -345,7 +345,7 @@ class EnvelopeControllerTest(unittest.TestCase):
             (1.0, 2.0))
         self.view.ask_filter_to_edit.return_value = path_str
         self.controller.open_filter()
-        self.assertTrue(self.controller.may_leave_filter())
+        self.assertTrue(self.controller.may_leave())
         self.controller.set_limit("Alt", 1, "3")
         self.controller.add_breakpoint("flap", "7")
         self.assertEqual(self.controller.envelope_filter.limit_dict,

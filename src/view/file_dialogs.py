@@ -2,24 +2,48 @@
 
 import os
 
+from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import (
-    QDialog, QDialogButtonBox, QFileDialog, QLabel, QMessageBox,
-    QPlainTextEdit, QVBoxLayout, QWidget)
+    QApplication, QDialog, QDialogButtonBox, QFileDialog, QLabel,
+    QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget)
 
+from model.custom_analysis import CUSTOM_PREFIX_STR, EARLIER_PREFIX_STR
 from model.envelope_filter_file import ENVELOPE_PREFIX_STR
+from model.execution_batch_file import BATCH_PREFIX_STR
 from model.model_index import INDEX_PREFIX_STR
-from model.session import FOLDER_KIND_STR, INDEX_KIND_STR
+from model.session import (
+    CUSTOM_KIND_STR, DEFINITION_KIND_STR, ENVELOPE_KIND_STR,
+    FOLDER_KIND_TUPLE, INDEX_KIND_STR, MANAGER_KIND_STR)
+from model.table_definition import DEFINITION_PREFIX_STR
 from view import theme
-from view.last_folders import last_folder, remember_folder
+from view.last_folders import (
+    last_folder, own_last_folder, remember_folder)
 
 MAT_FILTER_STR = "MATLAB data (*.mat)"
 # LLFR-00182, LLFR-00183: only the files that the app names this way.
 INDEX_FILTER_STR = f"Indexes ({INDEX_PREFIX_STR}*.mat)"
 ENVELOPE_FILTER_STR = f"Envelope filters ({ENVELOPE_PREFIX_STR}*.mat)"
+# LLFR-00193: only MATLAB code can be an analysis model manager.
+MANAGER_FILTER_STR = "Analysis model managers (*.m)"
+# LLFR-00441: only the files that the app names this way.
+DEFINITION_FILTER_STR = (
+    f"Summary table definitions ({DEFINITION_PREFIX_STR}*.mat)")
+# LLFR-00565: only the files that the app names this way.
+CUSTOM_FILTER_STR = (f"Custom analyses and criteria ({CUSTOM_PREFIX_STR}*.mat "
+                     f"{EARLIER_PREFIX_STR}*.mat)")
+# LLFR-00587: only the files that the app names this way.
+BATCH_FILTER_STR = f"Execution batches ({BATCH_PREFIX_STR}*.mat)"
+KIND_FILTER_DICT = {CUSTOM_KIND_STR: CUSTOM_FILTER_STR,
+                    DEFINITION_KIND_STR: DEFINITION_FILTER_STR,
+                    INDEX_KIND_STR: INDEX_FILTER_STR,
+                    ENVELOPE_KIND_STR: ENVELOPE_FILTER_STR,
+                    MANAGER_KIND_STR: MANAGER_FILTER_STR}
 # LLFR-00147: the search for moved files is one operation.
 MOVED_OPERATION_STR = "Moved files"
 # A longer message is shown in a box that scrolls.
 MESSAGE_LINES_I = 12
+# LLFR-00655: when the dialog of the system is surely gone.
+FOCUS_TIME_MS_I = 250
 
 
 class FileDialogs:
@@ -39,13 +63,40 @@ class FileDialogs:
         """
         self.parent_widget = parent_widget
 
+    def return_focus(self) -> None:
+        """Keep the focus on a creation window (HLFR-00209, LLFR-00655).
+
+        After a dialog of macOS, the main window would take it.
+
+        Inputs: none.
+        Outputs: none. It does nothing for the dialogs of the main window.
+        """
+        if self.parent_widget is self:
+            self.take_focus()
+            # macOS may choose another window until the dialog is gone.
+            QTimer.singleShot(FOCUS_TIME_MS_I, self.take_focus)
+
+    def take_focus(self) -> None:
+        """Give the focus to the window while it is open (LLFR-00655).
+
+        Inputs: none.
+        Outputs: none. The window isn't raised: macOS fades its dialogs
+            out, and a window that comes over one of them flickers
+            (LLFR-00661). It is over the main window anyway.
+        """
+        if (self.isVisible() and not self.isActiveWindow()
+                and QApplication.activeModalWidget() is None):
+            self.activateWindow()
+
     def ask_unsaved(self, subject_str: str) -> str:
         """Ask what to do with unsaved changes.
 
         Inputs:
             subject_str: what has them: the session (LLFR-00011), the
-                filter batch (LLFR-00012) or the envelope filter
-                (LLFR-00013).
+                filter set (LLFR-00012), the envelope filter
+                (LLFR-00013), the analysis set (LLFR-00226), the summary
+                table definition (LLFR-00493), the custom analyses
+                (LLFR-00542) or the execution batch (LLFR-00591).
         Outputs: "save", "discard" or "cancel".
         """
         message_box = QMessageBox(self.parent_widget)
@@ -60,7 +111,9 @@ class FileDialogs:
                                        | buttons.Cancel)
         message_box.setDefaultButton(buttons.Save)
         answer_dict = {buttons.Save: "save", buttons.Discard: "discard"}
-        return answer_dict.get(buttons(message_box.exec()), "cancel")
+        answer_str = answer_dict.get(buttons(message_box.exec()), "cancel")
+        self.return_focus()
+        return answer_str
 
     def ask_save_path(self, title_str: str, filter_str: str,
                       proposed_path_str: str) -> str:
@@ -84,23 +137,31 @@ class FileDialogs:
         if folder_str:
             dialog.setDirectory(folder_str)
         dialog.selectFile(name_str)
-        if not dialog.exec():
+        is_chosen_b = bool(dialog.exec())
+        self.return_focus()
+        if not is_chosen_b:
             return ""
         path_str = dialog.selectedFiles()[0]
         remember_folder(title_str, os.path.dirname(path_str))
         return path_str
 
-    def ask_open_path(self, title_str: str, filter_str: str) -> str:
+    def ask_open_path(self, title_str: str, filter_str: str,
+                      first_folder_str: str = "") -> str:
         """Ask for a file to read (LLFR-00008, LLFR-00015, LLFR-00043).
 
         Inputs:
             title_str, filter_str: see ask_save_path.
+            first_folder_str: where it starts the first time, or ""
+                (LLFR-00251).
         Outputs: the path chosen, or "" when the user cancels.
         """
         # LLFR-00147: the dialog starts in the last folder.
+        start_str = (own_last_folder(title_str) or first_folder_str
+                     or last_folder(title_str))
         path_str = QFileDialog.getOpenFileName(
-            self.parent_widget, title_str, last_folder(title_str),
+            self.parent_widget, title_str, start_str,
             filter_str)[0]
+        self.return_focus()
         remember_folder(title_str, os.path.dirname(path_str))
         return path_str
 
@@ -114,6 +175,7 @@ class FileDialogs:
         path_list = QFileDialog.getOpenFileNames(
             self.parent_widget, title_str, last_folder(title_str),
             filter_str)[0]
+        self.return_focus()
         if path_list:
             remember_folder(title_str, os.path.dirname(path_list[0]))
         return path_list
@@ -127,11 +189,12 @@ class FileDialogs:
         """
         folder_str = QFileDialog.getExistingDirectory(
             self.parent_widget, title_str, last_folder(title_str))
+        self.return_focus()
         remember_folder(title_str, folder_str)
         return folder_str
 
     def ask_moved_path(self, path_str: str, kind_str: str) -> str:
-        """Ask where a missing file or folder is now (LLFR-00009).
+        """Ask where a missing file is now (LLFR-00009, LLFR-00227).
 
         Inputs:
             path_str: the path that doesn't exist.
@@ -154,7 +217,7 @@ class FileDialogs:
             return ""
         title_str = f"Where is \"{os.path.basename(path_str)}\"?"
         start_str = last_folder(MOVED_OPERATION_STR)
-        if kind_str == FOLDER_KIND_STR:
+        if kind_str in FOLDER_KIND_TUPLE:
             found_str = QFileDialog.getExistingDirectory(
                 self.parent_widget, title_str, start_str)
             folder_str = found_str
@@ -162,8 +225,7 @@ class FileDialogs:
             # LLFR-00182, LLFR-00183: only files of the same kind.
             found_str = QFileDialog.getOpenFileName(
                 self.parent_widget, title_str, start_str,
-                INDEX_FILTER_STR if kind_str == INDEX_KIND_STR
-                else ENVELOPE_FILTER_STR)[0]
+                KIND_FILTER_DICT[kind_str])[0]
             folder_str = os.path.dirname(found_str)
         remember_folder(MOVED_OPERATION_STR, folder_str)
         return found_str
@@ -189,7 +251,21 @@ class FileDialogs:
             QMessageBox.StandardButton.Cancel)
         message_box.setDefaultButton(cancel_button)
         message_box.exec()
+        self.return_focus()
         return message_box.clickedButton() is go_on_button
+
+    def ask_remove_all(self, list_name_str: str, count_i: int) -> bool:
+        """Ask before a list is emptied (LLFR-00579).
+
+        Inputs:
+            list_name_str: the name of the list.
+            count_i: how many elements or cases it has.
+        Outputs: True to remove them all.
+        """
+        return self.confirm(
+            f"Remove all from the {list_name_str}?",
+            f"It has {count_i} line(s). This can't be undone, but no file "
+            "is deleted.", "Remove all")
 
     def ask_replacement(self, path_str: str) -> bool:
         """Ask before a file is replaced (LLFR-00038, LLFR-00081).
@@ -217,6 +293,7 @@ class FileDialogs:
                             "used.")
         message_box.setInformativeText(reason_str)
         message_box.exec()
+        self.return_focus()
 
     def show_problem(self, title_str: str, text_str: str) -> None:
         """Tell the user why something isn't possible.
@@ -234,6 +311,7 @@ class FileDialogs:
             message_box.setText(title_str)
             message_box.setInformativeText(text_str)
             message_box.exec()
+            self.return_focus()
             return
         dialog = QDialog(self.parent_widget)
         dialog.setWindowTitle(title_str)
@@ -247,3 +325,4 @@ class FileDialogs:
         dialog_layout.addWidget(text_box)
         dialog_layout.addWidget(button_box)
         dialog.exec()
+        self.return_focus()

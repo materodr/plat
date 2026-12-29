@@ -2,6 +2,7 @@
 
 The checks read the source files with ``ast`` and cover:
 - COR-00019: every class and function in src and tests has a docstring;
+- every name that a function uses exists;
 - COR-00010 and COR-00021: src/model and src/controller don't import Qt;
 - COR-00011: every function in src names at least one LLFR;
 - COR-00015: every variable name is shorter than 40 characters;
@@ -16,8 +17,10 @@ checked for length.
 """
 
 import ast
+import builtins
 import os
 import re
+import symtable
 import unittest
 
 from tests.support import REPOSITORY_ROOT_STR, covers
@@ -44,7 +47,7 @@ TYPE_SUFFIX_DICT = {
 SI_UNIT_SUFFIX_TUPLE = (
     "_s", "_m", "_kg", "_g", "_a", "_k", "_mol", "_cd", "_hz", "_n",
     "_pa", "_j", "_w", "_c", "_v", "_ohm", "_rad", "_sr", "_t", "_wb",
-    "_lm", "_lx", "_ms", "_mm", "_km", "_px",
+    "_lm", "_lx", "_ms", "_mm", "_km", "_px", "_db", "_deg", "_rads",
 )
 
 BUILTIN_CALL_TYPE_DICT = {
@@ -287,6 +290,33 @@ class CodeConventionsTest(unittest.TestCase):
                             f"{relative_path(path_str)}:{node.lineno} "
                             f"{node.name}")
         self.assertEqual(missing_list, [], "Functions without an LLFR ID")
+
+    @covers("COR-00005")
+    def test_every_name_exists(self) -> None:
+        """No function uses a name that its file lacks, as after a move.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        unknown_list = []
+        for path_str in python_file_list():
+            source_str, _ = parse_file(path_str)
+            module_table = symtable.symtable(source_str, path_str, "exec")
+            known_set = {symbol.get_name() for symbol
+                         in module_table.get_symbols()
+                         if symbol.is_assigned() or symbol.is_imported()
+                         or symbol.is_namespace()}
+            known_set |= {*dir(builtins), "__file__", "__name__"}
+            table_list = [module_table]
+            while table_list:
+                table = table_list.pop()
+                table_list += table.get_children()
+                unknown_list += [
+                    f"{relative_path(path_str)}: {symbol.get_name()} in "
+                    f"{table.get_name()}" for symbol in table.get_symbols()
+                    if symbol.is_global() and symbol.is_referenced()
+                    and symbol.get_name() not in known_set]
+        self.assertEqual(unknown_list, [], "Names that don't exist")
 
     @covers("COR-00010", "COR-00021")
     def test_model_and_controller_do_not_import_qt(self) -> None:

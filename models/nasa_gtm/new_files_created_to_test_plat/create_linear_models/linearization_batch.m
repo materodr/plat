@@ -4,10 +4,13 @@
 % level flight, linearizes it and writes one .mat file in the folder
 % linear_models, next to this script. Each file holds:
 %   sys_tot  - state-space object of the full model, 12 states
-%   sys_long - state-space object of the longitudinal model: u, w, q, theta
+%   sys_long - state-space object of the longitudinal model: Vtot, alpha,
+%              q, theta
 %   sys_lat  - state-space object of the lateral-directional model: v, p, r, phi
 %   y_trim   - cell: column 1 has the names of the outputs of the nonlinear
-%              model, column 2 their values at the point where it was linearized
+%              model, column 2 their values at the point where it was linearized;
+%              the last ones are nz, the load factor along the body z axis, and
+%              load_case, weight and cg, the loading of the aircraft
 %
 % The names of the files start with plm, for plant linear model. Then they have
 % the load case, the flaps (deg), the true airspeed (knots), the altitude (ft),
@@ -22,8 +25,10 @@
 %
 % Units of y_trim: eas and tas in knots; alpha, beta, gamma and gndtrack
 % in deg; u, v, w in ft/s; p, q, r in rad/s; Lat, Lon, phi, theta, psi in rad;
-% Alt in ft; the surfaces in deg and the throttles in %. The linear models use
-% the same units.
+% Alt in ft; the surfaces in deg, the throttles in % and nz in g; load_case is
+% the number of the load case, weight is in lb and cg in % MAC. The linear
+% models use the same units, but alpha is in rad in sys_long. Vtot, the total
+% speed, is in ft/s.
 %
 % A point where the aircraft can't hold level flight, for example because it
 % needs more than full throttle, is skipped, with a warning.
@@ -85,7 +90,10 @@ try
         [sys_tot,sys_long,sys_lat,outputs] = linearize_gtm(model);
         output_names = [{'eas';'tas';'alpha';'beta';'gamma';'gndtrack'}; ...
                         sys_tot.OutputName];
-        y_trim = [output_names num2cell(outputs)];
+        parameters = trims(row).parameters;
+        cg = 100*(-parameters.cg_pos0(1)-parameters.le_mac)/parameters.Cbar;   % % MAC
+        y_trim = [output_names num2cell(outputs)
+                  {'load_case' load_case; 'weight' parameters.w0; 'cg' cg}];
 
         file_name = plm_file_name(load_case,flap,altitude,y_trim);
         save(fullfile(output_folder,[file_name '.mat']),'sys_tot', ...

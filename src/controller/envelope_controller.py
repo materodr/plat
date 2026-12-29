@@ -5,6 +5,7 @@ functions that EnvelopeController lists.
 """
 
 import math
+import os
 
 from controller.index_controller import ask_prefixed_path
 from controller.session_controller import (
@@ -29,7 +30,7 @@ class EnvelopeController:
     Inputs:
         view: an object with these functions, whose paths are "" when the
             user cancels:
-            ask_filter_index(), ask_filter_to_edit() and
+            ask_index(), ask_filter_to_edit() and
             ask_filter_to_save(path_str) -> a path;
             ask_replacement(path_str) -> a bool;
             ask_unsaved_filter() -> an answer of session_controller;
@@ -93,7 +94,7 @@ class EnvelopeController:
 
     # The file of the filter
 
-    def may_leave_filter(self) -> bool:
+    def may_leave(self) -> bool:
         """Ask before unsaved changes are lost (LLFR-00013).
 
         Inputs: none.
@@ -126,7 +127,7 @@ class EnvelopeController:
         Inputs: none.
         Outputs: none.
         """
-        if self.may_leave_filter():
+        if self.may_leave():
             self.use_filter(EnvelopeFilter(), "")
 
     def open_filter(self) -> None:
@@ -135,11 +136,35 @@ class EnvelopeController:
         Inputs: none.
         Outputs: none. An invalid file changes nothing (LLFR-00116).
         """
-        if not self.may_leave_filter():
+        if not self.may_leave():
             return
         path_str = self.view.ask_filter_to_edit()
-        if not path_str:
+        if path_str:
+            self.read_filter_file(path_str)
+
+    def open_path(self, path_str: str) -> None:
+        """Open the filter whose name the user clicked (HLFR-00156).
+
+        Inputs:
+            path_str: the path of its file.
+        Outputs: none. The filter that is already open keeps its changes
+            (LLFR-00504), and those of another one are asked about
+            (LLFR-00505).
+        """
+        if self.filter_path_str and (
+                os.path.realpath(path_str)
+                == os.path.realpath(self.filter_path_str)):
             return
+        if self.may_leave():
+            self.read_filter_file(path_str)
+
+    def read_filter_file(self, path_str: str) -> None:
+        """Show the filter of a file (LLFR-00044).
+
+        Inputs:
+            path_str: the path of the file.
+        Outputs: none. An invalid file changes nothing (LLFR-00116).
+        """
         try:
             envelope_filter = read_envelope_filter(path_str)[0]
         except (OSError, FileProblem) as error:
@@ -205,7 +230,7 @@ class EnvelopeController:
         Outputs: none. The filter stays as it is (LLFR-00047), unless the
             user removes the variables that the index lacks (LLFR-00048).
         """
-        path_str = self.view.ask_filter_index()
+        path_str = self.view.ask_index()
         if not path_str:
             return
         try:

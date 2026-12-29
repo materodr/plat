@@ -26,19 +26,38 @@ LINK_COLOR_STR = "#2f6395"
 ACTIVE_PENCIL_COLOR_STR = "#8fbdea"
 DIVIDER_COLOR_STR = FOCUS_COLOR_STR
 HINT_COLOR_STR = "#5d6975"
+# LLFR-00277: the states of a case.
+WAITING_COLOR_STR = "#fff3bf"
+DONE_COLOR_STR = "#d3f2d8"
+FAILED_COLOR_STR = "#fbd5d3"
+DISABLED_CASE_COLOR_STR = "#e6e9ec"
+# LLFR-00423: what is already done in a progress bar.
+PROGRESS_COLOR_STR = "#34a853"
 
-WINDOW_WIDTH_I = 1200
+WINDOW_WIDTH_I = 1405
 WINDOW_HEIGHT_I = 800
-WINDOW_MINIMUM_WIDTH_I = 860
+WINDOW_MINIMUM_WIDTH_I = 1120
 WINDOW_MARGIN_I = 12
 PANEL_SPACING_I = 10
 DIVIDER_WIDTH_I = 2
-FILTERING_WIDTH_PERCENT_I = 30
+# LLFR-00254: the corners of the panels, lists, tables and buttons.
+CORNER_RADIUS_I = 8
+# LLFR-00170: the parts of the width of the four side panels, and those
+# of the list of SISO systems and of the list of analyses.
+PANEL_WIDTH_TUPLE = (20, 28, 34, 18)
+ANALYSIS_LIST_WIDTH_TUPLE = (2, 1)
 PANEL_PADDING_I = 14
 BLOCK_SPACING_I = 5
 LINE_MARGIN_I = 2
-PANEL_MINIMUM_WIDTH_I = 300
+PANEL_MINIMUM_WIDTH_I = 260
+EXECUTE_MINIMUM_WIDTH_I = 380
+DOCUMENTATION_MINIMUM_WIDTH_I = 160
 GROUP_SPACING_I = 16
+EXECUTION_SPACING_I = 8
+FORMAT_SPACING_I = 12
+# LLFR-00714: a third of the main window.
+PROGRESS_WINDOW_WIDTH_I = WINDOW_WIDTH_I // 3
+PROGRESS_BAR_HEIGHT_I = 10
 # LLFR-00189: the joined buttons are bigger than the other icon buttons.
 JOINED_BUTTON_SIZE_I = 36
 JOINED_ICON_SIZE_I = 24
@@ -47,15 +66,29 @@ ICON_SIZE_I = 20
 SMALL_ICON_SIZE_I = 16
 ACTIVE_TIME_MS_I = 300
 MESSAGE_WIDTH_I = 560
+INFORMATION_WINDOW_WIDTH_I = 520
 MESSAGE_HEIGHT_I = 420
 MODEL_LIST_WIDTH_I = 760
 MODEL_LIST_HEIGHT_I = 560
 INDEX_WINDOW_WIDTH_I = 560
+INDEX_WINDOW_MINIMUM_WIDTH_I = 472
 ENVELOPE_WINDOW_WIDTH_I = 1120
 ENVELOPE_WINDOW_HEIGHT_I = 720
+DEFINITION_WINDOW_WIDTH_I = 720
+DEFINITION_WINDOW_HEIGHT_I = 560
+CUSTOM_WINDOW_WIDTH_I = 1070
+CUSTOM_WINDOW_HEIGHT_I = 680
+CRITERIA_COLUMN_WIDTH_I = 126
+SKIP_COLUMN_WIDTH_I = 52
+CUSTOM_COLUMN_WIDTH_I = 130
 LIST_MINIMUM_HEIGHT_I = 56
+LIST_MINIMUM_WIDTH_I = 40
 TICK_LIST_HEIGHT_I = 110
 FILTER_COLUMN_WIDTH_I = 80
+TREE_INDENTATION_I = 18
+SELECTED_BAR_WIDTH_I = 3
+# The percentage given to QColor.darker for a selected case.
+SELECTED_DARKNESS_I = 110
 
 
 def apply_light_palette(application: QApplication) -> None:
@@ -107,10 +140,22 @@ def style_sheet() -> str:
         QWidget {{ color: {TEXT_COLOR_STR}; }}
         QDialog, QToolTip {{ background: {SURFACE_COLOR_STR}; }}
         QLabel#qt_msgbox_informativelabel {{ font-weight: normal; }}
-        QFrame#filtering_panel, QFrame#analysis_panel, QFrame#window_panel {{
+        QFrame#filtering_panel, QFrame#analysis_panel, QFrame#execute_panel,
+        QFrame#documentation_panel, QFrame#window_panel {{
             background: {SURFACE_COLOR_STR};
             border: 1px solid {HAIRLINE_COLOR_STR};
-            border-radius: 8px;
+            border-radius: {CORNER_RADIUS_I}px;
+        }}
+        QProgressBar {{
+            background: {BUTTON_PRESSED_COLOR_STR};
+            border: none;
+            border-radius: {PROGRESS_BAR_HEIGHT_I // 2}px;
+            min-height: {PROGRESS_BAR_HEIGHT_I}px;
+            max-height: {PROGRESS_BAR_HEIGHT_I}px;
+        }}
+        QProgressBar::chunk {{
+            background: {PROGRESS_COLOR_STR};
+            border-radius: {PROGRESS_BAR_HEIGHT_I // 2}px;
         }}
         QFrame#thin_line {{
             background: {HAIRLINE_COLOR_STR};
@@ -118,11 +163,12 @@ def style_sheet() -> str:
         }}
         QLabel#panel_title {{ font-size: 15px; font-weight: 600; }}
         QLabel#section_title {{ font-weight: 600; }}
+        QLabel#credit {{ color: {HINT_COLOR_STR}; font-size: 12px; }}
         QLabel#hint {{ color: {HINT_COLOR_STR}; }}
-        QListWidget, QTableView, QTableWidget, QPlainTextEdit {{
+        QListWidget, QTreeWidget, QTableView, QTableWidget, QPlainTextEdit {{
             background: {SURFACE_COLOR_STR};
             border: 1px solid {HAIRLINE_COLOR_STR};
-            border-radius: 6px;
+            border-radius: {CORNER_RADIUS_I}px;
         }}
         QHeaderView::section {{
             background: {BUTTON_COLOR_STR};
@@ -131,6 +177,18 @@ def style_sheet() -> str:
             padding: 5px 8px;
             font-weight: 600;
         }}
+        QHeaderView {{ background: transparent; border: none; }}
+        QHeaderView::section:horizontal:first {{
+            border-top-left-radius: {CORNER_RADIUS_I - 1}px;
+        }}
+        QHeaderView::section:horizontal:last {{
+            border-top-right-radius: {CORNER_RADIUS_I - 1}px;
+        }}
+        QHeaderView::section:horizontal:only-one {{
+            border-top-left-radius: {CORNER_RADIUS_I - 1}px;
+            border-top-right-radius: {CORNER_RADIUS_I - 1}px;
+        }}
+        QTableWidget#custom_table QHeaderView::section,
         QTableWidget#limits_table QHeaderView::section {{
             font-size: 14px;
             font-weight: 600;
@@ -139,9 +197,20 @@ def style_sheet() -> str:
         QTableWidget#limits_table QHeaderView::section:last {{
             padding-left: 16px;
         }}
-        QCheckBox#row_filter {{ margin-left: 16px; }}
-        QListWidget#batch_list::item:selected {{
+        QTableWidget#custom_table::item:selected {{
             background: {SELECTED_COLOR_STR};
+            color: {TEXT_COLOR_STR};
+        }}
+        QCheckBox#row_filter {{ margin-left: 16px; }}
+        QListWidget#set_list::item:selected,
+        QListWidget#choice_list::item:selected {{
+            background: {SELECTED_COLOR_STR};
+            color: {TEXT_COLOR_STR};
+        }}
+        QTreeWidget {{ show-decoration-selected: 0; outline: 0; }}
+        QTreeWidget::item:selected {{
+            background: transparent;
+            color: {TEXT_COLOR_STR};
         }}
         QLineEdit {{
             background: {SURFACE_COLOR_STR};
@@ -154,7 +223,7 @@ def style_sheet() -> str:
         QPushButton {{
             background: {BUTTON_COLOR_STR};
             border: 1px solid {BUTTON_BORDER_COLOR_STR};
-            border-radius: 6px;
+            border-radius: {CORNER_RADIUS_I}px;
             padding: 6px 16px;
         }}
         QPushButton:hover {{ background: {BUTTON_HOVER_COLOR_STR}; }}
@@ -180,6 +249,14 @@ def style_sheet() -> str:
             color: {DISABLED_TEXT_COLOR_STR};
         }}
         QPushButton#icon_button {{ padding: 0px; }}
+        QPushButton#icon_button[linked="true"],
+        QPushButton#icon_button[linked="true"]:disabled {{
+            background: {DONE_COLOR_STR};
+        }}
+        QPushButton#icon_button[unavailable="true"] {{
+            background: {DISABLED_COLOR_STR};
+            border-color: {DISABLED_BORDER_COLOR_STR};
+        }}
         QPushButton#icon_button:checked {{
             background: {ACTIVE_COLOR_STR};
             border-color: {ACTIVE_COLOR_STR};

@@ -1,5 +1,6 @@
 """Tests of the main window and its panels (HLFR-00001, HLFR-00002)."""
 
+import os
 import unittest
 from unittest import mock
 
@@ -17,8 +18,8 @@ class MainWindowTest(unittest.TestCase):
         Outputs: none.
         """
         self.application = get_qt_application()
-        import main
-        self.app = main.App()
+        import app
+        self.app = app.App()
         self.window = self.app.main_window
         self.controller = self.app.session_controller
         self.controller.view = mock.Mock()
@@ -46,40 +47,75 @@ class MainWindowTest(unittest.TestCase):
         return QRect(widget.mapTo(self.window, QPoint(0, 0)), widget.size())
 
     @covers("LLFR-00001", "LLFR-00002")
-    def test_the_three_panels_are_in_their_places(self) -> None:
+    def test_the_panels_are_in_their_places(self) -> None:
         """Top panel across the window; the others side by side below.
 
         Inputs: none.
         Outputs: none.
         """
-        for width_i, height_i in ((1200, 760), (860, 520), (1700, 1000)):
+        for width_i, height_i in ((1200, 760), (1120, 520), (1700, 1000)):
             with self.subTest(width=width_i):
                 self.window.resize(width_i, height_i)
                 self.application.processEvents()
                 top = self.place_of(self.window.top_panel)
                 left = self.place_of(self.window.filtering_panel)
-                right = self.place_of(self.window.analysis_panel)
+                middle = self.place_of(self.window.analysis_panel)
+                third = self.place_of(self.window.execute_panel)
+                right = self.place_of(self.window.documentation_panel)
                 self.assertEqual(top.left(), left.left())
                 self.assertEqual(top.right(), right.right())
                 self.assertGreater(top.width(), width_i - 40)
                 self.assertLess(top.bottom(), left.top())
-                self.assertLess(left.right(), right.left())
-                self.assertEqual((left.top(), left.bottom()),
-                                 (right.top(), right.bottom()))
+                self.assertLess(left.right(), middle.left())
+                self.assertLess(middle.right(), third.left())
+                self.assertLess(third.right(), right.left())
+                for panel in (middle, third, right):
+                    self.assertEqual((left.top(), left.bottom()),
+                                     (panel.top(), panel.bottom()))
                 self.assertGreater(left.bottom(), height_i - 40)
 
-    @covers("LLFR-00170")
-    def test_the_filtering_panel_starts_with_30_percent(self) -> None:
-        """The widths follow the share, also when the window grows.
+    @covers("LLFR-00392")
+    def test_the_documentation_panel(self) -> None:
+        """Its title is at its top.
 
         Inputs: none.
         Outputs: none.
         """
-        for width_i in (1200, 1800):
+        panel = self.window.documentation_panel
+        self.assertEqual(panel.title_label.text(), "Documentation")
+        self.assertIs(panel.layout().itemAt(0).widget(), panel.title_label)
+
+    @covers("LLFR-00170")
+    def test_the_widths_at_the_start(self) -> None:
+        """20, 28, 34 and 18%, also when the window grows.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for width_i in (1405, 1800):
             self.window.resize(width_i, 800)
             self.application.processEvents()
-            left_i, right_i = self.window.side_splitter.sizes()
-            self.assertAlmostEqual(left_i / (left_i + right_i), 0.3, 2)
+            size_list = self.window.side_splitter.sizes()
+            for size_i, part_f in zip(size_list, (
+                    0.2, 0.28, 0.34, 0.18)):
+                self.assertAlmostEqual(size_i, part_f * sum(size_list),
+                                       delta=3)
+
+    @covers("LLFR-00303")
+    def test_the_linked_matlab_button_is_green(self) -> None:
+        """Only while the MATLAB is linked.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from view import theme
+        top_panel = self.window.top_panel
+        for is_linked_b in (True, False):
+            top_panel.show_matlab(None, is_linked_b)
+            image = top_panel.matlab_button.grab().toImage()
+            color_str = image.pixelColor(image.width() // 2,
+                                         image.height() // 8).name()
+            self.assertEqual(color_str == theme.DONE_COLOR_STR, is_linked_b)
 
     @covers("LLFR-00171")
     def test_the_blue_line_of_the_border(self) -> None:
@@ -88,10 +124,21 @@ class MainWindowTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
+        for border_i in (1, 2):
+            with self.subTest(border=border_i):
+                self.check_border(border_i)
+
+    def check_border(self, border_i: int) -> None:
+        """Hover, drag and leave one border.
+
+        Inputs:
+            border_i: its number in the splitter, from 1.
+        Outputs: none.
+        """
         from PyQt6.QtCore import QEvent, QPoint, Qt
         from PyQt6.QtTest import QTest
         from view import theme
-        handle = self.window.side_splitter.handle(1)
+        handle = self.window.side_splitter.handle(border_i)
 
         def is_blue(y_i: int) -> bool:
             """Look at the middle of the border.
@@ -118,20 +165,22 @@ class MainWindowTest(unittest.TestCase):
         self.assertFalse(is_blue(last_i))
 
     @covers("LLFR-00003")
-    def test_the_analysis_panel_shows_only_its_title(self) -> None:
-        """The title is the only widget of the analysis panel.
+    def test_the_analysis_panel_has_its_title_at_the_top(self) -> None:
+        """The title is above everything else in the analysis panel.
 
         Inputs: none.
         Outputs: none.
         """
-        from PyQt6.QtWidgets import QWidget
         panel = self.window.analysis_panel
-        self.assertEqual(panel.findChildren(QWidget), [panel.title_label])
+        panel.grab()  # places the widgets
         self.assertEqual(panel.title_label.text(), "Analysis")
+        self.assertIs(panel.layout().itemAt(0).widget(), panel.title_label)
+        self.assertEqual(panel.title_label.y(), panel.contentsRect().top()
+                         + panel.layout().contentsMargins().top())
 
     @covers("LLFR-00004", "LLFR-00005", "LLFR-00138", "LLFR-00139",
-            "LLFR-00140")
-    def test_the_buttons_are_in_two_ordered_groups(self) -> None:
+            "LLFR-00140", "LLFR-00239", "LLFR-00718")
+    def test_the_buttons_are_in_four_ordered_groups(self) -> None:
         """The buttons follow their order, with a gap between the groups.
 
         Inputs: none.
@@ -142,15 +191,88 @@ class MainWindowTest(unittest.TestCase):
             self.window.top_panel.findChildren(QPushButton),
             key=lambda button: button.x())
         self.assertEqual([button.accessibleName() for button in button_list],
-                         ["New", "Save", "Open", "Index", "Envelope filter",
-                          "Criteria table"])
+                         ["New session", "Save session",
+                          "Open saved session", "Index", "Envelope filter",
+                          "Summary table definition",
+                          "Custom analysis and criteria", "Play", "Pause",
+                          "Cancel", "MATLAB", "Information"])
         gap_list = [right.x() - left.geometry().right() - 1
                     for left, right in zip(button_list, button_list[1:])]
-        self.assertEqual(gap_list, [0, 0, 16, 0, 0])
+        self.assertEqual(gap_list, [0, 0, 16, 0, 0, 0, 16, 0, 0, 0, 16])
         for button in button_list:
             self.assertEqual(button.text(), "")
             self.assertFalse(button.icon().isNull())
             self.assertIn(button.accessibleName(), button.toolTip())
+
+    @covers("LLFR-00254", "LLFR-00140")
+    def test_the_groups_have_the_corners_of_the_panels(self) -> None:
+        """The outer corners are as round, and the inner ones are square.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        top_panel = self.window.top_panel
+        radius_i = corner_width(self.window.filtering_panel)
+        self.assertGreater(radius_i, 4)
+        self.assertEqual(corner_width(self.window.analysis_panel), radius_i)
+        for button, left_i, right_i in (
+                (top_panel.new_button, radius_i, 0),
+                (top_panel.save_button, 0, 0),
+                (top_panel.open_button, 0, radius_i),
+                (top_panel.index_button, radius_i, 0),
+                (top_panel.matlab_button, 0, radius_i),
+                (top_panel.information_button, radius_i, radius_i)):
+            with self.subTest(button=button.accessibleName()):
+                self.assertEqual(corner_width(button), left_i)
+                self.assertEqual(corner_width(button, True), right_i)
+
+    @covers("LLFR-00254")
+    def test_every_window_has_the_same_corners(self) -> None:
+        """The panels, lists, tables and buttons are all as round.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtWidgets import (
+            QFrame, QListWidget, QPushButton, QTableWidget)
+        from view.custom_analysis_window import CustomAnalysisWindow
+        from view.definition_window import DefinitionWindow
+        from view.envelope_window import EnvelopeWindow
+        from view.index_window import IndexWindow
+        envelope_window = EnvelopeWindow(self.window)
+        self.addCleanup(envelope_window.close_without_question)
+        index_window = IndexWindow(self.window)
+        self.addCleanup(index_window.close)
+        definition_window = DefinitionWindow(self.window)
+        self.addCleanup(definition_window.close_without_question)
+        custom_window = CustomAnalysisWindow(self.window)
+        self.addCleanup(custom_window.close_without_question)
+        radius_i = corner_width(self.window.filtering_panel)
+        for window in (self.window, envelope_window, index_window,
+                       definition_window, custom_window):
+            window.show()
+            self.application.processEvents()
+            widget_list = [
+                widget for widget in window.findChildren(
+                    (QPushButton, QListWidget, QTableWidget))
+                + [frame for frame in window.findChildren(QFrame)
+                   if frame.objectName().endswith("_panel")]
+                if widget.isVisible() and widget.window() is window
+                and widget.property("segment") is None
+                and widget.objectName() not in ("number_button",
+                                                "top_panel")]
+            self.assertGreater(len(widget_list), 2)
+            for widget in widget_list:
+                with self.subTest(widget=type(widget).__name__,
+                                  name=widget.accessibleName()):
+                    self.assertEqual(corner_width(widget), radius_i)
+                    self.assertEqual(corner_width(widget, True), radius_i)
+        # The grey header follows the corners of its table.
+        table = envelope_window.limits_table
+        image = table.grab().toImage()
+        header_color = image.pixelColor(table.width() // 2, 4)
+        for x_i in (1, table.width() - 2):
+            self.assertNotEqual(image.pixelColor(x_i, 1), header_color)
 
     @covers("LLFR-00145", "LLFR-00189")
     def test_the_top_panel_has_bigger_buttons(self) -> None:
@@ -166,7 +288,7 @@ class MainWindowTest(unittest.TestCase):
         filtering_panel = self.window.filtering_panel
         for button, size_i, icon_size_i in (
                 (top_panel.new_button, 36, 24),
-                (top_panel.criteria_table_button, 36, 24),
+                (top_panel.summary_table_button, 36, 24),
                 (envelope_window.save_button, 36, 24),
                 (filtering_panel.folder_button, 30, 20),
                 (filtering_panel.add_button, 30, 20),
@@ -175,7 +297,7 @@ class MainWindowTest(unittest.TestCase):
                              (size_i, size_i))
             self.assertEqual(button.iconSize().width(), icon_size_i)
 
-    @covers("LLFR-00188")
+    @covers("LLFR-00188", "LLFR-00595")
     def test_the_pencil_of_the_creation_buttons(self) -> None:
         """Only these icons have it, blue unless the button is disabled.
 
@@ -206,8 +328,15 @@ class MainWindowTest(unittest.TestCase):
 
         panel = self.window.top_panel
         modes, states = QIcon.Mode, QIcon.State
+        right_list = [max(blue_places(button, modes.Normal, states.Off))[0]
+                      for button in (panel.index_button,
+                                     panel.envelope_filter_button,
+                                     panel.summary_table_button,
+                                     panel.custom_analysis_button)]
+        self.assertGreater(right_list[-1], max(right_list[:-1]))
         for button in (panel.index_button, panel.envelope_filter_button,
-                       panel.criteria_table_button):
+                       panel.summary_table_button,
+                       panel.custom_analysis_button):
             for state in (states.Off, states.On):
                 place_list = blue_places(button, modes.Normal, state)
                 self.assertGreater(len(place_list), 20)
@@ -244,17 +373,6 @@ class MainWindowTest(unittest.TestCase):
         QTest.qWait(400)
         self.assertFalse(panel.index_button.isChecked())
 
-    @covers("LLFR-00094")
-    def test_the_criteria_table_button_is_disabled(self) -> None:
-        """The button is disabled and its tip says why.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        button = self.window.top_panel.criteria_table_button
-        self.assertFalse(button.isEnabled())
-        self.assertIn("isn't available yet", button.toolTip())
-
     @covers("LLFR-00006", "LLFR-00007", "LLFR-00008")
     def test_the_session_buttons_run_the_controller(self) -> None:
         """Each session button asks the question of its action.
@@ -276,20 +394,25 @@ class MainWindowTest(unittest.TestCase):
         panel.new_button.click()
         self.assertEqual(self.controller.session, Session())
 
-    @covers("LLFR-00011")
-    def test_closing_asks_about_unsaved_changes(self) -> None:
-        """Cancel keeps the window open and Discard closes it.
+    @covers("LLFR-00518", "LLFR-00522")
+    def test_closing_saves_the_session(self) -> None:
+        """The next start offers the same session, without a question.
 
         Inputs: none.
         Outputs: none.
         """
-        from model.session import FilterChoice, Session
-        self.controller.change_session(Session(FilterChoice("/models")))
-        self.controller.view.ask_unsaved_changes.return_value = "cancel"
-        self.assertFalse(self.window.close())
-        self.assertTrue(self.window.isVisible())
-        self.controller.view.ask_unsaved_changes.return_value = "discard"
+        import app
+        from model.session import Session
+        session = Session(output_folder_path_str=os.path.dirname(
+            os.path.abspath(__file__)))
+        self.controller.change_session(session)
         self.assertTrue(self.window.close())
+        self.controller.view.ask_unsaved_changes.assert_not_called()
+        controller = app.App().session_controller
+        controller.view = mock.Mock()
+        controller.view.ask_last_session.return_value = True
+        controller.reopen_last_session()
+        self.assertEqual(controller.session, session)
 
 
 @requires_qt
@@ -305,6 +428,37 @@ class SessionDialogsTest(unittest.TestCase):
         self.application = get_qt_application()
         from view.session_dialogs import SessionDialogs
         self.dialogs = SessionDialogs(None)
+
+    @covers("LLFR-00521", "LLFR-00522")
+    def test_the_question_about_the_last_session(self) -> None:
+        """Reopen is the default, and Esc starts an empty session.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import QTimer
+        from PyQt6.QtWidgets import QApplication
+        text_list = []
+
+        def answer(button_i: int) -> None:
+            """Answer the question that is open.
+
+            Inputs:
+                button_i: 0 for the default button, 1 for the Esc key.
+            Outputs: none.
+            """
+            message_box = QApplication.activeModalWidget()
+            text_list.append(message_box.informativeText())
+            if button_i:
+                message_box.reject()
+            else:
+                message_box.defaultButton().click()
+
+        for button_i, path_str in enumerate(("/x/vs.plat", "")):
+            QTimer.singleShot(0, lambda number_i=button_i: answer(number_i))
+            self.assertIs(self.dialogs.ask_last_session(path_str),
+                          button_i == 0)
+        self.assertIn('"vs.plat"', text_list[0])
 
     @covers("LLFR-00011")
     def test_the_answers_to_the_unsaved_changes(self) -> None:
@@ -370,6 +524,20 @@ class SessionDialogsTest(unittest.TestCase):
             self.dialogs.show_file_problem("/files/a.plat", "No space left.")
         self.assertIn("a.plat", text_list[0])
         self.assertEqual(text_list[1], "No space left.")
+
+
+def corner_width(widget, is_right_b: bool = False) -> int:
+    """Measure where the straight top border of a widget starts.
+
+    Inputs:
+        widget: a button, a list, a table or a panel.
+        is_right_b: True to measure from its right side.
+    Outputs: the distance from the side, in pixels.
+    """
+    image = widget.grab().toImage().mirrored(is_right_b, False)
+    border_color = image.pixelColor(image.width() // 2, 0)
+    return next(x_i for x_i in range(image.width())
+                if image.pixelColor(x_i, 0) == border_color)
 
 
 if __name__ == "__main__":

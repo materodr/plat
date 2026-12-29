@@ -1,4 +1,4 @@
-"""The last folder of each kind of file dialog, kept between launches.
+"""What the app keeps between launches: last folders and last session.
 
 The folders are in the settings that the operating system keeps for the
 app and its user. An operation is named by the title of its dialog.
@@ -6,7 +6,7 @@ app and its user. An operation is named by the title of its dialog.
 
 import os
 
-from PyQt6.QtCore import QSettings
+from PyQt6.QtCore import QSettings, QStandardPaths
 
 APP_NAME_STR = "plat"
 FOLDER_GROUP_STR = "last_folders/"
@@ -22,6 +22,18 @@ def open_settings() -> QSettings:
         change those of the user.
     """
     return QSettings(APP_NAME_STR, APP_NAME_STR)
+
+
+def last_session_path() -> str:
+    """Return the file of the automatic save (LLFR-00519).
+
+    Inputs: none.
+    Outputs: its path. Tests replace this function, so they never change
+        the last session of the user.
+    """
+    return os.path.join(QStandardPaths.writableLocation(
+        QStandardPaths.StandardLocation.GenericDataLocation),
+        APP_NAME_STR, "last_session.json")
 
 
 def own_last_folder(operation_str: str) -> str:

@@ -3,9 +3,10 @@
 import html
 import os
 
-from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtCore import QPoint, QSize, Qt
 from PyQt6.QtGui import QResizeEvent
-from PyQt6.QtWidgets import QFrame, QLabel, QPushButton, QSizePolicy
+from PyQt6.QtWidgets import (
+    QAbstractItemView, QFrame, QLabel, QMenu, QPushButton, QSizePolicy)
 
 from view import theme
 from view.file_dialogs import FileDialogs
@@ -25,6 +26,8 @@ class ElidedLabel(QLabel):
     Attributes:
         path_str: the path of the file or folder shown, or "".
         full_text_str: the whole text that the user reads.
+        open_path: a function of the path that a click on the name calls
+            instead, or None (LLFR-00442).
     """
 
     def __init__(self, text_str: str = "") -> None:
@@ -36,8 +39,9 @@ class ElidedLabel(QLabel):
         """
         super().__init__()
         self.path_str = ""
+        self.open_path = None
         self.setTextFormat(Qt.TextFormat.RichText)
-        self.linkActivated.connect(lambda _: self.show_place())
+        self.linkActivated.connect(lambda _: self.follow_link())
         # LLFR-00168: the name ends where the button beside it ends.
         self.setAlignment(Qt.AlignmentFlag.AlignLeft
                           | Qt.AlignmentFlag.AlignBottom)
@@ -95,6 +99,17 @@ class ElidedLabel(QLabel):
             self.width() - metrics.horizontalAdvance(detail_str))
         self.setText(f"<a href='show'>{file_name_html(name_str)}</a>"
                      + html.escape(detail_str))
+
+    def follow_link(self) -> None:
+        """Do what a click on the name does (LLFR-00179, LLFR-00442).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        if self.open_path is None:
+            self.show_place()
+        else:
+            self.open_path(self.path_str)
 
     def show_place(self) -> None:
         """Open the folder in the file manager (LLFR-00179).
@@ -193,3 +208,65 @@ def thin_line() -> QFrame:
     line.setObjectName("thin_line")
     line.setFixedHeight(1)
     return line
+
+
+def add_remove_menu(list_view: QAbstractItemView, remove, remove_all,
+                    is_selected=lambda item: item.isSelected(),
+                    more_actions=lambda item: (),
+                    remove_text=lambda item: "Remove") -> None:
+    """Let the right button remove lines of a list (LLFR-00283).
+
+    Inputs:
+        list_view: a QListWidget or a QTreeWidget.
+        remove: a function without inputs, which removes the selected
+            lines.
+        remove_all: a function without inputs, which removes all the
+            lines (LLFR-00578).
+        is_selected: tells whether a line counts as selected.
+        more_actions: gives, for the line under the mouse, tuples (text,
+            function without inputs), shown above it (LLFR-00394).
+        remove_text: gives the text of the option for that line
+            (LLFR-00402).
+    Outputs: none.
+    """
+    def open_menu(position: QPoint) -> None:
+        """Open the menu at the mouse (LLFR-00283).
+
+        Inputs:
+            position: the place of the click in the list.
+        Outputs: none.
+        """
+        menu = remove_menu(list_view, position, remove, remove_all,
+                           is_selected, more_actions, remove_text)
+        if menu is not None:
+            menu.popup(list_view.viewport().mapToGlobal(position))
+
+    list_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+    list_view.customContextMenuRequested.connect(open_menu)
+
+
+def remove_menu(list_view: QAbstractItemView, position: QPoint, remove,
+                remove_all, is_selected, more_actions=lambda item: (),
+                remove_text=lambda item: "Remove"):
+    """Create the menu of the line under the mouse (LLFR-00283).
+
+    Inputs:
+        list_view, remove, remove_all, is_selected, more_actions,
+            remove_text: see add_remove_menu.
+        position: the place of the click in the list.
+    Outputs: the QMenu, or None when there is no line there.
+    """
+    item = list_view.itemAt(position)
+    if item is None:
+        return None
+    if not is_selected(item):
+        # LLFR-00284: the menu is about the line that was clicked.
+        list_view.clearSelection()
+        item.setSelected(True)
+    menu = QMenu(list_view)
+    menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    for text_str, action in more_actions(item):
+        menu.addAction(text_str, action)
+    menu.addAction(remove_text(item), remove)
+    menu.addAction("Remove all", remove_all)
+    return menu
