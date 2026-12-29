@@ -3943,6 +3943,27 @@ The splash screen must close when the main window appears.
 
 *Parent: HLFR-00230*
 
+### LLFR-00734 Libraries that the start doesn't need
+The app must open its main window without loading the libraries of the files, of the plots and of the documents.
+
+Note: They are SciPy, matplotlib, Pillow, reportlab, python-docx and openpyxl. Loading them takes longer than all the rest of the start.
+
+*Parent: HLFR-00230*
+
+### LLFR-00735 Libraries loaded in the background
+After its main window opens, the app must load the libraries of LLFR-00734 in the background.
+
+Note: The first file, plot or document then doesn't wait for them.
+
+*Parent: HLFR-00230*
+
+### LLFR-00736 List of fonts kept
+The executables must keep the list of fonts of matplotlib between launches, in the folder of the data of the app.
+
+Note: PyInstaller gives matplotlib a new folder at each launch, and matplotlib then searches all the fonts of the computer again, which took 12 seconds.
+
+*Parent: HLFR-00230*
+
 ### LLFR-00731 Missing image
 When an image of the icon or of the splash screen can't be read, the app must start without it.
 

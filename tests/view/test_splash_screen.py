@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -88,7 +89,8 @@ class SplashScreenTest(unittest.TestCase):
                                 (0.5, 1.02)):
                 self.assertFalse(is_filled(*point_tuple), point_tuple)
 
-    @covers("HLFR-00230", "LLFR-00728", "LLFR-00729", "LLFR-00730")
+    @covers("HLFR-00230", "LLFR-00728", "LLFR-00729", "LLFR-00730",
+            "LLFR-00735")
     def test_the_start_of_the_app(self) -> None:
         """The splash screen is there until the main window appears.
 
@@ -97,6 +99,7 @@ class SplashScreenTest(unittest.TestCase):
         """
         import app
         import main
+        from model import library_warm_up
         from view.splash_screen import SplashScreen
         event_list = []
         window = mock.Mock()
@@ -131,7 +134,7 @@ class SplashScreenTest(unittest.TestCase):
         with mock.patch.object(main, "QApplication",
                                return_value=application), \
                 mock.patch.object(main, "SplashScreen", FollowedScreen), \
-                mock.patch.object(main, "QTimer"), \
+                mock.patch.object(main, "QTimer") as timer, \
                 mock.patch.object(app, "App", side_effect=lambda: (
                     event_list.append("load"), window)[1]), \
                 mock.patch("view.system_panels.load_panels_soon"):
@@ -139,6 +142,9 @@ class SplashScreenTest(unittest.TestCase):
         self.assertEqual(event_list, [("splash screen", True, 640, 360),
                                       "load", "main window", "closed"])
         self.assertFalse(icon_list[0].isNull())
+        # LLFR-00735: only after the window.
+        self.assertIn(library_warm_up.start_loading, [
+            call.args[1] for call in timer.singleShot.call_args_list])
 
     @covers("LLFR-00729")
     def test_the_entry_point_loads_fast(self) -> None:
@@ -156,6 +162,71 @@ class SplashScreenTest(unittest.TestCase):
              "if name in sys.modules])"],
             capture_output=True, text=True, check=True)
         self.assertEqual(result.stdout.strip(), "[]")
+
+    @covers("LLFR-00734")
+    def test_the_window_opens_without_the_slow_libraries(self) -> None:
+        """The whole app is there before any of them is loaded.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        import main
+        folder_str = os.path.dirname(main.__file__)
+        result = subprocess.run(
+            [sys.executable, "-c", "import sys; sys.path.insert(0, "
+             f"{folder_str!r}); from PyQt6.QtWidgets import QApplication; "
+             "application = QApplication([]); import app; "
+             "window = app.App().main_window; window.show(); "
+             "print([name for name in ('scipy.io', 'scipy.linalg', "
+             "'scipy.optimize', 'matplotlib', 'PIL', 'reportlab', 'docx', "
+             "'openpyxl') if name in sys.modules])"],
+            capture_output=True, text=True, check=True,
+            env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+        self.assertEqual(result.stdout.strip(), "[]")
+
+    @covers("LLFR-00735")
+    def test_the_libraries_are_loaded_after_the_window(self) -> None:
+        """A thread that doesn't keep the app open loads them.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from model import library_warm_up
+        thread = library_warm_up.start_loading()
+        self.assertTrue(thread.daemon)
+        thread.join(60)
+        for name_str in ("scipy.io", "scipy.linalg", "scipy.optimize",
+                         "matplotlib.figure", "PIL.Image", "reportlab",
+                         "docx", "openpyxl"):
+            self.assertIn(name_str, sys.modules)
+        # A library with a problem doesn't show an error here.
+        with mock.patch.dict(sys.modules, {"scipy.io": None}):
+            library_warm_up.load_libraries()
+
+    @covers("LLFR-00736")
+    def test_the_list_of_fonts_is_kept(self) -> None:
+        """Only an executable needs it, and a full disk changes nothing.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from view import last_folders
+        with tempfile.TemporaryDirectory() as folder_str, \
+                mock.patch.dict(os.environ, {"MPLCONFIGDIR": "/x"}), \
+                mock.patch.object(
+                    last_folders, "last_session_path",
+                    lambda: os.path.join(folder_str, "plat", "a.json")):
+            last_folders.keep_plot_fonts()
+            self.assertEqual(os.environ["MPLCONFIGDIR"], "/x")
+            with mock.patch.object(sys, "frozen", True, create=True):
+                with mock.patch.object(last_folders.os, "makedirs",
+                                       side_effect=OSError):
+                    last_folders.keep_plot_fonts()
+                self.assertEqual(os.environ["MPLCONFIGDIR"], "/x")
+                last_folders.keep_plot_fonts()
+            kept_str = os.path.join(folder_str, "plat", "matplotlib")
+            self.assertEqual(os.environ["MPLCONFIGDIR"], kept_str)
+            self.assertTrue(os.path.isdir(kept_str))
 
     @covers("LLFR-00731")
     def test_without_the_images(self) -> None:

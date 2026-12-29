@@ -11,8 +11,7 @@ from model.analysis_manager import (
 from model.criteria import criterion_text
 from model.custom_analysis import read_criteria
 from model.documents import (
-    DocumentContent, DocumentPlot, DocumentSection, introduction_rows,
-    pdf_bytes, word_bytes)
+    DocumentContent, DocumentPlot, DocumentSection, introduction_rows)
 from model.envelope_filter_file import read_envelope_filter
 from model.files import FileProblem, reason_of
 from model.mat_cells import cell_rows
@@ -302,6 +301,8 @@ class DocumentationRun:
             end_str: what file_ends gave for it.
         Outputs: none.
         """
+        # LLFR-00734: its libraries aren't needed to open the app.
+        from model.document_files import pdf_bytes, word_bytes
         type_str = self.document_type()
         path_str = os.path.join(
             self.choice.results_folder_path_str, DOCUMENT_PREFIX_STR

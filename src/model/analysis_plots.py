@@ -8,11 +8,7 @@ import io
 import math
 import threading
 
-import matplotlib
 import numpy as np
-from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.figure import Figure
-from matplotlib.ticker import AutoMinorLocator, LogLocator, MultipleLocator
 
 from model.criteria import (
     ACCEPTABLE_STR, RESULT_TUPLE, SATISFACTORY_STR, UNACCEPTABLE_STR)
@@ -53,6 +49,10 @@ def plot_bytes(draw) -> bytes:
         draw: a function that receives the empty matplotlib Figure.
     Outputs: the content of the file.
     """
+    # LLFR-00734: not needed to open the app.
+    import matplotlib
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
     buffer = io.BytesIO()
     with STYLE_LOCK, matplotlib.rc_context(STYLE_DICT):
         figure = Figure(figsize=FIGURE_SIZE_TUPLE, dpi=RESOLUTION_I,
@@ -111,6 +111,7 @@ def draw_bode(figure, response_list: list, name_str: str,
         result_list: see curve_style.
     Outputs: none.
     """
+    from matplotlib.ticker import LogLocator, MultipleLocator
     gain_axes, phase_axes = figure.subplots(2, 1, sharex=True)
     for place_i, response in enumerate(response_list):
         for axes, value_array in ((gain_axes, response.gain_array),
@@ -162,6 +163,7 @@ def draw_nichols(figure, response_list: list, name_str: str,
         result_list: see curve_style.
     Outputs: none.
     """
+    from matplotlib.ticker import MultipleLocator
     axes = figure.subplots()
     shown_list = [np.array([-180.0])]
     for place_i, response in enumerate(response_list):
@@ -322,6 +324,7 @@ def draw_map(figure, response_list: list, name_str: str,
         result_list: see curve_style.
     Outputs: none.
     """
+    from matplotlib.ticker import AutoMinorLocator
     axes = figure.subplots()
     point_list = [np.zeros(1, dtype=complex)]
     for place_i, response in enumerate(response_list):

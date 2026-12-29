@@ -5,6 +5,7 @@ app and its user. An operation is named by the title of its dialog.
 """
 
 import os
+import sys
 
 from PyQt6.QtCore import QSettings, QStandardPaths
 
@@ -34,6 +35,26 @@ def last_session_path() -> str:
     return os.path.join(QStandardPaths.writableLocation(
         QStandardPaths.StandardLocation.GenericDataLocation),
         APP_NAME_STR, "last_session.json")
+
+
+def keep_plot_fonts() -> None:
+    """Keep the list of fonts of the plots between launches (LLFR-00736).
+
+    Inputs: none.
+    Outputs: none. An executable of PyInstaller gives matplotlib a new
+        folder at each launch, so it would search all the fonts of the
+        computer again, which takes many seconds.
+    """
+    if not getattr(sys, "frozen", False):
+        return
+    folder_str = os.path.join(os.path.dirname(last_session_path()),
+                              "matplotlib")
+    try:
+        os.makedirs(folder_str, exist_ok=True)
+    except OSError:
+        # The plots are the same without it.
+        return
+    os.environ["MPLCONFIGDIR"] = folder_str
 
 
 def own_last_folder(operation_str: str) -> str:

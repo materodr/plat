@@ -9,8 +9,7 @@ import functools
 import math
 
 import numpy as np
-import scipy.linalg
-import scipy.optimize
+import scipy
 
 # LLFR-00373: the number of samples of every response.
 SAMPLE_COUNT_I = 2001
