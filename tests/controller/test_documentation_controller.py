@@ -127,10 +127,10 @@ class GenerationTest(unittest.TestCase):
         self.assertNotEqual(self.execution.busy_reason(), "")
         self.run_task()
         self.assertEqual((self.state().done_i, self.state().total_i,
-                          self.state().case_str), (0, 2, "Index_1"))
+                          self.state().case_str), (0, 2, "a_Index_1"))
         self.run_task()
         self.assertEqual((self.state().done_i, self.state().case_str),
-                         (1, "Index_2"))
+                         (1, "a_Index_2"))
         self.assertEqual(self.documents(), [])
         self.run_all()
         self.assertEqual(self.documents(), ["Documentation", "SummaryTable"])
@@ -181,6 +181,37 @@ class GenerationTest(unittest.TestCase):
         self.run_all()
         self.assertEqual(self.documents(), ["Documentation"])
 
+    @covers("LLFR-00694")
+    def test_the_warnings_about_missing_results(self) -> None:
+        """They name the cases and what to do in the execute panel.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.choose_folder()
+        self.controller.change_choice(creates_tables_b=True)
+        for start_str, text_list, document_list in (
+                ("BL_", ["a_Index_2: 1 of 1 missing", "Save PNG files",
+                         "play button of the execute panel"],
+                 ["SummaryTable"]),
+                ("PartialKPIMatrix_", ["a_Index_2", "no partial KPI matrix",
+                                       "play button of the execute panel"],
+                 [])):
+            folder_str = os.path.join(self.root_str, "a_Index_2")
+            for name_str in os.listdir(folder_str):
+                if name_str.startswith(start_str):
+                    os.unlink(os.path.join(folder_str, name_str))
+            self.controller.start_generation()
+            self.run_all()
+            for text_str in text_list:
+                self.assertIn(text_str,
+                              self.view.show_problem.call_args[0][1])
+            self.assertEqual(self.documents(), document_list)
+            for path_str in self.state().created_tuple:
+                os.unlink(path_str)
+        self.assertEqual(self.view.show_problem.call_args[0][0],
+                         "The documentation wasn't created")
+
     @covers("LLFR-00475", "LLFR-00477", "LLFR-00468")
     def test_the_messages(self) -> None:
         """The cases left out, the variables and a folder without results.
@@ -195,16 +226,16 @@ class GenerationTest(unittest.TestCase):
         self.view.ask_definition.return_value = definition_str
         self.controller.choose_definition()
         self.controller.change_choice(creates_tables_b=True)
-        folder_str = os.path.join(self.root_str, "Index_2")
+        folder_str = os.path.join(self.root_str, "a_Index_2")
         for name_str in os.listdir(folder_str):
             if name_str.startswith("Siso"):
                 os.unlink(os.path.join(folder_str, name_str))
         self.controller.start_generation()
         self.run_all()
         text_str = self.view.show_problem.call_args[0][1]
-        self.assertIn("Index_2 was left out", text_str)
-        self.assertIn("Index_1", text_str)
-        self.assertEqual(text_str.count("Index_1: mach"), 1)
+        self.assertIn("a_Index_2 was left out", text_str)
+        self.assertIn("a_Index_1", text_str)
+        self.assertEqual(text_str.count("a_Index_1: mach"), 1)
         self.assertEqual(self.documents(), ["Documentation"])
         with tempfile.TemporaryDirectory() as empty_str:
             self.view.ask_results_folder.return_value = empty_str

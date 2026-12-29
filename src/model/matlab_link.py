@@ -19,10 +19,13 @@ import time
 
 from model.analysis import TYPE_ANALYSIS_DICT, SisoModel
 from model.files import FileProblem, write_file
+from model.mat_cells import mat_file_bytes
 from model.matlab_program import WINDOWS_SYSTEM_STR, MatlabProgram
 from model.matlab_server_code import (
     ALIVE_FILE_STR, ALIVE_LIMIT_S, ANSWER_FILE_STR, MATRIX_FILE_STR,
-    READY_FILE_STR, REQUEST_FILE_STR, SERVER_CODE_STR, SERVER_NAME_STR)
+    READY_FILE_STR, REQUEST_FILE_STR, SERVER_CODE_STR, SERVER_NAME_STR,
+    SUBINDEX_FILE_STR)
+from model.model_index import SUBINDEX_NAME_STR
 
 START_LIMIT_S = 180.0
 ANSWER_LIMIT_S = 120.0
@@ -74,19 +77,38 @@ class MatlabLink:
                                    ANSWER_LIMIT_S)
         return checked_models(answer_dict["names"], answer_dict["types"])
 
+    def read_information(self, manager_path_str: str) -> tuple:
+        """Read the versions that a manager has now (HLFR-00215).
+
+        Inputs:
+            manager_path_str: the path of the manager file.
+        Outputs: tuples (name, value), or () when it has no method
+            get_information (LLFR-00680). Raises as read_siso_models.
+        """
+        with self.request_lock:
+            answer_dict = self.ask({"manager": manager_path_str,
+                                    "reads_information": True},
+                                   ANSWER_LIMIT_S)
+        return tuple(zip(answer_dict["names"], answer_dict["values"]))
+
     def create_siso_matrix(self, part, model_path_list: list,
-                           path_str: str) -> None:
+                           subindex_list: list, path_str: str) -> None:
         """Create a SISO matrix file (LLFR-00311, LLFR-00313).
 
         Inputs:
             part: the MatrixPart with the manager and the SISO systems.
             model_path_list: the paths of the linear models.
+            subindex_list: the rows of the subindex (HLFR-00213).
             path_str: the path of the file. Its folder is created.
         Outputs: none. Raises MatlabProblem when MATLAB can't be started,
             FileProblem when the manager fails (LLFR-00306) and OSError
             when the file can't be written.
         """
         with self.request_lock:
+            self.start()
+            # MATLAB copies it to the file with the exact values.
+            write_file(self.path_of(SUBINDEX_FILE_STR), mat_file_bytes(
+                {SUBINDEX_NAME_STR: subindex_list}))
             # No limit: only the user knows how long is too long.
             self.ask({"manager": part.manager_path_str,
                       "models": model_path_list,

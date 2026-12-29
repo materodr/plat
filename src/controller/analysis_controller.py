@@ -6,15 +6,19 @@ functions that AnalysisController lists.
 
 import dataclasses
 import functools
+import os
 
 from controller.matlab_controller import MatlabController
 from controller.session_controller import (
-    DISCARD_ANSWER_STR, SAVE_ANSWER_STR, SessionController)
+    DISCARD_ANSWER_STR, SAVE_ANSWER_STR, SessionController, tell_left_out)
 from model.analysis import (
     AnalysisElement, AnalysisState, add_elements, available_elements)
+from model.custom_analysis import find_definition, read_custom_analyses
 from model.files import FileProblem, reason_of
 from model.matlab_link import MatlabProblem, check_class_file
-from model.session import Session, manager_paths, with_cases
+from model.order import place_positions
+from model.session import (
+    Session, custom_paths, manager_paths, with_cases, with_one_manager)
 from model.session_file import (
     has_removed_analysis, read_analysis_set, write_analysis_set)
 
@@ -31,8 +35,8 @@ class AnalysisController:
         matlab_controller: gives the MATLAB that reads the managers.
         view: an object with these functions, whose paths are "" when the
             user cancels:
-            ask_manager(), ask_set_to_save(path_str) and
-            ask_set_to_open() -> a path;
+            ask_manager(), ask_custom_file(), ask_set_to_save(path_str)
+            and ask_set_to_open() -> a path;
             ask_unsaved_set() -> an answer of session_controller;
             show_file_problem(path_str, reason_str) and
             show_problem(title_str, text_str) -> none;
@@ -63,6 +67,8 @@ class AnalysisController:
         self.view = view
         self.siso_model_dict = {}
         self.problem_dict = {}
+        # The custom analyses of each file, or None when it can't be used.
+        self.custom_dict = {}
         self.chosen_path_str = ""
         self.analysis_set_path_str = ""
         self.reading_path_str = ""
@@ -101,7 +107,9 @@ class AnalysisController:
             self.replaced_count_i = self.session_controller.replaced_count_i
             self.analysis_set_path_str = ""
             self.chosen_path_str = ""
+            self.custom_dict = {}
             self.read_all_again()
+            self.tell_custom_problems()
             return
         self.read_next()
         self.show()
@@ -138,7 +146,9 @@ class AnalysisController:
             loading_path_str, is_waiting_b and not has_matlab_b,
             session.analysis_set_tuple,
             frozenset(element for element in session.analysis_set_tuple
-                      if self.is_unavailable(element))))
+                      if self.is_unavailable(element)),
+            session.custom_path_str,
+            self.custom_analyses(session.custom_path_str)))
 
     def is_unavailable(self, element: AnalysisElement) -> bool:
         """Tell whether an element can't be used.
@@ -146,14 +156,91 @@ class AnalysisController:
         Inputs:
             element: an element of the analysis set.
         Outputs: True when its manager can't be used (LLFR-00234) or was
-            read and lacks its SISO system (LLFR-00220).
+            read and lacks its SISO system (LLFR-00220), or when its
+            custom analysis file lacks it (LLFR-00549).
         """
         path_str = element.manager_path_str
+        try:
+            find_definition(element,
+                            self.custom_analyses(element.custom_path_str))
+        except FileProblem:
+            return True
         return path_str in self.problem_dict or (
             path_str in self.siso_model_dict
             and element.siso_name_str not in [
                 siso_model.name_str
                 for siso_model in self.siso_model_dict[path_str]])
+
+    # The custom analyses
+
+    def custom_analyses(self, path_str: str) -> tuple:
+        """Return the custom analyses of a file (LLFR-00545).
+
+        Inputs:
+            path_str: the path of the file, or "".
+        Outputs: its AnalysisDefinition objects; empty without a file and
+            when it can't be used.
+        """
+        if path_str and path_str not in self.custom_dict:
+            try:
+                self.custom_dict[path_str] = read_custom_analyses(path_str)
+            except (OSError, FileProblem):
+                self.custom_dict[path_str] = None
+        return self.custom_dict.get(path_str) or ()
+
+    def choose_custom_file(self) -> None:
+        """Let the user choose the custom analysis file (HLFR-00176).
+
+        Inputs: none.
+        Outputs: none. An invalid file changes nothing (LLFR-00541), and
+            the analysis set stays (LLFR-00568).
+        """
+        path_str = self.view.ask_custom_file()
+        if not path_str:
+            return
+        try:
+            self.custom_dict[path_str] = read_custom_analyses(path_str)
+        except (OSError, FileProblem) as error:
+            self.view.show_file_problem(path_str, reason_of(error))
+            return
+        self.change(custom_path_str=path_str)
+        self.show()
+
+    def remove_custom_file(self) -> None:
+        """Stop using the custom analysis file (LLFR-00567).
+
+        Inputs: none.
+        Outputs: none. The analysis set stays (LLFR-00568).
+        """
+        self.change(custom_path_str="")
+
+    def custom_file_saved(self, path_str: str) -> None:
+        """Use what the creation window saved (LLFR-00562).
+
+        Inputs:
+            path_str: the path of the file.
+        Outputs: none.
+        """
+        real_str = os.path.realpath(path_str)
+        self.custom_dict = {
+            other_str: definition_tuple for other_str, definition_tuple
+            in self.custom_dict.items()
+            if os.path.realpath(other_str) != real_str}
+        self.show()
+
+    def tell_custom_problems(self) -> None:
+        """Say which custom analysis files can't be used (LLFR-00569).
+
+        Inputs: none.
+        Outputs: none. The rest of the session stays.
+        """
+        for path_str in custom_paths(self.session()):
+            try:
+                read_custom_analyses(path_str)
+            except (OSError, FileProblem) as error:
+                self.view.show_file_problem(path_str, reason_of(error))
+
+    # The managers
 
     def choose_manager(self) -> None:
         """Let the user choose the analysis model manager (LLFR-00193).
@@ -164,7 +251,7 @@ class AnalysisController:
             (LLFR-00246).
         """
         path_str = self.view.ask_manager()
-        if not path_str:
+        if not path_str or not self.may_empty_set(path_str):
             return
         if self.matlab_controller.find_matlab() is not None:
             self.chosen_path_str = path_str
@@ -179,7 +266,31 @@ class AnalysisController:
             return
         self.siso_model_dict.pop(path_str, None)
         self.problem_dict.pop(path_str, None)
-        self.change(manager_path_str=path_str)
+        self.use_manager(path_str)
+
+    def may_empty_set(self, path_str: str) -> bool:
+        """Warn before another manager empties the set (HLFR-00212).
+
+        Inputs:
+            path_str: the manager that the user chose.
+        Outputs: True when it can be used. There is no question when the
+            set is empty or has only its analyses (LLFR-00644).
+        """
+        count_i = sum(element.manager_path_str != path_str
+                      for element in self.session().analysis_set_tuple)
+        return not count_i or self.view.ask_empty_set(path_str, count_i)
+
+    def use_manager(self, path_str: str) -> None:
+        """Put the chosen manager in the panel (LLFR-00198).
+
+        Inputs:
+            path_str: its path.
+        Outputs: none. The set loses the analyses of the others, and the
+            cases stay (LLFR-00645).
+        """
+        self.change(manager_path_str=path_str, analysis_set_tuple=tuple(
+            element for element in self.session().analysis_set_tuple
+            if element.manager_path_str == path_str))
 
     def next_path(self) -> str:
         """Return the next manager to read (LLFR-00219).
@@ -248,7 +359,8 @@ class AnalysisController:
             path_str: the path of the manager.
             siso_model_tuple: its SISO systems.
             is_chosen_b: True when the user chose it now.
-        Outputs: none. The analysis set stays (LLFR-00198).
+        Outputs: none. When the user chose it, the set loses the analyses
+            of the others (LLFR-00198).
         """
         self.siso_model_dict[path_str] = siso_model_tuple
         self.problem_dict.pop(path_str, None)
@@ -258,7 +370,7 @@ class AnalysisController:
             in self.problem_dict.items()
             if not isinstance(error, MatlabProblem)}
         if is_chosen_b:
-            self.change(manager_path_str=path_str)
+            self.use_manager(path_str)
         self.remove_unavailable(path_str, siso_model_tuple)
 
     def remove_unavailable(self, path_str: str,
@@ -341,7 +453,7 @@ class AnalysisController:
         session = self.session()
         self.change(analysis_set_tuple=add_elements(
             session.analysis_set_tuple, session.manager_path_str,
-            siso_name_list, analysis_name_list))
+            siso_name_list, analysis_name_list, session.custom_path_str))
 
     def remove_from_set(self, position_list: list) -> None:
         """Remove elements of the analysis set (LLFR-00221).
@@ -354,6 +466,28 @@ class AnalysisController:
             element for position_i, element
             in enumerate(self.session().analysis_set_tuple)
             if position_i not in position_list))
+
+    def place_in_set(self, position_list: list, row_i: int) -> None:
+        """Move elements to another place of the set (LLFR-00649).
+
+        Inputs:
+            position_list: their positions.
+            row_i: the position before which they go, or the number of
+                elements.
+        Outputs: none.
+        """
+        self.change(analysis_set_tuple=tuple(place_positions(
+            self.session().analysis_set_tuple, position_list, row_i)))
+
+    def remove_all(self) -> None:
+        """Empty the analysis set after a question (LLFR-00577).
+
+        Inputs: none.
+        Outputs: none. Nothing changes when the user cancels (LLFR-00579).
+        """
+        count_i = len(self.session().analysis_set_tuple)
+        if count_i and self.view.ask_remove_all("analysis set", count_i):
+            self.remove_from_set(range(count_i))
 
     def save_set(self) -> bool:
         """Save the analysis set to its own file (LLFR-00223).
@@ -417,7 +551,18 @@ class AnalysisController:
         for manager_str in manager_paths(session):
             self.siso_model_dict.pop(manager_str, None)
             self.problem_dict.pop(manager_str, None)
-        self.change(analysis_set_tuple=session.analysis_set_tuple)
+        self.custom_dict = {}
+        # LLFR-00646, LLFR-00647: the panel has the manager of the set.
+        session, left_out_list = with_one_manager(
+            session, self.session().manager_path_str)
+        if session.analysis_set_tuple:
+            self.chosen_path_str = ""
+            self.change(manager_path_str=session.manager_path_str,
+                        analysis_set_tuple=session.analysis_set_tuple)
+        else:
+            self.change(analysis_set_tuple=())
+        self.tell_custom_problems()
+        tell_left_out(self.view, left_out_list)
         if has_removed_analysis(path_str):
             # LLFR-00383: the user knows why something is missing.
             self.view.show_problem(

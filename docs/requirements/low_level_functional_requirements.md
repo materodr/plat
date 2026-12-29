@@ -27,11 +27,11 @@ While the mouse is over a border between two side panels or drags it, the app mu
 *Parent: HLFR-00001*
 
 ### LLFR-00190 No focused button at the start
-The main window, the index creation window, the envelope filter creation window and the summary table definition window must open without the keyboard focus on any of their buttons.
+The main window, the index creation window, the envelope filter creation window, the summary table definition window and the custom analysis and criteria definition window must open without the keyboard focus on any of their buttons.
 
 Note: The button with the focus has a blue border, which shows the last button that the user clicked or reached with the Tab key.
 
-*Parent: HLFR-00001, HLFR-00007, HLFR-00019, HLFR-00158*
+*Parent: HLFR-00001, HLFR-00007, HLFR-00019, HLFR-00158, HLFR-00169*
 
 ### LLFR-00003 Title of the analysis panel
 The analysis panel must show its title at its top.
@@ -44,7 +44,7 @@ The first group of the top panel must hold the buttons "New", "Save" and "Open",
 *Parent: HLFR-00002*
 
 ### LLFR-00005 Creation buttons
-The second group of the top panel must hold the buttons "Index", "Envelope filter", "Criteria table" and "Summary table definition", in this order.
+The second group of the top panel must hold the buttons "Index", "Envelope filter", "Summary table definition" and "Custom analysis and criteria", in this order.
 
 *Parent: HLFR-00002*
 
@@ -64,9 +64,14 @@ Each button of the top panel must show an icon in place of its name.
 *Parent: HLFR-00002*
 
 ### LLFR-00188 Pencil of the creation buttons
-The icons of the "Index", "Envelope filter", "Criteria table" and "Summary table definition" buttons of the top panel must be a list, a funnel, a table and a sigma, each with a pencil in its bottom right corner that is blue while the button is enabled.
+The icons of the "Index", "Envelope filter", "Summary table definition" and "Custom analysis and criteria" buttons of the top panel must be a list, a funnel, the columns of a table and an arrow over a curve, each with a pencil in its bottom right corner that is blue while the button is enabled.
 
-Note: The pencil means to create or edit a file. The buttons that load a file have the icons without it (LLFR-00176, LLFR-00178, LLFR-00438).
+Note: The pencil means to create or edit a file. The buttons that load a file have the icons without it (LLFR-00176, LLFR-00178, LLFR-00438, LLFR-00566).
+
+*Parent: HLFR-00002*
+
+### LLFR-00595 Pencil of the custom analysis
+The pencil of the "Custom analysis and criteria" button must be farther to the right than those of the other buttons, so that the whole curve is seen.
 
 *Parent: HLFR-00002*
 
@@ -345,10 +350,10 @@ When no model can enter the index, the app must show the warning list without wr
 
 *Parent: HLFR-00014, HLFR-00018*
 
-### LLFR-00151 Index window closed
-When the user closes the result of an index creation that wrote an index file, the app must close the index creation window.
+### LLFR-00151 Index window kept open
+When the user closes the result of an index creation, the app must keep the index creation window open.
 
-*Parent: HLFR-00007*
+*Parent: HLFR-00007, HLFR-00209*
 
 ### LLFR-00034 First of the repeated names
 When several plant linear models share a file name, the index creation and the comparison of the index with the folder must use the first one in the alphabetical order of their paths relative to the chosen folder.
@@ -585,6 +590,11 @@ The limits table must leave an empty space between its header and its first text
 
 *Parent: HLFR-00031*
 
+### LLFR-00598 Height of the rows of the limits table
+When the width of the limits table changes, the envelope filter creation window must fit the height of each of its rows to the name of its variable.
+
+*Parent: HLFR-00031*
+
 ### LLFR-00155 Tab key in the limits table
 When the user presses the Tab key in a text box of the limits table, the window must go to the text box at its right or, from the right one, to the left text box of the next row, except as in LLFR-00187.
 
@@ -770,12 +780,8 @@ When the user clicks an envelope filter while the envelope filter creation windo
 
 *Parent: HLFR-00156, HLFR-00006*
 
-## Criteria table creation
-
-### LLFR-00094 Criteria table button tip
-While the mouse is over the "Criteria table" button, the app must show a tip that says that the function isn't available yet.
-
-*Parent: HLFR-00045*
+### LLFR-00094 DELETED
+DELETED
 
 ## Summary table definition
 
@@ -874,6 +880,241 @@ When the name that the user chooses for a summary table definition file doesn't 
 When the name of a summary table definition file, with its prefix (LLFR-00496), is that of an existing file, the app must ask for confirmation before it replaces the file.
 
 *Parent: HLFR-00160*
+
+## Custom analysis and criteria definition
+
+### LLFR-00564 Custom analysis and criteria definition window
+When the user clicks "Custom analysis and criteria", the app must open a window with the title "Custom analysis and criteria definition".
+
+*Parent: HLFR-00169*
+
+### LLFR-00534 Table of the custom analyses
+The window must add a row at the end of its table for each analysis that the user adds with the button or drags to the table.
+
+Note: The same analysis can be added several times.
+
+*Parent: HLFR-00170*
+
+### LLFR-00585 Custom analyses added with a double-click or Enter
+When the user double-clicks an analysis or presses the Enter key in the list of analyses of the custom analysis and criteria definition window, the window must add the selected analyses to its table.
+
+*Parent: HLFR-00170*
+
+### LLFR-00563 Removed custom analyses
+The window must let the user remove the selected rows of the table.
+
+*Parent: HLFR-00170*
+
+### LLFR-00535 Range without a limit
+A smallest frequency of 0 and a largest frequency of `Inf` must mean no limit.
+
+Note: A new row starts with them. The frequencies are in rad/s.
+
+*Parent: HLFR-00171*
+
+### LLFR-00582 Title of the text column
+The column of the table with the text of the user must have the title "Suffix".
+
+*Parent: HLFR-00172*
+
+### LLFR-00583 Limits inside the range
+The titles of the frequency columns must have the signs ≥ and ≤, which say that a frequency equal to a limit is inside the range.
+
+*Parent: HLFR-00171*
+
+### LLFR-00536 Frequency that is not valid
+When the user leaves a frequency box whose text isn't zero, a positive number or `Inf`, the window must refuse it with a message that says why.
+
+Note: The box then shows the earlier frequency. The frequencies are not rounded.
+
+*Parent: HLFR-00171, HLFR-00067*
+
+### LLFR-00573 Order of the frequencies
+The app must save custom analyses only when the smallest frequency of each one is lower than its largest one.
+
+*Parent: HLFR-00171, HLFR-00173*
+
+### LLFR-00537 Text of a name
+The app must put one space between the name of the original analysis and the text of the user.
+
+Note: For example, `Poles map up to 5`.
+
+*Parent: HLFR-00172*
+
+### LLFR-00538 Length of the text
+The app must save custom analyses only when the text of each one has from 1 to 40 characters.
+
+*Parent: HLFR-00172, HLFR-00173*
+
+### LLFR-00539 Repeated names
+The app must save custom analyses only when their names are different.
+
+Note: The names appear in the names of files and of columns, so uppercase letters, hyphens, underscores and the characters that a file name can't have don't make a name different.
+
+*Parent: HLFR-00172, HLFR-00173*
+
+### LLFR-00574 Message about the custom analyses
+When the custom analyses or the criteria can't be saved, the app must name in a message each row with a problem and its reason.
+
+*Parent: HLFR-00173, HLFR-00067*
+
+### LLFR-00542 Unsaved custom analyses
+When the custom analyses or the criteria have changes that aren't saved, their window must ask for confirmation before it starts a new file, opens a file or closes.
+
+*Parent: HLFR-00006, HLFR-00173*
+
+### LLFR-00570 Name of the custom analysis and criteria file
+The window must show the name of its file beside its new, save and open buttons.
+
+Note: Without a file it shows "New custom analyses and criteria". A click on the name shows the file in its folder (LLFR-00179).
+
+*Parent: HLFR-00173*
+
+### LLFR-00540 Name of the custom analysis matrix
+The cell matrix of a custom analysis and criteria file must have the name `custom_analysis`, with titles in its first row and one custom analysis in each other row.
+
+Note: The columns are the name, the original analysis, the smallest frequency and the largest frequency. A file that only has criteria has only the titles here.
+
+*Parent: HLFR-00174*
+
+### LLFR-00541 Invalid custom analysis and criteria file
+When a file opened as a custom analysis and criteria file doesn't have the format of LLFR-00540 and LLFR-00603, the app must refuse it with a message that says why.
+
+*Parent: HLFR-00173, HLFR-00176, HLFR-00067*
+
+### LLFR-00560 Prefix of the custom analysis and criteria file
+When the name that the user chooses for a custom analysis and criteria file doesn't start with `CustomAnalysisAndCriteria_`, the app must add `CustomAnalysisAndCriteria_` before it, except as in LLFR-00600.
+
+*Parent: HLFR-00175*
+
+### LLFR-00561 Replacing a custom analysis and criteria file
+When the name of a custom analysis and criteria file, with its prefix (LLFR-00560), is that of an existing file, the app must ask for confirmation before it replaces the file.
+
+*Parent: HLFR-00173*
+
+### LLFR-00565 Files offered as custom analyses
+The dialogs that open a custom analysis and criteria file must offer only the `.mat` files whose names start with `CustomAnalysisAndCriteria_` or `CustomAnalysis_`.
+
+Note: The files saved before the criteria were added start with `CustomAnalysis_`.
+
+*Parent: HLFR-00173, HLFR-00176*
+
+### LLFR-00599 Titles of the tabs
+The tabs of the window must have the titles "Custom analyses" and "Criteria definition", in this order.
+
+*Parent: HLFR-00185*
+
+### LLFR-00600 Earlier prefix
+When the name chosen for a custom analysis and criteria file starts with `CustomAnalysis_`, the app must replace this prefix with `CustomAnalysisAndCriteria_`.
+
+*Parent: HLFR-00175*
+
+### LLFR-00601 File without criteria
+The app must open a custom analysis file without a matrix of criteria as one that has no criteria.
+
+Note: For example, a file saved before the criteria were added.
+
+*Parent: HLFR-00173, HLFR-00186*
+
+### LLFR-00602 Contents needed in the file
+The app must save a custom analysis and criteria file only when it has at least one custom analysis or one criterion.
+
+*Parent: HLFR-00173*
+
+### LLFR-00603 Name of the criteria matrix
+The cell matrix with the criteria must have the name `criteria`, with titles in its first row and one KPI of an analysis in each other row.
+
+Note: The columns are the analysis, the KPI, the satisfactory value, the unacceptable value, the result of a NaN, the result of an infinite value, and 1 or 0 for skipped criteria or not. An empty value of skipped criteria is `NaN`. The analysis is `Bode, Nichols`, `Step input`, `Maps` or the name of a custom analysis.
+
+*Parent: HLFR-00186*
+
+## Criteria definition
+
+### LLFR-00604 Analyses without criteria
+The criteria definition tab must list the analyses that have no criteria yet.
+
+Note: The list has "Bode, Nichols", "Step input" and "Maps" once for the analyses that share their criteria, and each custom analysis that has a name.
+
+*Parent: HLFR-00187, HLFR-00192*
+
+### LLFR-00605 Ways to add criteria
+The criteria definition tab must add the selected analyses when the user clicks its add button, double-clicks an analysis, presses the Enter key in the list or drags them to a table.
+
+*Parent: HLFR-00187*
+
+### LLFR-00606 Rows of an analysis
+The tables must show below the name of each added analysis one row for each of its KPIs with criteria.
+
+*Parent: HLFR-00187, HLFR-00188, HLFR-00189*
+
+### LLFR-00607 Removed criteria
+The criteria definition tab must let the user remove the criteria of the analyses that have a selected row.
+
+*Parent: HLFR-00187*
+
+### LLFR-00608 Columns of the criteria
+The columns of the two tables must have the titles "KPI", "Satisfactory", "Unacceptable", "NaN", "Inf" and "Skip", with the sign of the comparison after the second and the third.
+
+Note: The signs are ≥ and < in the "Greater is better" table, and ≤ and > in the other.
+
+*Parent: HLFR-00189, HLFR-00190, HLFR-00191, HLFR-00203*
+
+### LLFR-00609 Value that isn't valid
+When the user leaves a box of the criteria whose text isn't a valid number, the window must refuse it with a message that says why.
+
+Note: Only the damping can be negative. The box then shows the earlier value. An empty box is accepted until the file is saved (LLFR-00611).
+
+*Parent: HLFR-00190, HLFR-00067*
+
+### LLFR-00610 Values at the start
+The two values of an added KPI must start empty.
+
+*Parent: HLFR-00190*
+
+### LLFR-00611 Values needed to save
+The app must save criteria only when the two values of every KPI are filled, except as in LLFR-00638.
+
+*Parent: HLFR-00190*
+
+### LLFR-00612 Order of the two values
+The app must save criteria only when the satisfactory value of each KPI is equal to or better than its unacceptable value, except as in LLFR-00638.
+
+*Parent: HLFR-00190*
+
+### LLFR-00613 NaN at the start
+The result of a NaN must start as unacceptable.
+
+*Parent: HLFR-00191*
+
+### LLFR-00614 Infinite value at the start
+The result of an infinite value must start as satisfactory in the "Greater is better" table and as unacceptable in the "Lower is better" table.
+
+*Parent: HLFR-00191*
+
+### LLFR-00638 Values of skipped criteria
+The app must save skipped criteria whatever their two values are, also when these are empty.
+
+*Parent: HLFR-00203*
+
+### LLFR-00639 Look of skipped criteria
+The row of skipped criteria must be grey, with its values kept and locked.
+
+*Parent: HLFR-00203*
+
+### LLFR-00640 Skip at the start
+The tick box that skips criteria must start unticked, also for the criteria of a file without this column.
+
+*Parent: HLFR-00203*
+
+### LLFR-00615 Criteria of a removed custom analysis
+When the user removes a custom analysis, the window must remove its criteria.
+
+*Parent: HLFR-00187*
+
+### LLFR-00616 Criteria of a renamed custom analysis
+When the user changes the text of a custom analysis, the window must keep its criteria.
+
+*Parent: HLFR-00187*
 
 ## Filtering panel
 
@@ -1137,7 +1378,7 @@ The box that holds the tick boxes must have a height of at most 110 pixels.
 *Parent: HLFR-00058*
 
 ### LLFR-00179 Click on a name
-When the user clicks the name of a chosen file or folder that is beside its button, the app must open a folder in Finder, in Explorer or in the file manager of another system, except as in HLFR-00156 and LLFR-00442.
+When the user clicks the name of a chosen file or folder that is beside its button, the app must open a folder in Finder, in Explorer or in the file manager of another system, except as in HLFR-00156, HLFR-00177, HLFR-00210, LLFR-00442 and LLFR-00629.
 
 *Parent: HLFR-00074*
 
@@ -1267,10 +1508,27 @@ When the app refuses the manager that the user chooses or can't start MATLAB to 
 
 *Parent: HLFR-00076*
 
-### LLFR-00198 Set kept with another manager
-When the user chooses another analysis model manager, the app must keep the analysis set.
+### LLFR-00198 Set emptied by another manager
+When the app starts to use another analysis model manager that the user chose, it must empty the analysis set.
 
-*Parent: HLFR-00076, HLFR-00084*
+Note: A manager that is refused (LLFR-00197) leaves the set as it was.
+
+*Parent: HLFR-00205*
+
+### LLFR-00643 Cancel of the warning about the manager
+When the user cancels the warning of HLFR-00212, the app must keep the earlier manager and the analysis set.
+
+*Parent: HLFR-00212*
+
+### LLFR-00644 No warning about the manager
+The app must take the manager without a warning when the analysis set is empty or already has the analyses of that manager.
+
+*Parent: HLFR-00212*
+
+### LLFR-00645 Cases kept with another manager
+When the user chooses another analysis model manager, the app must keep the cases of the execution batch.
+
+*Parent: HLFR-00205*
 
 ### LLFR-00199 Start of MATLAB
 The app must start MATLAB in the background the first time that it reads an analysis model manager.
@@ -1342,9 +1600,75 @@ While no SISO system is selected, the list of analyses must be empty.
 *Parent: HLFR-00079*
 
 ### LLFR-00211 Names and order of the analyses
-The list of analyses must show the available ones with the names "Step input", "Ramp input", "Bode", "Nichols", "Poles map" and "Pole-zero map", in this order.
+The list of analyses must show the available original ones with the names "Step input", "Ramp input", "Bode", "Nichols", "Poles map" and "Pole-zero map", in this order.
 
 *Parent: HLFR-00079, HLFR-00080, HLFR-00081*
+
+### LLFR-00576 Custom analysis and criteria file that is already open
+When the file that the user clicks is already open in the custom analysis and criteria definition window, the app must bring that window to the front with its changes.
+
+*Parent: HLFR-00177*
+
+### LLFR-00566 Icon of the custom analysis choice
+The button that chooses the custom analysis and criteria file must show only the icon of an arrow over a curve, with its name in a tip.
+
+*Parent: HLFR-00176*
+
+### LLFR-00571 Text without custom analyses
+While no custom analysis and criteria file is chosen, the analysis panel must show in place of its name a text that says so.
+
+*Parent: HLFR-00176*
+
+### LLFR-00567 Custom analysis and criteria file removed
+The analysis panel must have a button that removes the choice of the custom analysis and criteria file.
+
+*Parent: HLFR-00176*
+
+### LLFR-00568 Set kept with other custom analyses
+When the user chooses another custom analysis and criteria file or removes the choice, the app must keep the analysis set.
+
+*Parent: HLFR-00176, HLFR-00084*
+
+### LLFR-00562 Custom analyses saved again
+When the custom analysis and criteria definition window saves the file that the analysis panel uses, the panel must show the custom analyses that the file has now.
+
+*Parent: HLFR-00176*
+
+### LLFR-00545 Place of the custom analyses
+The list of analyses must show the custom analyses after the original ones, in the order of their file.
+
+*Parent: HLFR-00079, HLFR-00080, HLFR-00081*
+
+### LLFR-00544 File of a custom analysis
+An element of the analysis set with a custom analysis must also hold the path of its custom analysis and criteria file.
+
+*Parent: HLFR-00085*
+
+### LLFR-00546 Custom analysis of the same name
+When the user adds a custom analysis whose manager, SISO system and name are those of an element of the set, the new element must take the place of the old one.
+
+Note: For example, from another custom analysis and criteria file. The names are compared as in LLFR-00539.
+
+*Parent: HLFR-00083*
+
+### LLFR-00549 Custom analysis that no longer exists
+When the file of a custom analysis lacks it or can't be used, the analysis set list must show the word "unavailable" at the end of its element.
+
+*Parent: HLFR-00084*
+
+### LLFR-00543 Custom analyses in the session
+The session file must also hold the path of the chosen custom analysis and criteria file.
+
+Note: A file that moved is asked about as in LLFR-00009, also for an analysis set file.
+
+*Parent: HLFR-00004, HLFR-00005*
+
+### LLFR-00569 Message about custom analyses
+When a custom analysis and criteria file of an opened session file or analysis set file can't be used, the app must say why in a message.
+
+Note: The rest of the file is opened.
+
+*Parent: HLFR-00005, HLFR-00088, HLFR-00067*
 
 ### LLFR-00253 Width of the list of analyses
 The list of analyses must have half the width of the list of SISO systems.
@@ -1365,6 +1689,11 @@ The analysis panel must enable the button that adds to the analysis set only whi
 
 ### LLFR-00252 Analyses dropped on the set
 When the user drops on the analysis set list the analyses that were dragged from the list of analyses, the app must add the selected analyses of the selected SISO systems to the analysis set.
+
+*Parent: HLFR-00083*
+
+### LLFR-00584 Analyses chosen with a double-click or Enter
+When the user double-clicks an analysis or presses the Enter key in the list of analyses, the app must add the selected analyses of the selected SISO systems to the analysis set.
 
 *Parent: HLFR-00083*
 
@@ -1410,6 +1739,13 @@ When the manager of an element can't be used (LLFR-00236), the analysis set list
 
 *Parent: HLFR-00084*
 
+### LLFR-00597 Height of the lines of the sets
+When the width of the filter set list or of the analysis set list changes, the app must fit the height of each of its elements to its text.
+
+Note: For example, an element that needed two lines of text in a narrow panel takes only one in a wide panel.
+
+*Parent: HLFR-00064, HLFR-00084*
+
 ### LLFR-00221 Removed elements of the analysis set
 When the user clicks the remove button of the analysis set, the app must remove only the elements that are selected in the list.
 
@@ -1429,6 +1765,45 @@ The analysis set file must hold all the elements of the analysis set, in the ord
 When the user opens an analysis set file, the app must replace the analysis set with that of the file.
 
 *Parent: HLFR-00088*
+
+### LLFR-00646 Manager of an opened analysis set
+When the user opens an analysis set file or a session file whose set has another manager than the analysis panel, the app must put the manager of the set in the panel.
+
+*Parent: HLFR-00205, HLFR-00088, HLFR-00005*
+
+### LLFR-00647 Opened set with several managers
+From an opened analysis set with several managers, the app must keep only the analyses of the manager of the panel or, when it has none of them, of the manager of its first element.
+
+Note: For example, a set saved before version 0.033.
+
+*Parent: HLFR-00205, HLFR-00088, HLFR-00005*
+
+### LLFR-00648 Message about the managers left out
+When the app leaves analyses out of an opened set (LLFR-00647), it must name their managers in a message.
+
+*Parent: HLFR-00205, HLFR-00067*
+
+### LLFR-00649 Elements dragged in a set
+When the user drops elements of the filter set or of the analysis set at another place of their list, the app must move the selected elements to that place.
+
+Note: The new order is an unsaved change. The cases that are already in the execution batch keep theirs.
+
+*Parent: HLFR-00206, HLFR-00207*
+
+### LLFR-00650 Line of the new place of the elements
+While the user drags elements over their set, the app must show a blue line at the place where they would go.
+
+*Parent: HLFR-00206, HLFR-00207*
+
+### LLFR-00651 Moved elements still selected
+After the user moves elements of a set, the app must keep them selected.
+
+*Parent: HLFR-00206, HLFR-00207*
+
+### LLFR-00652 Order of the sets during the execution
+While the execution runs, the app must keep the order of the two sets.
+
+*Parent: HLFR-00206, HLFR-00207, HLFR-00106*
 
 ### LLFR-00225 Invalid analysis set file
 When the file opened as an analysis set doesn't have the contents of LLFR-00223, the app must refuse it with a message that says why.
@@ -1573,9 +1948,25 @@ While there is no case, the execute panel must show in place of the list a text 
 *Parent: HLFR-00098*
 
 ### LLFR-00269 Text of a case
-The text of a case must hold the names of its model folder, index file and envelope filter file, without paths and extensions, and its configuration.
+The names on the line of a case must be without paths and extensions, separated by commas.
 
-*Parent: HLFR-00098*
+Note: For example, `vs_analysis_model_manager, EnvFilter_new, FlapsLIB_pos30`. The tip of the line has the paths of the files and of the model folder.
+
+*Parent: HLFR-00155, HLFR-00098*
+
+### LLFR-00684 Case with several managers
+The line of a case with several analysis model managers must join their names with a plus sign.
+
+Note: For example, a case of a session saved before version 0.033.
+
+*Parent: HLFR-00155*
+
+### LLFR-00685 Case without an envelope filter
+The line of a case without an envelope filter must show the name of its index file or, without one, of its model folder in place of the filter and the configuration.
+
+Note: A model folder that is a whole disk, such as `D:\`, counts as `models`.
+
+*Parent: HLFR-00155*
 
 ### LLFR-00270 Cases kept
 Each time the filter set or the analysis set changes, the app must keep the execution batch as it is.
@@ -1628,6 +2019,33 @@ A click with the right mouse button on a line of the filter set, of the analysis
 
 ### LLFR-00284 Right button on another line
 When the user clicks with the right mouse button on a line that isn't selected, the app must select only that line.
+
+*Parent: HLFR-00068, HLFR-00086, HLFR-00109*
+
+### LLFR-00577 Remove all button
+The filter set, the analysis set and the execution batch must each have a button that removes all their lines.
+
+*Parent: HLFR-00068, HLFR-00086, HLFR-00109*
+
+### LLFR-00581 Icon of the remove all buttons
+The buttons that remove all the lines must show only the icon of a trash can, with their names in tips.
+
+*Parent: HLFR-00068, HLFR-00086, HLFR-00109*
+
+### LLFR-00578 Remove all with the right button
+The menu of the right button (LLFR-00283) must have an option "Remove all" that does the same as the button of LLFR-00577.
+
+*Parent: HLFR-00068, HLFR-00086, HLFR-00109*
+
+### LLFR-00579 Question before removing all
+The app must ask for confirmation before it removes all the lines.
+
+Note: The question says how many lines there are. No file is deleted.
+
+*Parent: HLFR-00068, HLFR-00086, HLFR-00109*
+
+### LLFR-00580 Remove all available
+The app must enable the button of LLFR-00577 only while its list has lines, except as in LLFR-00299.
 
 *Parent: HLFR-00068, HLFR-00086, HLFR-00109*
 
@@ -1710,20 +2128,74 @@ Note: First come the SISO matrices of all of them (LLFR-00424).
 
 *Parent: HLFR-00168, HLFR-00100*
 
+### LLFR-00596 Icons of the execution batch file
+The buttons that save and open the execution batch must show only the icons of the sets for the same functions, with their names in tips.
+
+*Parent: HLFR-00181, HLFR-00182*
+
+### LLFR-00586 Name of the execution batch matrix
+The cell matrix of an execution batch file must have the name `execution_batch`, with titles in its first row and one analysis of a case in each other row.
+
+Note: The columns are the number of the case, 1 or 0 for a disabled or an enabled case, the model folder, the index, the envelope filter, the configuration, the analysis model manager, the SISO system, the analysis and the custom analysis and criteria file. The files and the folder are there with their full paths.
+
+*Parent: HLFR-00183*
+
+### LLFR-00587 Files offered as an execution batch
+The dialog that opens an execution batch must offer only the `.mat` files whose names start with `ExecutionBatch_`.
+
+*Parent: HLFR-00182*
+
+### LLFR-00588 Prefix of the execution batch file
+When the name that the user chooses for an execution batch file doesn't start with `ExecutionBatch_`, the app must add `ExecutionBatch_` before it.
+
+*Parent: HLFR-00184*
+
+### LLFR-00592 Replacing an execution batch file
+When the name of an execution batch file, with its prefix (LLFR-00588), is that of an existing file, the app must ask for confirmation before it replaces the file.
+
+*Parent: HLFR-00181*
+
+### LLFR-00590 Opened execution batch
+When the user opens an execution batch file, the app must replace the execution batch with that of the file.
+
+Note: All its cases wait for the execution, as in LLFR-00271.
+
+*Parent: HLFR-00182*
+
+### LLFR-00589 Invalid execution batch file
+When a file opened as an execution batch doesn't have the format of LLFR-00586, the app must refuse it with a message that says why.
+
+*Parent: HLFR-00182, HLFR-00067*
+
+### LLFR-00591 Unsaved execution batch
+When the execution batch has changes that are saved neither in an execution batch file nor in a session file, the app must ask for confirmation before it opens an execution batch file.
+
+*Parent: HLFR-00006, HLFR-00182*
+
+### LLFR-00593 Moved files of an execution batch
+When a path held in an opened execution batch file doesn't exist, the app must ask the user where the file or folder is.
+
+*Parent: HLFR-00182*
+
+### LLFR-00594 Missing file of an execution batch
+When the user doesn't say where a missing file or folder is (LLFR-00593), the app must keep the execution batch as it was before the opening.
+
+*Parent: HLFR-00182*
+
 ### LLFR-00285 Titles of the columns
 The columns of the execution batch must have the titles "Case", "Linear models", "SISO matrix" and "PNG", in this order.
 
 *Parent: HLFR-00107*
 
 ### LLFR-00510 Text of an analysis of a case
-The line of each analysis of a case must have the name of the manager without `.m`, the name of the SISO system and the name of the analysis, separated by commas.
+The line of each analysis of a case must have the name of the SISO system and the name of the analysis, separated by a comma.
 
-*Parent: HLFR-00155*
+*Parent: HLFR-00098*
 
 ### LLFR-00512 Width of an analysis of a case
 The text of each analysis of a case must have the full width of the execution batch.
 
-*Parent: HLFR-00155*
+*Parent: HLFR-00098*
 
 ### LLFR-00286 Check marks
 The execution batch must show a check mark in the column of the SISO matrix or of the PNG files of a case from the moment that those files are created.
@@ -1760,7 +2232,7 @@ When the user clicks the play button or ticks the reuse box, the app must count 
 ## Execution
 
 ### LLFR-00288 Place of the execution buttons
-The execute panel must show the play, pause and cancel buttons as icons on the line of the title of the execution batch.
+The execute panel must show the play, pause and cancel buttons as icons directly below the title of the execution batch.
 
 *Parent: HLFR-00100, HLFR-00101, HLFR-00103*
 
@@ -1939,6 +2411,18 @@ Note: The linear models are counted as in LLFR-00337. All those of a case count 
 
 *Parent: HLFR-00120*
 
+### LLFR-00653 Place of the percentage
+The percentage of the execution must be above the two stages of the progress window.
+
+*Parent: HLFR-00208*
+
+### LLFR-00654 Value of the percentage
+The percentage of the execution must be the mean of those of the linear models processed in the two stages (LLFR-00337, LLFR-00338), rounded down to a whole number.
+
+Note: For example, half of the linear models with their SISO matrix and none analysed is 25%.
+
+*Parent: HLFR-00208*
+
 ### LLFR-00423 Color of the progress bars
 The part of a progress bar that shows what is already done must be green.
 
@@ -2009,12 +2493,12 @@ When no model passes the filters of a case, the case must fail.
 
 *Parent: HLFR-00112, HLFR-00105*
 
-### LLFR-00308 Name of the subfolder
-The name of the subfolder of a case must be that of its envelope filter file followed by its configuration or, without an envelope filter, that of its index file or else of its model folder.
+### LLFR-00308 Text of the name of the subfolder
+The name of the subfolder of a case must have an underscore in place of each comma, with its space, of the line of the case.
 
-Note: For example, `EnvFilter_new_FlapsLIB_pos15`. The names have no extension. A model folder that is a whole disk, such as `D:\`, counts as `models`.
+Note: For example, `vs_analysis_model_manager_EnvFilter_new_FlapsLIB_pos15`. A number can follow it (LLFR-00309).
 
-*Parent: HLFR-00113*
+*Parent: HLFR-00216, HLFR-00113*
 
 ### LLFR-00309 Number of the subfolder
 When the subfolder of a case would be one that holds the SISO matrix of another case, the app must add a number to its name.
@@ -2024,7 +2508,7 @@ When the subfolder of a case would be one that holds the SISO matrix of another 
 ### LLFR-00406 Format of the date
 The date and the time at the end of the name of a file must have the format of `_Dec-27-2026_13h05`, before the extension.
 
-Note: For example, `Siso_Matrix_EnvFilter_new_FlapsLIB_pos15_Dec-27-2026_13h05.mat`. The months are in English on every computer.
+Note: For example, `Siso_Matrix_vs_analysis_model_manager_EnvFilter_new_FlapsLIB_pos15_Dec-27-2026_13h05.mat`. The months are in English on every computer.
 
 *Parent: HLFR-00134*
 
@@ -2051,7 +2535,7 @@ When the method `get_siso_models` has only one output, the information of the ma
 *Parent: HLFR-00153*
 
 ### LLFR-00502 Invalid information of the manager
-When the second output of the method `get_siso_models` isn't a cell matrix with a text and a text or number in each row, the case must fail.
+When the second output of the method `get_siso_models` isn't a cell matrix with a text that isn't empty and a text or number in each row, the case must fail.
 
 *Parent: HLFR-00153, HLFR-00105*
 
@@ -2093,22 +2577,29 @@ The app must look for SISO matrices only in the `.mat` files whose names start w
 *Parent: HLFR-00119, HLFR-00116*
 
 ### LLFR-00314 Reuse ticked
-While the reuse tick box is ticked, the app must use a matching SISO matrix for each waiting case that has one at each of these moments: the tick, an add or an enabling of cases, a removal of an analysis, a change of the level or of the output folder, the opening of a session and the click on the play button.
+While the reuse tick box is ticked, the app must use a matching SISO matrix for each waiting case that has one at each of these moments: the tick, an add or an enabling of cases, a removal of an analysis, a change of the output folder, the opening of a session and the click on the play button.
 
 *Parent: HLFR-00116*
 
 ### LLFR-00315 Reuse tick box
-The tick box of the reuse must have the text "Reuse the saved SISO matrices", directly above the choice of the level.
+The tick box of the reuse must have the text "Reuse the saved SISO matrices", at the end of the block of the options.
+
+*Parent: HLFR-00116*
+
+### LLFR-00683 Tip of the reuse
+The tip of the reuse tick box must list what a saved SISO matrix needs to be reused.
 
 *Parent: HLFR-00116*
 
 ### LLFR-00316 Cases without a SISO matrix to reuse
-When the user ticks the reuse box or changes the level while it is ticked, the app must name in a message the waiting cases without a matching SISO matrix, except while no output folder is chosen.
+When the user ticks the reuse box, the app must name in a message the waiting cases without a matching SISO matrix, except while no output folder is chosen.
 
 *Parent: HLFR-00116*
 
-### LLFR-00349 Linear models that have changed
-At the high level, the message of LLFR-00316 must say for which cases the linear models have changed since their SISO matrix was saved.
+### LLFR-00349 Reason without a match
+The message of LLFR-00316 must say for each case that has a saved SISO matrix why it does not match.
+
+Note: For example, it lacks linear models that pass now, or the trim values of some have changed.
 
 *Parent: HLFR-00116*
 
@@ -2123,11 +2614,11 @@ When the user clicks the play button while the reuse box is ticked, the app must
 *Parent: HLFR-00117*
 
 ### LLFR-00317 Reuse undone
-When the user unticks the reuse box or changes the level of the match or the output folder, the app must take from the cases the SISO matrices that they reuse.
+When the user unticks the reuse box or changes the output folder, the app must take from the cases the SISO matrices that they reuse.
 
 Note: While the box is ticked, the app then looks for matching SISO matrices again (LLFR-00314).
 
-*Parent: HLFR-00116, HLFR-00118*
+*Parent: HLFR-00116*
 
 ### LLFR-00345 Reuse in the session file
 The session file must also hold whether the reuse box is ticked.
@@ -2145,51 +2636,33 @@ DELETED
 ### LLFR-00318 SISO matrix without a date
 A SISO matrix whose file name has no date must count as older than those with one.
 
-Note: The files saved before version 0.031 have no date. The app compares the other dates to the minute, and takes the file that was written last when they are equal.
+Note: The files saved before version 0.031 have no date. The app compares the other dates to the minute, and when they are equal takes the file with the information of the case, or else the one that was written last.
 
 *Parent: HLFR-00135*
 
-### LLFR-00319 High level
-At the high level, a SISO matrix must match when it has the same model folder, the same linear models and the same analyses as the case.
+### LLFR-00319 DELETED
+DELETED
 
-Note: The names of the linear models are compared, not the contents of their files. A change of the index or of the envelope filter that leads to the same models doesn't matter.
+### LLFR-00320 DELETED
+DELETED
 
-*Parent: HLFR-00117*
+### LLFR-00321 DELETED
+DELETED
 
-### LLFR-00320 Medium level
-At the medium level, a SISO matrix must match when its information is that of the case.
+### LLFR-00348 DELETED
+DELETED
 
-*Parent: HLFR-00117*
+### LLFR-00322 DELETED
+DELETED
 
-### LLFR-00321 Low level
-At the low level, every SISO matrix in the subfolder with the name of the case must match, except as in LLFR-00348.
+### LLFR-00323 DELETED
+DELETED
 
-*Parent: HLFR-00117*
+### LLFR-00324 DELETED
+DELETED
 
-### LLFR-00348 Low level with several managers
-At the low level, a SISO matrix must match a manager of a case with several managers only when its file has the name of LLFR-00327 for that manager.
-
-*Parent: HLFR-00117*
-
-### LLFR-00322 Choice of the level
-The levels must be three choices on one line at the end of the block of the options, after the text "Reuse match level:", in the order high, medium and low.
-
-*Parent: HLFR-00118*
-
-### LLFR-00323 Tips of the levels
-While the mouse is over a level, the app must show a tip that explains it.
-
-*Parent: HLFR-00118*
-
-### LLFR-00324 Level at the start
-The level of the match must be high at the start, in a new session and in an opened session file that holds none.
-
-*Parent: HLFR-00118, HLFR-00003, HLFR-00005*
-
-### LLFR-00325 Level in the session file
-The session file must also hold the level of the match.
-
-*Parent: HLFR-00004*
+### LLFR-00325 DELETED
+DELETED
 
 ## Results of the analyses
 
@@ -2212,10 +2685,116 @@ Note: The files saved before version 0.031 don't have it.
 
 *Parent: HLFR-00117*
 
+### LLFR-00662 Subfolders of the reuse
+The app must look for the SISO matrix of a case only in the subfolders with the name of the case (LLFR-00308), also those with a number (LLFR-00309).
+
+Note: The name has the envelope filter and the configuration, so a case with another envelope filter gets a new SISO matrix. The owner decided this on 2026-12-29.
+
+*Parent: HLFR-00117*
+
+### LLFR-00663 Linear models of the match
+A saved SISO matrix must match a case only when it has every linear model that passes the filters of the case now.
+
+Note: It can have others too (LLFR-00669). Two saved SISO matrices are never joined.
+
+*Parent: HLFR-00117*
+
+### LLFR-00664 Trim values of the match
+A saved SISO matrix must match a case only when the linear models of LLFR-00663 have in its subindex the values that the index of the case has now.
+
+Note: The variables that both have are compared. A case without an index file uses the index of LLFR-00419.
+
+*Parent: HLFR-00117*
+
+### LLFR-00665 SISO systems of the match
+A saved SISO matrix must match a case only when it has every SISO system that the analyses of the case use.
+
+Note: The analyses themselves can be others.
+
+*Parent: HLFR-00117*
+
+### LLFR-00666 Folder and manager of the match
+A saved SISO matrix must match a case only when its model folder and its analysis model manager have the paths of those of the case.
+
+*Parent: HLFR-00117*
+
+### LLFR-00667 Saved SISO matrix without a subindex
+The app must reuse a saved SISO matrix only when its file has the subindex of HLFR-00213.
+
+Note: The files saved before version 0.033 don't have it.
+
+*Parent: HLFR-00117, HLFR-00213*
+
+### LLFR-00668 Values of the subindex of a SISO matrix
+The subindex of a SISO matrix must have the values of the index file of its case or, without one, those of the index of LLFR-00419.
+
+*Parent: HLFR-00213*
+
 ### LLFR-00354 Reused SISO matrix
 A case that reuses a SISO matrix must wait for the execution of its analyses, with the check mark of the SISO matrix.
 
 *Parent: HLFR-00116, HLFR-00099*
+
+### LLFR-00672 One question about the versions
+The app must ask the question of HLFR-00214 once for all the cases, after the click on the play button.
+
+*Parent: HLFR-00214*
+
+### LLFR-00673 Answers about the versions
+The question of HLFR-00214 must have the buttons "Reuse", "Create again" and "Cancel".
+
+*Parent: HLFR-00214*
+
+### LLFR-00674 Contents of the question about the versions
+The question of HLFR-00214 must name the cases with what may have changed in each one.
+
+*Parent: HLFR-00214*
+
+### LLFR-00675 SISO matrices created again
+When the user chooses "Create again", the app must create new SISO matrices for all the cases of the question.
+
+*Parent: HLFR-00214*
+
+### LLFR-00676 Cancel of the question about the versions
+When the user cancels the question of HLFR-00214, the app must leave everything as it was before the click on the play button.
+
+*Parent: HLFR-00214*
+
+### LLFR-00677 Versions after a pause
+When the play button continues a paused execution, the app must keep the answers that the user gave in it about the same SISO matrices.
+
+*Parent: HLFR-00214, HLFR-00102*
+
+### LLFR-00678 Modified versions
+When the saved or the current revision is marked as modified, the app must ask the question of HLFR-00214 whatever the dates of the files are.
+
+Note: The owner decided this on 2026-12-29.
+
+*Parent: HLFR-00214*
+
+### LLFR-00679 Linear model written after the SISO matrix
+The app must compare the time of the file of each linear model with the date in the name of the SISO matrix file.
+
+Note: Without a date in the name, the time of the file of the SISO matrix is used.
+
+*Parent: HLFR-00214*
+
+### LLFR-00680 Rows of the current versions
+The method `get_information` must return the rows of the second output of `get_siso_models` (LLFR-00499).
+
+Note: The method is optional. Without it, the app can not compare the versions, so it asks.
+
+*Parent: HLFR-00215*
+
+### LLFR-00681 Managers with the current versions
+The managers of the repository must have the method `get_information`.
+
+*Parent: HLFR-00215*
+
+### LLFR-00682 Text while the versions are read
+While the app reads the current versions, the progress window must say so.
+
+*Parent: HLFR-00215, HLFR-00120*
 
 ### LLFR-00355 One class for each analysis
 Each analysis must have a class of its own, with one method that gets its response, one named `extract_kpis` that gives its KPIs and one named `plot` that makes its plot.
@@ -2232,6 +2811,18 @@ The analysis manager must run on each SISO system only the analyses that the cas
 
 *Parent: HLFR-00121*
 
+### LLFR-00669 Other linear models of a reused matrix
+The app must leave the linear models of a reused SISO matrix that don't pass the filters now out of the plots, the KPIs and the analysis data.
+
+*Parent: HLFR-00121*
+
+### LLFR-00670 Linear model missing from a SISO matrix
+When the SISO matrix of a case lacks a linear model that passes its filters when its analyses run, the case must fail.
+
+Note: For example, when the user changes the envelope filter during a pause.
+
+*Parent: HLFR-00121, HLFR-00105*
+
 ### LLFR-00358 Folder of the results
 The execution must save the results of the analyses in the folder of the SISO matrix that they come from.
 
@@ -2243,9 +2834,9 @@ The name of the file of a partial KPI matrix must be `PartialKPIMatrix_` followe
 *Parent: HLFR-00122*
 
 ### LLFR-00429 Results of cases with the same SISO matrix
-When another case of the same execution already has the name of a file of KPIs or of analysis data, the app must add a number before the date in the new name.
+When another case of the same execution already has the name of a file of results, whatever its date is, the app must add a number before the date in the new name.
 
-Note: For example, two cases with different analyses that reuse the same SISO matrix at the low level.
+Note: For example, two cases with different analyses that reuse the same SISO matrix.
 
 *Parent: HLFR-00122, HLFR-00129*
 
@@ -2269,7 +2860,7 @@ Each cell with KPIs must hold a cell matrix with the name of each KPI, with its 
 ### LLFR-00363 Analyses without KPIs
 The cells of the analyses without KPIs must hold the text `no KPIs`.
 
-Note: They are the ramp input and the two maps.
+Note: Only the ramp input has none.
 
 *Parent: HLFR-00123*
 
@@ -2286,7 +2877,7 @@ The rows of the subindex must follow the order of the rows of the partial KPI ma
 ### LLFR-00418 Linear model without values
 The subindex must hold `NaN` as the values of a linear model that the index doesn't have.
 
-Note: For example, a model that left the index after its SISO matrix was saved. The ranges leave these values out.
+Note: For example, a model without a complete `y_trim` in a case without an index file. The ranges leave these values out.
 
 *Parent: HLFR-00138*
 
@@ -2337,7 +2928,9 @@ The KPI of the diamond must be 1 when a point of the curve is strictly inside th
 *Parent: HLFR-00124, HLFR-00126*
 
 ### LLFR-00367 Overshoot
-The overshoot must be how much the highest value of the response exceeds its final value, in percent of the final value.
+The overshoot must be how much the highest value of the response exceeds the step input, in percent of the step input.
+
+Note: The step input is 1. A response that never exceeds it has 0. The owner decided this on 2026-12-29.
 
 *Parent: HLFR-00125*
 
@@ -2345,6 +2938,13 @@ The overshoot must be how much the highest value of the response exceeds its fin
 The rise time must be the time that the response takes from 10% to 90% of its final value.
 
 Note: The app calculates the KPIs of the step with more points than the analysis data has, because a slow mode makes the response long and would hide a fast one.
+
+*Parent: HLFR-00125*
+
+### LLFR-00617 Undershoot
+The undershoot must be how much the highest value of the response stays below the step input, in percent of the step input.
+
+Note: A response that reaches the step input has 0, so a response never has both an overshoot and an undershoot. The owner decided this on 2026-12-29. MATLAB calls undershoot something else: how far the response goes to the wrong side of zero.
 
 *Parent: HLFR-00125*
 
@@ -2356,9 +2956,158 @@ The time to double must be the natural logarithm of 2 divided by the largest pos
 ### LLFR-00370 Step KPI that doesn't exist
 A KPI of the step input that doesn't exist must be `NaN`.
 
-Note: For example, the time to double of a stable system, and the overshoot and the rise time of a response without a final value or whose final value is zero.
+Note: For example, the time to double of a stable system, the overshoot, the undershoot and the rise time of a response without a final value, and the rise time of one whose final value is zero.
 
 *Parent: HLFR-00125*
+
+### LLFR-00547 Custom analyses of a running case
+The execution must use the frequency range that the file of a custom analysis has when the case runs.
+
+*Parent: HLFR-00121, HLFR-00171*
+
+### LLFR-00548 Case with a missing custom analysis
+When the file of a custom analysis lacks it or can't be used, the case must fail.
+
+*Parent: HLFR-00121, HLFR-00105*
+
+### LLFR-00551 Frequencies of a custom Bode
+The frequency response of a custom Bode analysis must have its first and last points at the limits of its frequency range.
+
+Note: Without one of the limits, that end is the one of the original analysis.
+
+*Parent: HLFR-00178, HLFR-00179*
+
+### LLFR-00572 Margins outside the range
+The margins of a custom Bode analysis must come only from the crossings inside its frequency range.
+
+Note: Without a crossing there, they are those of LLFR-00365. The KPI of the diamond also considers only this part of the curve.
+
+*Parent: HLFR-00179*
+
+### LLFR-00552 Frequency of a pole
+The frequency of a pole or zero must be its distance from the origin.
+
+Note: It is the natural frequency, as in MATLAB. A pole or zero at a limit of the range is inside it.
+
+*Parent: HLFR-00178, HLFR-00179, HLFR-00180*
+
+### LLFR-00557 Empty map
+When a map has no pole or zero in its frequency range, the plot must say so.
+
+*Parent: HLFR-00178*
+
+### LLFR-00658 Axes of a map with a largest frequency
+The axes of a map with a largest frequency must reach it on the left, at the top and at the bottom.
+
+Note: The range is in rad/s and the axes are in seconds⁻¹, which are the same numbers. The right side only grows for unstable poles and zeros.
+
+*Parent: HLFR-00178*
+
+### LLFR-00659 Axes of a map without a largest frequency
+The axes of a map without a largest frequency must fit its poles and zeros.
+
+*Parent: HLFR-00178, HLFR-00127*
+
+### LLFR-00550 Title of a custom plot
+The title of the plot of a custom analysis must be its name.
+
+*Parent: HLFR-00178*
+
+### LLFR-00553 Lowest damping
+The pole of the KPIs must be the one with the lowest damping among those away from the origin.
+
+Note: A pole at the origin has no damping. The damping of an unstable pole is negative.
+
+*Parent: HLFR-00180*
+
+### LLFR-00575 Poles with the same damping
+When several poles share the lowest damping, the pole of the KPIs must be the slowest one or, when they are unstable, the fastest one.
+
+*Parent: HLFR-00180*
+
+### LLFR-00618 Size of a margin
+The app must compare a margin with its criteria without its sign.
+
+Note: A margin of -8 dB is as good as one of 8 dB. The owner decided this on 2026-12-29.
+
+*Parent: HLFR-00202*
+
+### LLFR-00619 Closed loop of a broken loop
+The app must take as unstable a broken loop SISO system whose closed loop, with a negative feedback of 1, has a pole with a positive real part.
+
+Note: This is the closed loop of the critical point of the Nichols plot. All its poles count, also for a custom analysis with a frequency range.
+
+*Parent: HLFR-00201*
+
+### LLFR-00620 Value equal to a limit
+A KPI equal to its satisfactory or its unacceptable value must have the better of the two results that this value separates.
+
+Note: For example, with 6 and 3, a margin of 6 dB is satisfactory and one of 3 dB is acceptable.
+
+*Parent: HLFR-00193*
+
+### LLFR-00621 Order of the curves
+The plots must draw the red curves over the yellow ones, and these over the green ones.
+
+*Parent: HLFR-00195*
+
+### LLFR-00637 Yellow of the plots
+The yellow of the plots must be darker than that of the summary tables, so that it is seen on white.
+
+*Parent: HLFR-00194*
+
+### LLFR-00622 Plot without criteria
+The curves of an analysis without criteria must keep the colors that MATLAB gives them.
+
+*Parent: HLFR-00195, HLFR-00127*
+
+### LLFR-00641 Analysis with all its criteria skipped
+The app must treat an analysis whose criteria are all skipped as one without criteria (LLFR-00622, LLFR-00632).
+
+Note: An unstable closed loop only makes red the margins that are not skipped (HLFR-00201).
+
+*Parent: HLFR-00204*
+
+### LLFR-00642 Skipped criteria in the introduction
+The introduction must say which criteria are skipped.
+
+*Parent: HLFR-00200, HLFR-00204*
+
+### LLFR-00623 Criteria of the PNG files
+The PNG files of a case must have the colors of the criteria that the file chosen in the analysis panel has when the case runs.
+
+*Parent: HLFR-00195*
+
+### LLFR-00624 Criteria that can't be used
+When the file of LLFR-00623 can't be used, a case with the option of the PNG files must fail.
+
+*Parent: HLFR-00195, HLFR-00105*
+
+### LLFR-00554 Names of the pole KPIs
+The names of the pole KPIs must be `pole position`, `lowest damping`, `lowest damping frequency (rad/s)` and `lowest damping time to double (s)`, in this order.
+
+*Parent: HLFR-00180*
+
+### LLFR-00555 Text of the pole position
+The position of a pole must be a text such as `-3 + 5j`, with the positive imaginary part of a pair.
+
+Note: A real pole has only its real part.
+
+*Parent: HLFR-00180*
+
+### LLFR-00556 Pole KPI that does not exist
+A pole KPI that doesn't exist must be `NaN`.
+
+Note: For example, the time to double of a stable pole, and the four KPIs of a range without poles.
+
+*Parent: HLFR-00180*
+
+### LLFR-00558 Custom analyses in the partial KPI matrix
+The file of a partial KPI matrix with custom analyses must also hold a cell matrix named `custom_analyses`, with the column, the SISO system, the name, the original analysis and the frequency range of each one.
+
+Note: The documents and the summary tables then know the custom analyses, also when the custom analysis and criteria file changed later.
+
+*Parent: HLFR-00122, HLFR-00174*
 
 ### LLFR-00371 Analysis data file
 The execution must save the time and frequency responses of each SISO matrix in a `.mat` file whose name is `AnalysisData_` followed by what the name of its SISO matrix file has between `Siso_Matrix_` and the date, and by the date of LLFR-00407.
@@ -2441,14 +3190,14 @@ Note: The type tells which analyses a SISO system can have, also when the matrix
 *Parent: HLFR-00114, HLFR-00124*
 
 ### LLFR-00385 SISO matrices of an earlier version
-The message of LLFR-00316 must say for which cases the only matching SISO matrix lacks the numbers of LLFR-00351.
+The message of LLFR-00316 must say for which cases the only saved SISO matrix lacks the numbers of LLFR-00351 or the subindex of HLFR-00213.
 
 *Parent: HLFR-00116*
 
 ### LLFR-00386 SISO system missing from a reused matrix
 When a reused SISO matrix lacks a SISO system of the case, the case must fail.
 
-Note: This can happen at the low level, which doesn't compare the contents.
+Note: For example, a file that changed after the click on the play button.
 
 *Parent: HLFR-00121, HLFR-00105*
 
@@ -2533,6 +3282,31 @@ The documentation panel must show the name of the results folder without the pat
 
 *Parent: HLFR-00140*
 
+### LLFR-00625 Icon of the criteria choice
+The button of the documentation panel that chooses the custom analysis and criteria file must show only the icon of an arrow over a curve, with its name in a tip.
+
+*Parent: HLFR-00196*
+
+### LLFR-00626 Criteria choice removed
+The documentation panel must have a button that removes the choice of the custom analysis and criteria file.
+
+*Parent: HLFR-00196*
+
+### LLFR-00627 Invalid criteria choice
+When the file that the user chooses in the documentation panel isn't a custom analysis and criteria file (LLFR-00541), the app must refuse it with a message that says why.
+
+*Parent: HLFR-00196, HLFR-00067*
+
+### LLFR-00628 Text without criteria
+While no custom analysis and criteria file is chosen, the documentation panel must show in place of its name a text that says so.
+
+*Parent: HLFR-00196*
+
+### LLFR-00629 Click on the criteria
+A click on the name of the custom analysis and criteria file of the documentation panel must open it in the custom analysis and criteria definition window.
+
+*Parent: HLFR-00196*
+
 ### LLFR-00434 Format at the start
 The format of the documents must be PDF at the start, in a new session and in an opened session file that holds none.
 
@@ -2554,7 +3328,7 @@ The tick box of the summary tables must start unticked.
 *Parent: HLFR-00142*
 
 ### LLFR-00438 Icons of the summary table choices
-The buttons that choose the sub-filter and the definition must show only the icons of a funnel and of a sigma, with their names in tips.
+The buttons that choose the sub-filter and the definition must show only the icons of a funnel and of the columns of a table, with their names in tips.
 
 *Parent: HLFR-00143, HLFR-00163*
 
@@ -2581,7 +3355,7 @@ A click on the name of the chosen definition must open it in the summary table d
 *Parent: HLFR-00163*
 
 ### LLFR-00443 Documentation panel in the session file
-The session file must also hold the results folder, the format, the tick of the summary tables, the sub-filter and the definition.
+The session file must also hold the results folder, the format, the tick of the summary tables, the sub-filter, the definition and the custom analysis and criteria file.
 
 *Parent: HLFR-00004*
 
@@ -2662,6 +3436,21 @@ When the generation ends, the documentation panel must show the names of the fil
 
 *Parent: HLFR-00145*
 
+### LLFR-00656 Program of a created document
+The app must open a created file with the program that the operating system uses for its type.
+
+*Parent: HLFR-00210*
+
+### LLFR-00657 Created document that cannot be opened
+When a created file can't be opened, the app must say so in a message with its path.
+
+*Parent: HLFR-00210, HLFR-00067*
+
+### LLFR-00660 Option that opens the folder
+The option of HLFR-00211 must have the text "Open the folder".
+
+*Parent: HLFR-00211*
+
 ### LLFR-00480 Bar of the generation
 The progress window of the documentation must show a bar with the number of cases already documented and their total number.
 
@@ -2700,7 +3489,7 @@ When a folder has several partial KPI matrix files whose names differ only in th
 ### LLFR-00517 Cases of the same name
 When cases of different subfolders have the same name, the documentation must show the path of its subfolder before the name of each one.
 
-Note: For example, `run_2/EnvFilter_new_FlapsLIB_pos15`. The path starts at the results folder and leaves out the subfolder that has the name of the case. A tab of a summary table may have no room for it (LLFR-00462); the tabs follow the order of the sections of the document.
+Note: For example, `run_2/vs_analysis_model_manager_EnvFilter_new_FlapsLIB_pos15`. The path starts at the results folder and leaves out the subfolder that has the name of the case. A tab of a summary table may have no room for it (LLFR-00462); the tabs follow the order of the sections of the document.
 
 *Parent: HLFR-00149, HLFR-00152*
 
@@ -2758,6 +3547,35 @@ The title of a section must be the name of its case, and that of a plot the name
 
 *Parent: HLFR-00149*
 
+### LLFR-00686 Names of the PNG files in the results
+The file of a partial KPI matrix must also hold a cell matrix named `png_files`, with the title of each column of KPIs and the name of its PNG file.
+
+Note: It has only its titles without the option of the PNG files. In a file saved before this matrix was added, the app finds the PNG files by their names (LLFR-00374) and the date of the partial KPI matrix.
+
+*Parent: HLFR-00217*
+
+### LLFR-00687 PNG files of another execution
+The app must count as missing the PNG files that are not from the execution of the partial KPI matrix.
+
+Note: For example, those of an earlier execution, when the last one ran without the option of the PNG files.
+
+*Parent: HLFR-00217*
+
+### LLFR-00688 Damaged PNG file
+The app must count as missing a PNG file that can not be read as an image.
+
+*Parent: HLFR-00217*
+
+### LLFR-00689 Files written by the generation
+The generation must write only the documents and the summary table files.
+
+Note: It neither runs an analysis nor creates a missing file.
+
+*Parent: HLFR-00148, HLFR-00152*
+
+### LLFR-00671 DELETED
+DELETED
+
 ### LLFR-00459 Levels of the navigation
 The navigation panel must list the introduction and the cases, with the plots of each case below it.
 
@@ -2772,6 +3590,30 @@ The introduction must have the version of plat, the date, the results folder, th
 The introduction must give for each case its model folder, index, envelope filter, configuration, number of linear models and date.
 
 *Parent: HLFR-00151*
+
+### LLFR-00634 Values of the criteria in the introduction
+The introduction must say for each KPI with criteria which values are green, yellow and red.
+
+Note: These include the NaN and the infinite value.
+
+*Parent: HLFR-00200*
+
+### LLFR-00635 Rules of the colors in the introduction
+The introduction must say how the colors of a curve, of a KPI and of the name of a linear model are chosen.
+
+Note: This includes the unstable closed loops (HLFR-00201).
+
+*Parent: HLFR-00200*
+
+### LLFR-00693 Colors of the plots in the introduction
+The introduction must say that the plots have the colors of the criteria that the execution used.
+
+*Parent: HLFR-00200*
+
+### LLFR-00636 Introduction without criteria
+Without a custom analysis and criteria file, the introduction must say that the summary tables have no colors.
+
+*Parent: HLFR-00200*
 
 ### LLFR-00476 Case that can't be documented
 When the files of a case can't be used, the generation must go on without that case.
@@ -2796,14 +3638,23 @@ A summary table must show the name of each linear model without its folder and i
 *Parent: HLFR-00164*
 
 ### LLFR-00463 Titles of the columns of a table
-The title of a column of KPIs must be the name of the SISO system and the name of the KPI with its unit, separated by a comma.
+The title of a column of KPIs of an original analysis must be the name of the SISO system and the name of the KPI with its unit, separated by a comma.
 
 Note: For example, `BL_at_elevator, gain margin (dB)`.
 
 *Parent: HLFR-00164*
 
-### LLFR-00464 KPIs of Bode and Nichols
-A summary table must show the KPIs that the Bode and Nichols analyses of a SISO system share only once.
+### LLFR-00464 Shared KPIs
+A summary table must show the KPIs that several original analyses of a SISO system share only once.
+
+Note: They are the Bode and the Nichols analyses, and the two maps.
+
+*Parent: HLFR-00164*
+
+### LLFR-00559 Titles of the custom columns
+The title of a column of KPIs of a custom analysis must have the name of the analysis between those of the SISO system and of the KPI.
+
+Note: For example, `BL_at_elevator, Poles map up to 5, lowest damping`.
 
 *Parent: HLFR-00164*
 
@@ -2812,15 +3663,65 @@ A summary table must show an infinite value and a KPI that doesn't exist as the 
 
 *Parent: HLFR-00152, HLFR-00164*
 
+### LLFR-00630 Criteria of the summary tables
+The summary tables must have the colors of the criteria of the file chosen in the documentation panel.
+
+Note: The plots of the documents keep the colors of the execution (LLFR-00623, LLFR-00693).
+
+*Parent: HLFR-00197, HLFR-00198*
+
+### LLFR-00631 KPIs that the documentation classifies
+The generation must classify the KPIs that the partial KPI matrix has.
+
+Note: The results saved before version 0.033 have no undershoot, so it has no color and does not count for the name of the linear model.
+
+*Parent: HLFR-00195, HLFR-00197, HLFR-00198*
+
+### LLFR-00632 Cells without criteria
+A summary table must leave without color the cells of the KPIs without criteria and the names of the linear models without any.
+
+*Parent: HLFR-00197, HLFR-00198*
+
+### LLFR-00633 Tab of the introduction
+The first tab of a summary table file must be that of the introduction, with the name "Introduction".
+
+*Parent: HLFR-00199*
+
 ### LLFR-00467 Variable missing from a subindex
 When the subindex of a case lacks a variable of the definition or of the sub-filter, the app must leave out the summary table file of its manager.
 
 *Parent: HLFR-00152, HLFR-00144*
 
+### LLFR-00690 Case without its partial KPI matrix
+A subfolder with a SISO matrix must count as a case without its partial KPI matrix when it has none for that SISO matrix.
+
+Note: For example, after a cancelled execution.
+
+*Parent: HLFR-00218*
+
+### LLFR-00691 Document without a partial KPI matrix
+The app must leave out the document of a manager when one of its cases has no partial KPI matrix.
+
+Note: That file says which analyses the case has.
+
+*Parent: HLFR-00217, HLFR-00218*
+
+### LLFR-00692 Files of the other managers
+Missing results must stop only the files of their own analysis model manager.
+
+Note: Missing PNG files stop the document, but not the summary table.
+
+*Parent: HLFR-00217, HLFR-00218*
+
 ### LLFR-00468 Message about a missing variable
 When the app leaves out a summary table file (LLFR-00467), it must name the case and the variables in a message.
 
 *Parent: HLFR-00152, HLFR-00067*
+
+### LLFR-00694 Option in the warning about PNG files
+The message about missing PNG files must ask the user to tick the option of the PNG files.
+
+*Parent: HLFR-00219*
 
 ## Errors
 
@@ -2828,6 +3729,20 @@ When the app leaves out a summary table file (LLFR-00467), it must name the case
 When a file causes a problem, the message of the app must hold the name of the file and the reason of the problem.
 
 *Parent: HLFR-00067*
+
+## Window in use
+
+### LLFR-00655 Focus after any dialog
+The focus must also return to the creation or definition window after a cancelled dialog, a question or a message of that window.
+
+*Parent: HLFR-00209*
+
+### LLFR-00661 Dialog that closes without flickering
+When a dialog of a creation or definition window closes, the app must keep the order of its windows on the screen.
+
+Note: macOS fades its dialogs out. A window raised in the meantime covers the dialog at once, which the user sees as a flicker.
+
+*Parent: HLFR-00209*
 
 ## Last folders
 
@@ -2839,7 +3754,7 @@ Note: The same button or the same kind of file is the same operation, and so is 
 *Parent: HLFR-00069*
 
 ### LLFR-00186 Folder of a file that was already saved
-The dialog that saves a session, a filter set, an analysis set, an envelope filter or a summary table definition that already has a file must start in the folder of that file.
+The dialog that saves a session, a filter set, an analysis set, an envelope filter, a summary table definition, custom analyses or an execution batch that already have a file must start in the folder of that file.
 
 *Parent: HLFR-00069*
 

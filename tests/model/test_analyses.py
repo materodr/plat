@@ -8,10 +8,12 @@ import unittest
 import numpy as np
 from matplotlib.figure import Figure
 
+from tests.result_samples import passing_models
 from tests.support import covers
 
 from model.analyses import ANALYSIS_CLASS_DICT
-from model.analysis import ANALYSIS_NAME_TUPLE, AnalysisElement
+from model.analysis import (
+    ANALYSIS_NAME_TUPLE, AnalysisDefinition, AnalysisElement)
 from model.analysis_manager import (
     AnalysisManager, SisoMatrix, read_siso_matrix, run_analyses)
 from model.execution import Case
@@ -117,8 +119,7 @@ class AnalysesTest(unittest.TestCase):
         kpi_list = kpis_of("Nichols", FIRST_ORDER_TUPLE)
         self.assertEqual((kpi_list[0], kpi_list[2]), (math.inf, math.inf))
         self.assertTrue(math.isnan(kpi_list[1]) and math.isnan(kpi_list[3]))
-        for name_str in ("Ramp input", "Poles map", "Pole-zero map"):
-            self.assertEqual(kpis_of(name_str, LOOP_TUPLE), [])
+        self.assertEqual(kpis_of("Ramp input", LOOP_TUPLE), [])
 
     @covers("LLFR-00367", "LLFR-00368", "LLFR-00369", "LLFR-00370")
     def test_the_step_kpis(self) -> None:
@@ -127,24 +128,24 @@ class AnalysesTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        overshoot_f, double_s, rise_s = kpis_of(
+        overshoot_f, _, double_s, rise_s = kpis_of(
             "Step input", SECOND_ORDER_TUPLE)
         self.assertAlmostEqual(overshoot_f, 100 * math.exp(
             -math.pi * 0.5 / math.sqrt(0.75)), places=2)
         self.assertTrue(math.isnan(double_s))
         self.assertAlmostEqual(rise_s, 0.818788, places=4)
         self.assertAlmostEqual(kpis_of(
-            "Step input", FIRST_ORDER_TUPLE)[2],
+            "Step input", FIRST_ORDER_TUPLE)[3],
             math.log(9), places=4)
-        overshoot_f, double_s, rise_s = kpis_of(
+        overshoot_f, _, double_s, rise_s = kpis_of(
             "Step input", UNSTABLE_TUPLE)
         self.assertAlmostEqual(double_s, 2 * math.log(2))
         self.assertTrue(math.isnan(overshoot_f) and math.isnan(rise_s))
         # An integrator doesn't settle, and a derivative settles at zero.
-        for matrix_tuple in (LOOP_TUPLE,
-                             system_of([1.0, 0.0], [1.0, 2.0, 4.0])):
-            self.assertTrue(all(math.isnan(value) for value in kpis_of(
-                "Step input", matrix_tuple)))
+        self.assertTrue(all(math.isnan(value) for value in kpis_of(
+            "Step input", LOOP_TUPLE)))
+        self.assertTrue(math.isnan(kpis_of("Step input", system_of(
+            [1.0, 0.0], [1.0, 2.0, 4.0]))[3]))
 
     @covers("LLFR-00367", "LLFR-00368")
     def test_the_step_kpis_of_fast_and_slow_modes(self) -> None:
@@ -157,7 +158,7 @@ class AnalysesTest(unittest.TestCase):
         for slow_rads in (0.005, 0.001):
             a_array = np.array([[-1.6, -16.0, 0.0], [1.0, 0.0, 0.0],
                                 [0.0, 0.0, -slow_rads]])
-            overshoot_f, _, rise_s = kpis_of("Step input", (
+            overshoot_f, _, _, rise_s = kpis_of("Step input", (
                 a_array, [1.0, 0.0, 1.0], [0.0, 15.2, 0.05 * slow_rads],
                 0.0))
             self.assertAlmostEqual(overshoot_f, 45.04, delta=0.5)
@@ -172,7 +173,7 @@ class AnalysesTest(unittest.TestCase):
         """
         a_array = np.diag([-1.0] * 4) + np.diag([1.0] * 3, 1)
         self.assertAlmostEqual(kpis_of("Step input", (
-            a_array, [0.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 0.0], 0.0))[2],
+            a_array, [0.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 0.0], 0.0))[3],
             4.936, places=2)
 
     @covers("LLFR-00367", "LLFR-00368")
@@ -185,7 +186,7 @@ class AnalysesTest(unittest.TestCase):
         a_array = np.array([[-20.0, 20.0, 0.0], [0.0, -20.0, 0.0],
                             [0.0, 0.0, -0.001]])
         self.assertAlmostEqual(kpis_of("Step input", (
-            a_array, [0.0, 20.0, 0.001], [0.95, 0.0, 0.05], 0.0))[2],
+            a_array, [0.0, 20.0, 0.001], [0.95, 0.0, 0.05], 0.0))[3],
             0.2066, delta=0.003)
 
     @covers("LLFR-00364")
@@ -327,6 +328,37 @@ class PlotsTest(unittest.TestCase):
             # The lines of damping and of natural frequency.
             self.assertGreater(len(axes.lines), 20)
 
+    @covers("LLFR-00552", "LLFR-00658", "LLFR-00659")
+    def test_the_axes_of_a_custom_map(self) -> None:
+        """They reach the largest frequency, in the same numbers.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        # The poles are at -0.2 and -3, so at 0.2 and 3 rad/s.
+        system = LinearSystem(*map(np.array, system_of(
+            [1.0], [1.0, 3.2, 0.6])))
+        for maximum_rads, pole_list in ((0.79, [-0.2]), (0.1, []),
+                                        (3.0, [-0.2, -3.0]),
+                                        (math.inf, [-0.2, -3.0])):
+            analysis = ANALYSIS_CLASS_DICT["Poles map"](
+                "Poles map a", 0.0, maximum_rads)
+            response = analysis.get_response(system)
+            np.testing.assert_allclose(
+                sorted(response.pole_array.real), sorted(pole_list))
+            figure = Figure()
+            analysis.plot(figure, [response], "BL")
+            left_f, right_f = figure.axes[0].get_xlim()
+            bottom_f, top_f = figure.axes[0].get_ylim()
+            with self.subTest(maximum_rads=maximum_rads):
+                if maximum_rads < math.inf:
+                    for limit_f in (-left_f, -bottom_f, top_f):
+                        self.assertGreaterEqual(limit_f, maximum_rads)
+                        self.assertLess(limit_f, 1.1 * maximum_rads)
+                    self.assertTrue(0 < right_f < 0.2 * maximum_rads)
+                else:
+                    self.assertTrue(-4.0 < left_f < -3.0)
+
 
 class AnalysisManagerTest(unittest.TestCase):
     """Run the analyses of a whole SISO matrix."""
@@ -341,6 +373,9 @@ class AnalysisManagerTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder_str = folder.name
         self.path_str = os.path.join(folder.name, "Siso_Matrix_one.mat")
+        patcher = passing_models(["plm_a.1.mat", "plm_b.mat"])
+        self.models_mock = patcher.start()
+        self.addCleanup(patcher.stop)
         with open(self.path_str, "wb") as matrix_file:
             matrix_file.write(mat_file_bytes({
                 "a_b_c_d_matrix": [
@@ -362,19 +397,23 @@ class AnalysisManagerTest(unittest.TestCase):
         siso_matrix = read_siso_matrix(self.path_str)
         self.assertIsInstance(siso_matrix, SisoMatrix)
         row_list = AnalysisManager(siso_matrix, {
-            "BL": ["Nichols", "Pole-zero map"],
-            "cmd": ["Step input", "Ramp input"]}).run_all()
+            siso_str: [AnalysisDefinition(name_str, name_str)
+                       for name_str in name_tuple]
+            for siso_str, name_tuple in (
+                ("BL", ("Nichols", "Pole-zero map")),
+                ("cmd", ("Step input", "Ramp input")))}).run_all()
         self.assertEqual(row_list[0], [
             "model", "BL_Nichols", "BL_Pole_zero_map", "cmd_Step_input",
             "cmd_Ramp_input"])
         self.assertEqual([row[0] for row in row_list[1:]],
                          ["plm_a.1.mat", "plm_b.mat"])
-        self.assertEqual([row_list[1][2], row_list[1][4]], ["no KPIs"] * 2)
+        self.assertEqual(row_list[1][4], "no KPIs")
+        self.assertEqual(row_list[1][2][0], ["pole position", "-1"])
         self.assertEqual([kpi_list[0] for kpi_list in row_list[1][1]], [
             "gain margin (dB)", "gain margin frequency (rad/s)",
             "phase margin (deg)", "phase margin frequency (rad/s)",
             "inside the diamond"])
-        self.assertAlmostEqual(row_list[2][3][1][1], 2 * math.log(2))
+        self.assertAlmostEqual(row_list[2][3][2][1], 2 * math.log(2))
 
     @covers("LLFR-00358", "LLFR-00359", "LLFR-00360", "LLFR-00371",
             "LLFR-00372", "LLFR-00373", "LLFR-00374")
@@ -457,6 +496,46 @@ class AnalysisManagerTest(unittest.TestCase):
             if name_str.endswith(".png")), [
                 f"BL_Bode_a{DATE_STR}.png", f"BL_Bode_b{DATE_STR}.png"])
 
+    @covers("LLFR-00669", "LLFR-00670", "LLFR-00429")
+    def test_only_the_models_that_pass_now(self) -> None:
+        """The others are left out, and a missing one fails the case.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        case = Case(FilterChoice("/m"),
+                    (AnalysisElement("/x/a.m", "BL", "Bode"),))
+        self.models_mock.return_value = ["/m/sub/plm_b.mat"]
+        written_dict = {}
+        options = ExecutionOptions(True, True)
+        list(run_analyses(case, (self.path_str,), options, DATE_STR, {},
+                          written_dict))
+        kpi_str = os.path.join(self.folder_str,
+                               f"PartialKPIMatrix_one{DATE_STR}.mat")
+        content_dict = read_mat_file(kpi_str)
+        for name_str in ("partial_kpi_matrix", "subindex"):
+            self.assertEqual(
+                [row[0] for row in cell_rows(content_dict[name_str])],
+                ["model", "plm_b.mat"])
+        self.assertTrue(all(
+            name_str.startswith("plm_b_") for name_str in read_mat_file(
+                kpi_str.replace("PartialKPIMatrix", "AnalysisData"))))
+        # Another case of this execution, one minute later.
+        other_case = Case(FilterChoice("/other"), case.analysis_tuple)
+        list(run_analyses(other_case, (self.path_str,), options,
+                          DATE_STR.replace("13h05", "13h06"), {},
+                          written_dict))
+        self.assertTrue({
+            "PartialKPIMatrix_one_2_Dec-27-2026_13h06.mat",
+            "AnalysisData_one_2_Dec-27-2026_13h06.mat",
+            "BL_Bode_2_Dec-27-2026_13h06.png"} <= set(
+                os.listdir(self.folder_str)))
+        for name_list in (["plm_b.mat", "plm_c.mat"], ["plm_b.mat"] * 2):
+            self.models_mock.return_value = name_list
+            with self.assertRaisesRegex(FileProblem, "lacks linear models"):
+                list(run_analyses(case, (self.path_str,), options, DATE_STR,
+                                  {}, {}))
+
     @covers("LLFR-00386", "LLFR-00353")
     def test_a_matrix_that_lacks_something(self) -> None:
         """A missing system or missing numbers say so.
@@ -464,12 +543,13 @@ class AnalysisManagerTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
+        bode = AnalysisDefinition("Bode", "Bode")
         with self.assertRaisesRegex(FileProblem, "isn't available"):
             AnalysisManager(read_siso_matrix(self.path_str),
-                            {"cmd": ["Bode"]}).run_all()
+                            {"cmd": [bode]}).run_all()
         with self.assertRaisesRegex(FileProblem, "system other"):
             AnalysisManager(read_siso_matrix(self.path_str),
-                            {"other": ["Bode"]}).run_all()
+                            {"other": [bode]}).run_all()
         with open(self.path_str, "wb") as matrix_file:
             matrix_file.write(mat_file_bytes({"siso_matrix": [["model"]]}))
         with self.assertRaisesRegex(FileProblem, "numbers"):

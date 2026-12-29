@@ -2,7 +2,7 @@
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QCheckBox, QHBoxLayout, QRadioButton, QVBoxLayout, QWidget)
+    QCheckBox, QHBoxLayout, QMenu, QRadioButton, QVBoxLayout, QWidget)
 
 from model.documentation import DocumentationState
 from model.session import (
@@ -10,13 +10,16 @@ from model.session import (
 from view import theme
 from view.background import BackgroundRunner
 from view.file_dialogs import (
-    DEFINITION_FILTER_STR, ENVELOPE_FILTER_STR, FileDialogs)
+    CUSTOM_FILTER_STR, DEFINITION_FILTER_STR, ENVELOPE_FILTER_STR,
+    FileDialogs)
+from view.file_manager import open_file
 from view.icon_button import small_icon_button
 from view.progress_window import DocumentationWindow
 from view.side_panels import SidePanel
 from view.widgets import ElidedLabel, titled_label
 
 NO_FOLDER_STR = "No results folder chosen"
+NO_CRITERIA_STR = "No criteria"
 NO_SUB_FILTER_STR = "No sub-filter"
 NO_DEFINITION_STR = "No definition"
 FORMAT_TEXT_TUPLE = ((PDF_FORMAT_STR, "PDF"), (WORD_FORMAT_STR, "Word"))
@@ -29,6 +32,8 @@ class DocumentationPanel(SidePanel):
 
     Attributes:
         folder_button, folder_label: choose the results folder and show it.
+        criteria_button, criteria_label, remove_criteria_button: the
+            custom analysis and criteria file.
         format_button_dict: the choice of each format.
         tables_box: tells whether the summary tables are created.
         sub_filter_button, sub_filter_label, remove_sub_filter_button:
@@ -57,6 +62,18 @@ class DocumentationPanel(SidePanel):
             lambda: self.controller.choose_results_folder())
         self.folder_label = ElidedLabel(NO_FOLDER_STR)
         self.add_choice(self.folder_button, self.folder_label)
+        # HLFR-00196: directly below the results folder.
+        self.criteria_button = small_icon_button(
+            "custom", "Custom analyses and criteria",
+            "Choose the file with the criteria that color the plots and\n"
+            "the summary tables. Without one, they have no such colors.",
+            lambda: self.controller.choose_criteria())
+        self.criteria_label = ElidedLabel(NO_CRITERIA_STR)
+        self.remove_criteria_button = small_icon_button(
+            "remove", "Remove", "Remove the criteria",
+            lambda: self.controller.change_choice(criteria_path_str=""))
+        self.add_choice(self.criteria_button, self.criteria_label,
+                        self.remove_criteria_button)
         self.add_line()
         self.create_documents()
         self.add_line()
@@ -88,7 +105,7 @@ class DocumentationPanel(SidePanel):
                                                  "section_title"))
         self.format_button_dict = {}
         format_layout = QHBoxLayout()
-        format_layout.setSpacing(theme.LEVEL_SPACING_I)
+        format_layout.setSpacing(theme.FORMAT_SPACING_I)
         for format_str, text_str in FORMAT_TEXT_TUPLE:
             # Qt marks exactly one of the two.
             format_button = QRadioButton(text_str)
@@ -128,7 +145,7 @@ class DocumentationPanel(SidePanel):
         self.add_choice(self.sub_filter_button, self.sub_filter_label,
                         self.remove_sub_filter_button)
         self.definition_button = small_icon_button(
-            "sigma", "Summary table definition",
+            "columns", "Summary table definition",
             "Choose the variables of the summary tables.\n"
             "Without a definition, they have only the KPIs.",
             lambda: self.controller.choose_definition())
@@ -181,10 +198,13 @@ class DocumentationPanel(SidePanel):
             state: what the user can do.
         Outputs: none.
         """
-        # LLFR-00432, LLFR-00433: the names, with the paths in the tips.
+        # LLFR-00432, LLFR-00433, LLFR-00628: the names, with the paths in
+        # the tips.
         for label, path_str, empty_str in (
                 (self.folder_label, choice.results_folder_path_str,
                  NO_FOLDER_STR),
+                (self.criteria_label, choice.criteria_path_str,
+                 NO_CRITERIA_STR),
                 (self.sub_filter_label, choice.sub_filter_path_str,
                  NO_SUB_FILTER_STR),
                 (self.definition_label, choice.definition_path_str,
@@ -196,10 +216,13 @@ class DocumentationPanel(SidePanel):
         self.tables_box.blockSignals(False)
         # LLFR-00478: nothing changes until the generation ends.
         is_free_b = not state.is_running_b
-        for widget in (self.folder_button, self.tables_box,
+        for widget in (self.folder_button, self.criteria_button,
+                       self.tables_box,
                        *self.format_button_dict.values(),
                        self.sub_filter_button, self.definition_button):
             widget.setEnabled(is_free_b)
+        self.remove_criteria_button.setEnabled(
+            is_free_b and bool(choice.criteria_path_str))
         self.remove_sub_filter_button.setEnabled(
             is_free_b and bool(choice.sub_filter_path_str))
         self.remove_definition_button.setEnabled(
@@ -215,7 +238,8 @@ class DocumentationPanel(SidePanel):
 
         Inputs:
             path_tuple: their paths.
-        Outputs: none. A click on a name opens the folder.
+        Outputs: none. A click on a name opens the file (HLFR-00210), and
+            the right button has the folder (HLFR-00211).
         """
         self.created_title_label.setVisible(bool(path_tuple))
         if path_tuple == tuple(label.path_str
@@ -227,10 +251,52 @@ class DocumentationPanel(SidePanel):
             label.deleteLater()
         self.created_label_list = []
         for path_str in path_tuple:
-            label = ElidedLabel()
+            label = CreatedLabel()
             label.show_path(path_str)
             self.created_layout.addWidget(label)
             self.created_label_list.append(label)
+
+
+class CreatedLabel(ElidedLabel):
+    """The name of a file that the generation created."""
+
+    def __init__(self) -> None:
+        """Create the label without a file (LLFR-00656, LLFR-00660).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        super().__init__()
+        self.open_path = self.open_document
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.customContextMenuRequested.connect(
+            lambda position: self.folder_menu().popup(
+                self.mapToGlobal(position)))
+
+    def open_document(self, path_str: str) -> None:
+        """Open the file with its program (LLFR-00656).
+
+        Inputs:
+            path_str: its path.
+        Outputs: none. The user is told when it can't be opened
+            (LLFR-00657).
+        """
+        if not open_file(path_str):
+            FileDialogs(self.window()).show_file_problem(
+                path_str, f"It couldn't be opened:\n{path_str}\n\n"
+                "It may have been moved, renamed or deleted, or no program "
+                "opens this type of file.")
+
+    def folder_menu(self) -> QMenu:
+        """Create the menu of the right button (LLFR-00660).
+
+        Inputs: none.
+        Outputs: the menu.
+        """
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.addAction("Open the folder", self.show_place)
+        return menu
 
 
 class DocumentationView(FileDialogs):
@@ -287,6 +353,15 @@ class DocumentationView(FileDialogs):
         Outputs: its path, or "" when the user cancels.
         """
         return self.ask_folder("Choose the results folder")
+
+    def ask_criteria(self) -> str:
+        """Ask for the custom analysis and criteria file (LLFR-00565).
+
+        Inputs: none.
+        Outputs: its path, or "" when the user cancels.
+        """
+        return self.ask_open_path("Choose the custom analyses and criteria",
+                                  CUSTOM_FILTER_STR)
 
     def ask_sub_filter(self) -> str:
         """Ask for the sub-filter (LLFR-00183, LLFR-00438).

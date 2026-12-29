@@ -42,6 +42,7 @@ class FrequencyResponse:
         gain_array: the gains in dB.
         phase_array: the phases in degrees, without jumps of 360.
         system: the LinearSystem that it comes from.
+        minimum_rads: the smallest frequency considered, or 0 for none.
     """
 
     # LLFR-00372: the three vectors of the analysis data.
@@ -49,6 +50,7 @@ class FrequencyResponse:
     gain_array: np.ndarray
     phase_array: np.ndarray
     system: object
+    minimum_rads: float = 0.0
 
 
 @dataclasses.dataclass(frozen=True)
@@ -180,12 +182,16 @@ class LinearSystem:
             return self.evaluate(np.imag(s_array) * (1.0 + 1e-9) + 1e-12)
         return state_array[:, :, 0] @ self.c_array + self.d_f
 
-    def frequencies(self) -> np.ndarray:
+    def frequencies(self, minimum_rads: float = 0.0,
+                    maximum_rads: float = math.inf) -> np.ndarray:
         """Choose the frequencies of a response (LLFR-00373).
 
-        Inputs: none.
-        Outputs: SAMPLE_COUNT_I growing frequencies in rad/s, which go one
-            decade beyond the dynamics and have more points around it.
+        Inputs:
+            minimum_rads, maximum_rads: the limits of the frequencies
+                (LLFR-00551); 0 and infinite mean no limit.
+        Outputs: SAMPLE_COUNT_I growing frequencies in rad/s. Without a
+            limit they go one decade beyond the dynamics, and they have
+            more points around it.
         """
         root_array = np.concatenate([self.pole_array, self.zero_array])
         size_array = np.abs(root_array)
@@ -197,6 +203,13 @@ class LinearSystem:
             high_f = math.ceil(math.log10(size_array.max())) + 1.0
         low_f = self.extended_limit(low_f, -1)
         high_f = self.extended_limit(high_f, 1)
+        if minimum_rads > 0:
+            low_f = math.log10(minimum_rads)
+            high_f = max(high_f, low_f + 1.0)
+        if maximum_rads < math.inf:
+            high_f = math.log10(maximum_rads)
+            if not minimum_rads > 0:
+                low_f = min(low_f, high_f - 1.0)
         local_list = [np.zeros(0)]
         for root, size_f in zip(root_array, size_array):
             # A mode with little damping has a narrow peak.
@@ -217,7 +230,8 @@ class LinearSystem:
             place_i = int(np.argmax(np.diff(point_array)))
             point_array = np.insert(point_array, place_i + 1, (
                 point_array[place_i] + point_array[place_i + 1]) / 2)
-        return 10.0 ** point_array
+        # The power gives back the limits with rounding.
+        return np.clip(10.0 ** point_array, minimum_rads, maximum_rads)
 
     def extended_limit(self, limit_f: float, step_i: int) -> float:
         """Go on while the curve still walks to 0 dB (LLFR-00364).
@@ -235,18 +249,31 @@ class LinearSystem:
             limit_f += step_i
         return limit_f
 
-    def frequency_response(self) -> FrequencyResponse:
-        """Compute the frequency response (LLFR-00375).
+    def frequency_response(self, minimum_rads: float = 0.0,
+                           maximum_rads: float = math.inf
+                           ) -> FrequencyResponse:
+        """Compute the frequency response (LLFR-00375, LLFR-00551).
 
-        Inputs: none.
+        Inputs:
+            minimum_rads, maximum_rads: see frequencies.
         Outputs: the response. Its phase is that of the usual charts: near
             -180 deg where the gain crosses 0 dB or, without a crossing,
-            at the lowest frequency.
+            at the lowest frequency. With limits, it is the same as
+            without them.
         """
-        frequency_array = self.frequencies()
+        frequency_array = self.frequencies(minimum_rads, maximum_rads)
         value_array = self.evaluate(frequency_array)
         gain_array = 20.0 * np.log10(np.maximum(np.abs(value_array), 1e-300))
         phase_array = np.degrees(np.unwrap(np.angle(value_array)))
+        if minimum_rads > 0 or maximum_rads < math.inf:
+            whole = self.frequency_response()
+            whole_deg = np.interp(math.log(frequency_array[0]),
+                                  np.log(whole.frequency_array),
+                                  whole.phase_array)
+            return FrequencyResponse(
+                frequency_array, gain_array, phase_array + 360.0 * round(
+                    (whole_deg - phase_array[0]) / 360.0), self,
+                minimum_rads)
         crossing_array = np.nonzero(np.diff(np.sign(gain_array)))[0]
         place_i = int(crossing_array[0]) if crossing_array.size else 0
         turn_f = math.ceil((phase_array[place_i] - 60.0) / 360.0)
@@ -409,6 +436,22 @@ class LinearSystem:
         """
         return bool((self.pole_array.real > ZERO_LIMIT_RADS).any())
 
+    def is_closed_loop_unstable(self) -> bool:
+        """Tell whether closing the loop makes it unstable (LLFR-00619).
+
+        Inputs: none.
+        Outputs: True when a pole of the closed loop, with a negative
+            feedback of 1, has a positive real part, or when that loop
+            has no solution.
+        """
+        gain_f = 1.0 + self.d_f
+        if not gain_f:
+            return True
+        closed_array = self.a_array - np.outer(
+            self.b_array, self.c_array) / gain_f
+        return bool((np.linalg.eigvals(closed_array).real
+                     > ZERO_LIMIT_RADS).any())
+
     def time_response(self, is_ramp_b: bool,
                       duration_s: float = 0.0) -> TimeResponse:
         """Compute the response to a unit step or ramp (LLFR-00355).
@@ -435,6 +478,45 @@ class LinearSystem:
         return TimeResponse(
             time_array, state_array[:, :count_i] @ self.c_array
             + self.d_f * input_array, input_array, self)
+
+
+def in_range(root_array: np.ndarray, minimum_rads: float,
+             maximum_rads: float) -> np.ndarray:
+    """Keep the poles or zeros of a frequency range (LLFR-00552).
+
+    Inputs:
+        root_array: complex numbers, in rad/s.
+        minimum_rads, maximum_rads: the limits, which are included.
+    Outputs: those whose distance from the origin is in the range.
+    """
+    size_array = np.abs(root_array)
+    # Rounding doesn't take out a pole that is at a limit.
+    return root_array[(size_array >= minimum_rads * (1.0 - 1e-9))
+                      & (size_array <= maximum_rads * (1.0 + 1e-9))]
+
+
+def least_damped_pole(pole_array: np.ndarray):
+    """Find the pole with the lowest damping (LLFR-00553).
+
+    Inputs:
+        pole_array: the poles, in rad/s.
+    Outputs: the pole, that of a pair with the positive imaginary part,
+        or None without one. Those at the origin have no damping. Of
+        those with the same damping, it is the slowest one or, when they
+        are unstable, the fastest one.
+    """
+    pole_array = pole_array[np.abs(pole_array) > ZERO_LIMIT_RADS]
+    if not pole_array.size:
+        return None
+    size_array = np.abs(pole_array)
+    damping_array = -pole_array.real / size_array
+    lowest_f = damping_array.min()
+    equal_array = np.less(damping_array, lowest_f + 1e-9)
+    pole_array, size_array = pole_array[equal_array], size_array[equal_array]
+    place_i = int(np.argmax(size_array) if lowest_f < -1e-9
+                  else np.argmin(size_array))
+    pole = complex(pole_array[place_i])
+    return complex(pole.real, abs(pole.imag))
 
 
 def crossings(value_function, frequency_array, value_array) -> list:
@@ -484,6 +566,10 @@ def lowest_gain_margin(response: FrequencyResponse) -> tuple:
         if value.real < 0:
             margin_list.append((-20.0 * math.log10(abs(value)),
                                 frequency_rads))
+    if response.minimum_rads > 0:
+        # HLFR-00179: 0 rad/s is outside the range.
+        return min(margin_list, key=lambda margin_tuple: abs(
+            margin_tuple[0]), default=(math.inf, math.nan))
     # The curve also crosses the axis at 0 rad/s, unless it has a pole or
     # a zero there, which makes the gain change with the frequency.
     low_rads = float(response.frequency_array[0])

@@ -8,11 +8,7 @@ This module is pure Python and has no user interface code (COR-00009).
 import dataclasses
 import os
 
-# LLFR-00322: how strict the reuse of a SISO matrix is.
-HIGH_LEVEL_STR = "high"
-MEDIUM_LEVEL_STR = "medium"
-LOW_LEVEL_STR = "low"
-LEVEL_TUPLE = (HIGH_LEVEL_STR, MEDIUM_LEVEL_STR, LOW_LEVEL_STR)
+from model.analysis import unique_elements
 
 
 @dataclasses.dataclass(frozen=True)
@@ -77,6 +73,8 @@ class DocumentationChoice:
         sub_filter_path_str: the envelope filter file that chooses the
             linear models of the tables, or "" for all of them.
         definition_path_str: the summary table definition file, or "".
+        criteria_path_str: the custom analysis and criteria file that
+            colors the results, or "" (HLFR-00196).
     """
 
     # LLFR-00434, LLFR-00437: PDF, without the tables, at the start.
@@ -85,6 +83,7 @@ class DocumentationChoice:
     creates_tables_b: bool = False
     sub_filter_path_str: str = ""
     definition_path_str: str = ""
+    criteria_path_str: str = ""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -99,11 +98,11 @@ class Session:
         filter_set_tuple: the FilterChoice of each element of the
             filter set, in the order of its list.
         manager_path_str: the path of the analysis model manager, or "".
+        custom_path_str: the path of the custom analysis file, or "".
         analysis_set_tuple: the AnalysisElement of each element of the
             analysis set, in the order of its list.
         output_folder_path_str: the path of the output folder, or "".
         options: the options of the execute panel.
-        match_level_str: how strict the reuse is, one of LEVEL_TUPLE.
         reuses_matrices_b: True while saved SISO matrices are reused.
         case_tuple: the Case objects that the user added, in
             the order of their list.
@@ -122,14 +121,14 @@ class Session:
     output_folder_path_str: str = ""
     options: ExecutionOptions = ExecutionOptions()
     case_tuple: tuple = ()
-    # LLFR-00324: the level at the start.
-    match_level_str: str = HIGH_LEVEL_STR
     # LLFR-00346: nothing is reused until the user asks for it.
     reuses_matrices_b: bool = False
     # LLFR-00400: the cases that the user disabled.
     disabled_case_tuple: tuple = ()
     # LLFR-00443: the choices of the documentation panel.
     documentation: DocumentationChoice = DocumentationChoice()
+    # LLFR-00543: the custom analyses that the analysis panel offers.
+    custom_path_str: str = ""
 
 
 # What a path of a choice leads to, as the user reads it (LLFR-00009).
@@ -137,6 +136,7 @@ FOLDER_KIND_STR = "folder"
 INDEX_KIND_STR = "index"
 ENVELOPE_KIND_STR = "envelope filter"
 MANAGER_KIND_STR = "analysis model manager"
+CUSTOM_KIND_STR = "custom analysis and criteria file"
 OUTPUT_KIND_STR = "output folder"
 RESULTS_KIND_STR = "results folder"
 DEFINITION_KIND_STR = "summary table definition"
@@ -145,7 +145,8 @@ FOLDER_KIND_TUPLE = (FOLDER_KIND_STR, OUTPUT_KIND_STR, RESULTS_KIND_STR)
 DOCUMENTATION_KIND_DICT = {
     "results_folder_path_str": RESULTS_KIND_STR,
     "sub_filter_path_str": ENVELOPE_KIND_STR,
-    "definition_path_str": DEFINITION_KIND_STR}
+    "definition_path_str": DEFINITION_KIND_STR,
+    "criteria_path_str": CUSTOM_KIND_STR}
 
 
 def with_cases(session: Session, case_list: list) -> Session:
@@ -182,6 +183,8 @@ def missing_paths(session: Session) -> list:
                       (choice.envelope_filter_path_str, ENVELOPE_KIND_STR)]
     path_list += [(path_str, MANAGER_KIND_STR)
                   for path_str in manager_paths(session)]
+    path_list += [(path_str, CUSTOM_KIND_STR)
+                  for path_str in custom_paths(session)]
     path_list.append((session.output_folder_path_str, OUTPUT_KIND_STR))
     path_list += [(getattr(session.documentation, field_str), kind_str)
                   for field_str, kind_str in DOCUMENTATION_KIND_DICT.items()]
@@ -208,6 +211,45 @@ def manager_paths(session: Session) -> list:
                   for element in session.analysis_set_tuple]
     path_list += [element.manager_path_str for case in session.case_tuple
                   for element in case.analysis_tuple]
+    return [path_str for path_str in dict.fromkeys(path_list) if path_str]
+
+
+def with_one_manager(session: Session, panel_path_str: str) -> tuple:
+    """Keep one manager in an opened analysis set (LLFR-00647).
+
+    Inputs:
+        session: the session that has the opened set.
+        panel_path_str: the manager of the analysis panel, or "".
+    Outputs: a tuple (the session with that manager also in the panel
+        (LLFR-00646), the paths of the managers left out). An empty set
+        changes nothing.
+    """
+    path_list = list(dict.fromkeys(
+        element.manager_path_str for element in session.analysis_set_tuple))
+    if not path_list:
+        return session, []
+    kept_str = (panel_path_str if panel_path_str in path_list
+                else path_list[0])
+    return dataclasses.replace(
+        session, manager_path_str=kept_str,
+        analysis_set_tuple=tuple(
+            element for element in session.analysis_set_tuple
+            if element.manager_path_str == kept_str)), [
+                path_str for path_str in path_list if path_str != kept_str]
+
+
+def custom_paths(session: Session) -> list:
+    """List the custom analysis files of a session (LLFR-00543).
+
+    Inputs:
+        session: the session.
+    Outputs: the path of the chosen file and those of the analysis set
+        and of the cases, each once.
+    """
+    path_list = [session.custom_path_str]
+    for element_tuple in (session.analysis_set_tuple, *(
+            case.analysis_tuple for case in session.case_tuple)):
+        path_list += [element.custom_path_str for element in element_tuple]
     return [path_str for path_str in dict.fromkeys(path_list) if path_str]
 
 
@@ -247,18 +289,28 @@ def with_new_paths(session: Session, new_path_dict: dict) -> Session:
         """
         return new_path_dict.get((path_str, MANAGER_KIND_STR), path_str)
 
+    def moved_custom(path_str: str) -> str:
+        """Replace the path of a custom analysis file (LLFR-00543).
+
+        Inputs:
+            path_str: the path that the file holds.
+        Outputs: its new path, or the same one.
+        """
+        return new_path_dict.get((path_str, CUSTOM_KIND_STR), path_str)
+
     def moved_analyses(analysis_tuple: tuple) -> tuple:
-        """Replace the managers of analyses (LLFR-00227).
+        """Replace the files of analyses (LLFR-00227, LLFR-00543).
 
         Inputs:
             analysis_tuple: AnalysisElement objects.
         Outputs: the analyses with their new paths, each once.
         """
         # LLFR-00215: two old paths may lead to the same file now.
-        return tuple(dict.fromkeys(
-            dataclasses.replace(element, manager_path_str=moved_manager(
-                element.manager_path_str))
-            for element in analysis_tuple))
+        return unique_elements([dataclasses.replace(
+            element,
+            manager_path_str=moved_manager(element.manager_path_str),
+            custom_path_str=moved_custom(element.custom_path_str))
+            for element in analysis_tuple])
 
     def moved_documentation(
             documentation: DocumentationChoice) -> DocumentationChoice:
@@ -283,6 +335,7 @@ def with_new_paths(session: Session, new_path_dict: dict) -> Session:
         filter_set_tuple=tuple(moved(choice) for choice
                                in session.filter_set_tuple),
         manager_path_str=moved_manager(session.manager_path_str),
+        custom_path_str=moved_custom(session.custom_path_str),
         output_folder_path_str=new_path_dict.get(
             (session.output_folder_path_str, OUTPUT_KIND_STR),
             session.output_folder_path_str),

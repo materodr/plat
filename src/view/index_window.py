@@ -256,7 +256,9 @@ class IndexWindow(QWidget, FileDialogs):
         Outputs: True when it finished, False when the user cancelled
             (LLFR-00025).
         """
-        return bool(CreationProgress(creation, self).exec())
+        is_finished_b = bool(CreationProgress(creation, self).exec())
+        self.return_focus()
+        return is_finished_b
 
     def show_index_choices(self, controller) -> None:
         """Show what was chosen (LLFR-00018).
@@ -287,13 +289,11 @@ class IndexWindow(QWidget, FileDialogs):
             model_count_i: how many models it holds.
             warning_list: a tuple (relative path, reason) for each
                 skipped model.
-        Outputs: none. The window closes after the index was created
-            (LLFR-00151).
+        Outputs: none. The window stays open (LLFR-00151).
         """
         title_str = "No index was created, because no model can enter it."
         if path_str:
             title_str = (f"{os.path.basename(path_str)} was created with "
                          f"{model_count_i} models.")
         WarningList(title_str, warning_list, self).exec()
-        if path_str:
-            self.close()
+        self.return_focus()

@@ -4,6 +4,9 @@ import os
 import subprocess
 import sys
 
+from PyQt6.QtCore import QUrl
+from PyQt6.QtGui import QDesktopServices
+
 
 def file_manager_command(folder_str: str, platform_str: str):
     """Build the command that opens a folder (LLFR-00179).
@@ -39,3 +42,15 @@ def show_in_file_manager(path_str: str) -> bool:
     except OSError:
         return False
     return True
+
+
+def open_file(path_str: str) -> bool:
+    """Open a file with the program of its type (LLFR-00656).
+
+    Inputs:
+        path_str: its path.
+    Outputs: False when it doesn't exist any more or no program opens it
+        (LLFR-00657).
+    """
+    return os.path.isfile(path_str) and QDesktopServices.openUrl(
+        QUrl.fromLocalFile(os.path.abspath(path_str)))

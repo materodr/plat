@@ -192,8 +192,8 @@ class MainWindowTest(unittest.TestCase):
             key=lambda button: button.x())
         self.assertEqual([button.accessibleName() for button in button_list],
                          ["New", "Save", "Open", "Index", "Envelope filter",
-                          "Criteria table", "Summary table definition",
-                          "MATLAB"])
+                          "Summary table definition",
+                          "Custom analysis and criteria", "MATLAB"])
         gap_list = [right.x() - left.geometry().right() - 1
                     for left, right in zip(button_list, button_list[1:])]
         self.assertEqual(gap_list, [0, 0, 16, 0, 0, 0, 16])
@@ -232,6 +232,7 @@ class MainWindowTest(unittest.TestCase):
         """
         from PyQt6.QtWidgets import (
             QFrame, QListWidget, QPushButton, QTableWidget)
+        from view.custom_analysis_window import CustomAnalysisWindow
         from view.definition_window import DefinitionWindow
         from view.envelope_window import EnvelopeWindow
         from view.index_window import IndexWindow
@@ -241,9 +242,11 @@ class MainWindowTest(unittest.TestCase):
         self.addCleanup(index_window.close)
         definition_window = DefinitionWindow(self.window)
         self.addCleanup(definition_window.close_without_question)
+        custom_window = CustomAnalysisWindow(self.window)
+        self.addCleanup(custom_window.close_without_question)
         radius_i = corner_width(self.window.filtering_panel)
         for window in (self.window, envelope_window, index_window,
-                       definition_window):
+                       definition_window, custom_window):
             window.show()
             self.application.processEvents()
             widget_list = [
@@ -282,7 +285,7 @@ class MainWindowTest(unittest.TestCase):
         filtering_panel = self.window.filtering_panel
         for button, size_i, icon_size_i in (
                 (top_panel.new_button, 36, 24),
-                (top_panel.criteria_table_button, 36, 24),
+                (top_panel.summary_table_button, 36, 24),
                 (envelope_window.save_button, 36, 24),
                 (filtering_panel.folder_button, 30, 20),
                 (filtering_panel.add_button, 30, 20),
@@ -323,7 +326,8 @@ class MainWindowTest(unittest.TestCase):
         panel = self.window.top_panel
         modes, states = QIcon.Mode, QIcon.State
         for button in (panel.index_button, panel.envelope_filter_button,
-                       panel.criteria_table_button):
+                       panel.summary_table_button,
+                       panel.custom_analysis_button):
             for state in (states.Off, states.On):
                 place_list = blue_places(button, modes.Normal, state)
                 self.assertGreater(len(place_list), 20)
@@ -359,17 +363,6 @@ class MainWindowTest(unittest.TestCase):
         self.app.index_window.close()
         QTest.qWait(400)
         self.assertFalse(panel.index_button.isChecked())
-
-    @covers("LLFR-00094")
-    def test_the_criteria_table_button_is_disabled(self) -> None:
-        """The button is disabled and its tip says why.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        button = self.window.top_panel.criteria_table_button
-        self.assertFalse(button.isEnabled())
-        self.assertIn("isn't available yet", button.toolTip())
 
     @covers("LLFR-00006", "LLFR-00007", "LLFR-00008")
     def test_the_session_buttons_run_the_controller(self) -> None:

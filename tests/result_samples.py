@@ -1,6 +1,7 @@
 """Folders with results of executions, for the tests of the documentation."""
 
 import os
+from unittest import mock
 
 from tests.support import SOURCE_FOLDER_STR  # noqa: F401, puts src on path
 
@@ -22,10 +23,23 @@ MANAGER_ROW_LIST = [["analysis model manager", "a.m"],
                     ["analysis model revision", 12.0]]
 
 
+def passing_models(name_list: list = None):
+    """Take the place of the filters of cases whose files don't exist.
+
+    Inputs:
+        name_list: the file names of the linear models that pass, or None
+            for MODEL_LIST.
+    Outputs: the patch, which works as a context manager.
+    """
+    return mock.patch("model.analysis_manager.case_models",
+                      return_value=name_list or MODEL_LIST)
+
+
 def write_results(folder_str: str, manager_str: str = "/x/a.m",
                   index_name_str: str = "Index_i.mat",
                   analysis_list: list = None, date_str: str = DATE_STR,
-                  manager_row_list: list = None) -> str:
+                  manager_row_list: list = None,
+                  saves_plots_b: bool = True) -> str:
     """Write the results of a case as an execution does.
 
     Inputs:
@@ -38,6 +52,7 @@ def write_results(folder_str: str, manager_str: str = "/x/a.m",
         date_str: the date of the files.
         manager_row_list: the information of the manager, or None for
             MANAGER_ROW_LIST; an empty one is left out of the file.
+        saves_plots_b: the option of the PNG files.
     Outputs: the path of the SISO matrix file.
     """
     os.makedirs(folder_str, exist_ok=True)
@@ -68,7 +83,9 @@ def write_results(folder_str: str, manager_str: str = "/x/a.m",
         del matrix_dict["manager_information"]
     os.makedirs(os.path.dirname(path_str), exist_ok=True)
     write_file(path_str, mat_file_bytes(matrix_dict))
-    for _ in run_analyses(case, (path_str,), ExecutionOptions(), date_str,
-                          {}, {}):
-        pass
+    with passing_models():
+        for _ in run_analyses(case, (path_str,),
+                              ExecutionOptions(saves_plots_b=saves_plots_b),
+                              date_str, {}, {}):
+            pass
     return path_str

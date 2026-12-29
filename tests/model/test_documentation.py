@@ -7,6 +7,7 @@ import re
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
 import docx
 import numpy as np
@@ -17,7 +18,7 @@ from tests.mat_samples import write_cells, write_sample_filter
 from tests.result_samples import DATE_STR, write_results
 from tests.support import covers
 
-from model.documentation import DocumentationRun, date_words
+from model.documentation import DocumentationRun, case_plots, date_words
 from model.files import FileProblem
 from model.mat_cells import cell_rows, read_mat_file
 from model.result_cases import (
@@ -208,7 +209,8 @@ class DocumentationTest(unittest.TestCase):
         self.assertEqual(self.names(run), sorted(
             [f"Documentation_{end_str}.pdf" for end_str in end_list]
             + [f"SummaryTable_{end_str}.xlsx" for end_str in end_list]))
-        self.assertEqual(self.table(run).sheetnames, ["Index_1", "Index_2"])
+        self.assertEqual(self.table(run).sheetnames, [
+            "Introduction", "a_Index_1", "a_Index_2"])
         self.assertEqual(self.names(self.generate(
             format_str=WORD_FORMAT_STR)), sorted(
                 f"Documentation_{end_str}.docx" for end_str in end_list))
@@ -226,7 +228,7 @@ class DocumentationTest(unittest.TestCase):
         # Each plot has its own page, and the first one opens its case.
         outline_list = written_outline(content_bytes)
         self.assertEqual(outline_list, [
-            (0, "Introduction", 1), (0, "Index_i", 2), (1, "BL, Bode", 2),
+            (0, "Introduction", 1), (0, "a_Index_i", 2), (1, "BL, Bode", 2),
             (1, "BL, Nichols", 3), (1, "cmd, Step input", 4)])
         # The reader shows the navigation panel when it opens the file.
         self.assertIn(b"/PageMode /UseOutlines", content_bytes)
@@ -251,7 +253,7 @@ class DocumentationTest(unittest.TestCase):
             [(paragraph.style.name, paragraph.text)
              for paragraph in document.paragraphs
              if paragraph.style.name.startswith("Heading")], [
-                ("Heading 1", "Introduction"), ("Heading 1", "Index_i"),
+                ("Heading 1", "Introduction"), ("Heading 1", "a_Index_i"),
                 ("Heading 2", "BL, Bode"), ("Heading 2", "BL, Nichols"),
                 ("Heading 2", "cmd, Step input")])
         self.assertEqual(len(document.inline_shapes), 3)
@@ -259,7 +261,7 @@ class DocumentationTest(unittest.TestCase):
             self.assertEqual(len([
                 name_str for name_str in archive.namelist()
                 if name_str.endswith(".png")]), 3)
-        origin_dict, case_dict = [
+        origin_dict, _, case_dict = [
             {row.cells[0].text: row.cells[1].text for row in table.rows}
             for table in document.tables]
         self.assertEqual(origin_dict, {
@@ -283,16 +285,16 @@ class DocumentationTest(unittest.TestCase):
         """
         write_results(self.root_str, analysis_list=[
             ("BL", "Bode"), ("BL", "Nichols"), ("BL", "Poles map"),
-            ("cmd", "Step input")])
+            ("BL", "Pole-zero map"), ("cmd", "Step input")])
         definition_str = os.path.join(self.root_str, "definition.mat")
         write_definition(definition_str, ["Alt", "flap"])
         run = self.generate(creates_tables_b=True,
                             definition_path_str=definition_str)
-        title_tuple, *row_list = self.table(run)["Index_i"].values
+        title_tuple, *row_list = self.table(run)["a_Index_i"].values
         self.assertEqual(title_tuple[:5], (
             "linear model", "Alt", "flap", "BL, gain margin (dB)",
             "BL, gain margin frequency (rad/s)"))
-        self.assertEqual(len(title_tuple), 3 + 5 + 3)
+        self.assertEqual(len(title_tuple), 3 + 5 + 4 + 4)
         self.assertEqual(len(set(title_tuple)), len(title_tuple))
         self.assertTrue(title_tuple[-1].startswith("cmd, "))
         self.assertEqual([row_tuple[:5] for row_tuple in row_list], [
@@ -314,14 +316,14 @@ class DocumentationTest(unittest.TestCase):
         run = self.generate(creates_tables_b=True,
                             sub_filter_path_str=filter_str)
         self.assertEqual([row_tuple[0] for row_tuple in
-                          self.table(run)["Index_i"].values],
+                          self.table(run)["a_Index_i"].values],
                          ["linear model", "plm_b"])
         self.assertEqual(run.missing_list, [])
         definition_str = os.path.join(self.root_str, "definition.mat")
         write_definition(definition_str, ["Alt", "mach", "eas"])
         run = self.generate(creates_tables_b=True,
                             definition_path_str=definition_str)
-        self.assertEqual(run.missing_list, [("Index_i", "mach, eas")])
+        self.assertEqual(run.missing_list, [("a_Index_i", "mach, eas")])
         self.assertEqual(self.names(run),
                          [f"Documentation_a{NEW_DATE_STR}.pdf"])
 
@@ -339,10 +341,10 @@ class DocumentationTest(unittest.TestCase):
         folder_str = os.path.dirname(matrix_str)
         path_list = find_kpi_files(self.root_str)
         self.assertEqual(path_list, [os.path.join(
-            folder_str, f"PartialKPIMatrix_Index_i{NEW_DATE_STR}.mat")])
+            folder_str, f"PartialKPIMatrix_a_Index_i{NEW_DATE_STR}.mat")])
         # The subfolder of a case can be chosen too.
         self.assertEqual(find_kpi_files(folder_str), path_list)
-        self.assertEqual(self.generate().name_list, ["Index_i"])
+        self.assertEqual(self.generate().name_list, ["a_Index_i"])
 
     @covers("LLFR-00448", "LLFR-00517")
     def test_the_results_of_deep_subfolders(self) -> None:
@@ -357,8 +359,8 @@ class DocumentationTest(unittest.TestCase):
             write_results(folder_str)
         write_results(os.path.join(self.root_str, "run_2", "again"),
                       index_name_str="Index_other.mat")
-        name_list = ["Index_i", "run_1/Index_i", "run_2/again/Index_i",
-                     "Index_other"]
+        name_list = ["a_Index_i", "run_1/a_Index_i", "run_2/again/a_Index_i",
+                     "a_Index_other"]
         run = self.generate()
         self.assertEqual(run.name_list, name_list)
         section_list, = run.section_dict.values()
@@ -378,7 +380,7 @@ class DocumentationTest(unittest.TestCase):
                                        manager_row_list=[])
         folder_str = os.path.dirname(matrix_str)
         kpi_str = os.path.join(folder_str,
-                               f"PartialKPIMatrix_Index_i{DATE_STR}.mat")
+                               f"PartialKPIMatrix_a_Index_i{DATE_STR}.mat")
         content_dict = read_mat_file(kpi_str, ["partial_kpi_matrix",
                                                "subindex"])
         write_cells(kpi_str, {
@@ -387,7 +389,7 @@ class DocumentationTest(unittest.TestCase):
             "subindex": cell_rows(content_dict["subindex"])[:2]})
         case = read_case(kpi_str)
         self.assertEqual(case.matrix_path_str, os.path.join(
-            folder_str, f"Siso_Matrix_Index_i{DATE_STR}.mat"))
+            folder_str, f"Siso_Matrix_a_Index_i{DATE_STR}.mat"))
         self.assertEqual(case.manager_path_str, "/x/a.m")
         self.assertEqual(case.manager_tuple,
                          (("analysis model manager", "a.m"),))
@@ -416,9 +418,10 @@ class DocumentationTest(unittest.TestCase):
             bad_file.write("text")
         run = self.generate(creates_tables_b=True)
         self.assertEqual([name_str for name_str, _ in run.left_out_list],
-                         ["Index_2", "bad"])
+                         ["a_Index_2", "bad"])
         self.assertIn("wasn't found", run.left_out_list[0][1])
-        self.assertEqual(self.table(run).sheetnames, ["Index_1"])
+        self.assertEqual(self.table(run).sheetnames, [
+            "Introduction", "a_Index_1"])
 
     @covers("LLFR-00476", "LLFR-00477")
     def test_a_case_with_damaged_contents(self) -> None:
@@ -437,7 +440,7 @@ class DocumentationTest(unittest.TestCase):
                 (kpi_str, "information", -1, 1, 3.0),
                 (kpi_str, "manager_information", 0, 0, 3.0),
                 (kpi_str, "subindex", 1, 1, "text"),
-                (matrix_str, "a_b_c_d_matrix", 1, 1, np.empty((0, 0)))):
+                (kpi_str, "partial_kpi_matrix", 0, 1, 3.0)):
             with self.subTest(matrix_name_str):
                 with open(damaged_str, "rb") as good_file:
                     good_bytes = good_file.read()
@@ -459,10 +462,142 @@ class DocumentationTest(unittest.TestCase):
                         [0.0, 10.0]))
                 self.assertEqual(
                     [name_str for name_str, _ in run.left_out_list],
-                    ["Index_2"])
-                self.assertEqual(self.table(run).sheetnames, ["Index_1"])
+                    ["a_Index_2"])
+                self.assertEqual(self.table(run).sheetnames,
+                                 ["Introduction", "a_Index_1"])
                 with open(damaged_str, "wb") as damaged_file:
                     damaged_file.write(good_bytes)
+
+    def write_three(self) -> str:
+        """Write two cases of one manager and one of another.
+
+        Inputs: none.
+        Outputs: the path of the SISO matrix of the first case.
+        """
+        first_str = write_results(self.root_str, index_name_str="Index_1.mat")
+        write_results(self.root_str, index_name_str="Index_2.mat")
+        write_results(self.root_str, "/x/b.m")
+        return first_str
+
+    @covers("LLFR-00458", "LLFR-00686", "LLFR-00689")
+    def test_the_plots_are_the_png_files(self) -> None:
+        """Nothing is drawn or analysed, and no other file changes.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        folder_str = os.path.dirname(write_results(self.root_str))
+        plot_str = os.path.join(folder_str, f"BL_Bode{DATE_STR}.png")
+        with open(plot_str, "rb") as plot_file:
+            content_bytes = plot_file.read()
+
+        def files() -> dict:
+            """Tell which files there are, and when they were written.
+
+            Inputs: none.
+            Outputs: the time of each file, by its path.
+            """
+            return {path_str: os.stat(path_str).st_mtime_ns
+                    for path_str in (
+                        os.path.join(place_str, name_str)
+                        for place_str, _, name_list
+                        in os.walk(self.root_str) for name_str in name_list)}
+
+        old_dict = files()
+        with mock.patch("model.analysis_manager.plot_bytes") as plot_mock, (
+                mock.patch("model.analysis_manager.create_analysis")
+                ) as analysis_mock:
+            run = self.generate(creates_tables_b=True)
+            plot_mock.assert_not_called()
+            analysis_mock.assert_not_called()
+        self.assertEqual(files(), old_dict)
+        self.assertEqual(len(run.file_dict), 2)
+        section, = run.section_dict["/x/a.m"]
+        self.assertEqual([plot.title_str for plot in section.plot_tuple],
+                         ["BL, Bode", "BL, Nichols", "cmd, Step input"])
+        self.assertEqual(section.plot_tuple[0].content_bytes, content_bytes)
+
+    @covers("LLFR-00687", "LLFR-00688", "LLFR-00692")
+    def test_missing_png_files(self) -> None:
+        """They stop the document of their manager, and not its table.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        folder_str = os.path.dirname(self.write_three())
+        name_list = [name_str + NEW_DATE_STR for name_str in (
+            "Documentation_b", "SummaryTable_a", "SummaryTable_b")]
+        plot_str = os.path.join(folder_str, f"BL_Bode{DATE_STR}.png")
+        with open(plot_str, "rb") as plot_file:
+            content_bytes = plot_file.read()
+        for change, missing_i in (
+                (lambda: open(plot_str, "wb").close(), 1),
+                (lambda: os.truncate(plot_str, len(content_bytes) // 2), 1),
+                (lambda: os.unlink(plot_str), 1),
+                # A newer execution without the PNG files.
+                (lambda: write_results(
+                    self.root_str, index_name_str="Index_1.mat",
+                    date_str=NEW_DATE_STR, saves_plots_b=False), 3)):
+            with open(plot_str, "wb") as plot_file:
+                plot_file.write(content_bytes)
+            change()
+            run = self.generate(creates_tables_b=True)
+            self.assertEqual([os.path.splitext(name_str)[0]
+                              for name_str in self.names(run)], name_list)
+            self.assertEqual(run.no_plot_list, [("a_Index_1", missing_i, 3)])
+            self.assertEqual(run.no_kpi_list, [])
+
+    @covers("LLFR-00690", "LLFR-00691", "LLFR-00692")
+    def test_missing_partial_kpi_matrices(self) -> None:
+        """They stop both files of their manager.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        matrix_str = self.write_three()
+        os.unlink(matrix_str.replace("Siso_Matrix_", "PartialKPIMatrix_"))
+        run = self.generate(creates_tables_b=True)
+        self.assertEqual(self.names(run), [
+            f"Documentation_b{NEW_DATE_STR}.pdf",
+            f"SummaryTable_b{NEW_DATE_STR}.xlsx"])
+        self.assertEqual(run.no_kpi_list, ["a_Index_1"])
+        # Without any, it still says which ones.
+        for place_str, _, name_list in os.walk(self.root_str):
+            for name_str in name_list:
+                if name_str.startswith("PartialKPIMatrix_"):
+                    os.unlink(os.path.join(place_str, name_str))
+        run = self.generate()
+        self.assertEqual(run.file_dict, {})
+        self.assertEqual(run.no_kpi_list,
+                         ["a_Index_1", "a_Index_2", "b_Index_i"])
+
+    @covers("LLFR-00686")
+    def test_the_png_files_of_an_earlier_version(self) -> None:
+        """Without their list, the names and the date find them.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        matrix_str = write_results(self.root_str)
+        kpi_str = matrix_str.replace("Siso_Matrix_", "PartialKPIMatrix_")
+        name_list = [name_str for name_str, _, _
+                     in scipy.io.whosmat(kpi_str) if name_str != "png_files"]
+        write_cells(kpi_str, {
+            name_str: [["" if value is None else value for value in row]
+                       for row in cell_rows(cell_array)]
+            for name_str, cell_array
+            in read_mat_file(kpi_str, name_list).items()})
+        case = read_case(kpi_str)
+        self.assertIsNone(case.plot_dict)
+        self.assertEqual(case_plots(case)[1], 0)
+        folder_str = os.path.dirname(kpi_str)
+        # As a case of several managers names them.
+        os.rename(os.path.join(folder_str, f"BL_Bode{DATE_STR}.png"),
+                  os.path.join(folder_str, f"BL_Bode_a{DATE_STR}.png"))
+        self.assertEqual(case_plots(case)[1], 0)
+        os.rename(os.path.join(folder_str, f"BL_Bode_a{DATE_STR}.png"),
+                  os.path.join(folder_str, f"BL_Bode{NEW_DATE_STR}.png"))
+        self.assertEqual(case_plots(case)[1], 1)
 
     @covers("LLFR-00533", "LLFR-00453", "LLFR-00454")
     def test_files_that_exist_stay(self) -> None:
@@ -528,8 +663,8 @@ class DocumentationTest(unittest.TestCase):
         Outputs: none.
         """
         self.assertEqual(case_name(
-            f"/r/PartialKPIMatrix_EnvFilter_f_flap10_a{DATE_STR}.mat",
-            "/x/a.m"), "EnvFilter_f_flap10")
+            f"/r/PartialKPIMatrix_a+b_EnvFilter_f_flap10_a{DATE_STR}.mat",
+            "/x/a.m"), "a+b_EnvFilter_f_flap10")
         self.assertEqual(split_title("BL_Bode_Pole_zero_map"),
                          ("BL_Bode", "Pole-zero map"))
         with self.assertRaises(FileProblem):

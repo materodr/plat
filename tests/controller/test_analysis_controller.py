@@ -199,8 +199,94 @@ class AnalysisControllerTest(unittest.TestCase):
         self.answer_dict[self.path_list[1]] = MODEL_TUPLE[:1]
         self.choose(self.path_list[1])
         self.assertEqual(self.state().siso_model_tuple, MODEL_TUPLE[:1])
-        self.assertEqual(self.state().analysis_set_tuple,
-                         state.analysis_set_tuple)
+        self.assertEqual(self.state().analysis_set_tuple, ())
+
+    @covers("LLFR-00198", "LLFR-00643", "LLFR-00644", "LLFR-00645")
+    def test_another_manager_empties_the_set(self) -> None:
+        """The user is warned first, with and without MATLAB.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        case = Case(FilterChoice(folder_path_str=self.folder_str),
+                    (self.element(0, "BL"),))
+        for has_matlab_b in (False, True):
+            if has_matlab_b:
+                self.link_matlab()
+            with self.subTest(has_matlab_b=has_matlab_b):
+                self.session_controller.new_session()
+                self.view.ask_empty_set.reset_mock()
+                self.choose(self.path_list[0])
+                self.session_controller.change_session(dataclasses.replace(
+                    self.session_controller.session, case_tuple=(case,),
+                    analysis_set_tuple=(self.element(0, "BL"),)))
+                self.choose(self.path_list[0])
+                self.view.ask_empty_set.assert_not_called()
+                self.view.ask_empty_set.return_value = False
+                state = self.state()
+                self.choose(self.path_list[1])
+                self.assertEqual(self.state(), state)
+                self.view.ask_empty_set.assert_called_once_with(
+                    self.path_list[1], 1)
+                self.view.ask_empty_set.return_value = True
+                self.choose(self.path_list[1])
+                self.assertEqual(self.state().manager_path_str,
+                                 self.path_list[1])
+                self.assertEqual(self.state().analysis_set_tuple, ())
+                self.assertEqual(
+                    self.session_controller.session.case_tuple, (case,))
+
+    @covers("LLFR-00646", "LLFR-00647", "LLFR-00648")
+    def test_an_opened_set_has_one_manager(self) -> None:
+        """That of the panel stays, or else the first one of the set.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        mixed_tuple = (self.element(1, "BL"), self.element(0, "BL"))
+        other_str = self.write_manager("c.m")
+        for panel_str, kept_i in (("", 1), (self.path_list[0], 0),
+                                  (other_str, 1)):
+            for is_session_b in (False, True):
+                with self.subTest(panel_str=panel_str,
+                                  is_session_b=is_session_b):
+                    self.session_controller.new_session()
+                    self.view.show_problem.reset_mock()
+                    self.session_view.show_problem.reset_mock()
+                    if is_session_b:
+                        write_session(self.session_str, Session(
+                            manager_path_str=panel_str,
+                            analysis_set_tuple=mixed_tuple))
+                        self.session_controller.open_session()
+                        view = self.session_view
+                    else:
+                        self.controller.change(manager_path_str=panel_str)
+                        write_analysis_set(self.analysis_set_str,
+                                           mixed_tuple)
+                        self.controller.open_set()
+                        view = self.view
+                    self.assertEqual(self.state().manager_path_str,
+                                     self.path_list[kept_i])
+                    self.assertEqual(self.state().analysis_set_tuple,
+                                     (self.element(kept_i, "BL"),))
+                    view.show_problem.assert_called_once()
+                    self.assertIn(self.path_list[1 - kept_i],
+                                  view.show_problem.call_args.args[1])
+
+    @covers("LLFR-00649")
+    def test_elements_move_in_the_set(self) -> None:
+        """Those that move keep their own order.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.change(analysis_set_tuple=tuple(
+            self.element(0, name_str) for name_str in "abcd"))
+        self.controller.place_in_set([0, 2], 4)
+        self.assertEqual(
+            [element.siso_name_str for element
+             in self.state().analysis_set_tuple], ["b", "d", "a", "c"])
+        self.assertTrue(self.session_controller.has_unsaved_changes())
 
     @covers("LLFR-00197", "LLFR-00201", "LLFR-00235")
     def test_matlab_that_can_not_start_is_tried_again(self) -> None:
@@ -227,14 +313,16 @@ class AnalysisControllerTest(unittest.TestCase):
         """
         analysis_set_tuple = (self.element(1, "BL"), self.element(1, "gone"))
         write_session(self.session_str, Session(
-            manager_path_str=self.path_list[0],
-            analysis_set_tuple=analysis_set_tuple))
+            manager_path_str=self.path_list[1],
+            analysis_set_tuple=analysis_set_tuple,
+            case_tuple=(Case(FilterChoice(folder_path_str=self.folder_str),
+                             (self.element(0, "BL"),)),)))
         self.link_matlab()
         self.session_controller.open_session()
         self.assertEqual(self.state().unavailable_set, frozenset())
         self.assertEqual(self.run_tasks(), 2)
         self.assertEqual(self.state(), AnalysisState(
-            self.path_list[0], MODEL_TUPLE,
+            self.path_list[1], MODEL_TUPLE,
             analysis_set_tuple=analysis_set_tuple,
             unavailable_set=frozenset(analysis_set_tuple[1:])))
         self.assertFalse(self.session_controller.has_unsaved_changes())
@@ -249,7 +337,7 @@ class AnalysisControllerTest(unittest.TestCase):
         Outputs: none.
         """
         choice = FilterChoice(folder_path_str=self.folder_str)
-        analysis_set_tuple = (self.element(0, "BL"), self.element(1, "BL"))
+        analysis_set_tuple = (self.element(0, "BL"),)
         write_session(self.session_str, Session(
             choice, (choice,), self.path_list[0], analysis_set_tuple))
         self.answer_dict[self.path_list[0]] = FileProblem("no method")
@@ -259,7 +347,7 @@ class AnalysisControllerTest(unittest.TestCase):
         self.assertEqual(self.session_controller.session.choice, choice)
         self.assertEqual(self.state(), AnalysisState(
             self.path_list[0], analysis_set_tuple=analysis_set_tuple,
-            unavailable_set=frozenset(analysis_set_tuple[:1])))
+            unavailable_set=frozenset(analysis_set_tuple)))
         self.view.show_file_problem.assert_called_once_with(
             self.path_list[0], "no method")
 
@@ -270,7 +358,7 @@ class AnalysisControllerTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        analysis_set_tuple = (self.element(0, "BL"), self.element(1, "BL"))
+        analysis_set_tuple = (self.element(0, "BL"), self.element(0, "cmd"))
         write_session(self.session_str,
                       Session(analysis_set_tuple=analysis_set_tuple))
         for path_str in self.path_list:
@@ -496,7 +584,7 @@ class AnalysisControllerTest(unittest.TestCase):
         """
         lost = AnalysisElement("/lost/a.m", "BL", "Bode")
         write_analysis_set(self.analysis_set_str,
-                           (lost, self.element(1, "BL")))
+                           (lost, self.element(0, "cmd")))
         self.session_view.ask_moved_path.return_value = ""
         self.controller.open_set()
         self.assertEqual(self.state().analysis_set_tuple, ())
@@ -505,7 +593,7 @@ class AnalysisControllerTest(unittest.TestCase):
         self.session_view.ask_moved_path.return_value = self.path_list[0]
         self.controller.open_set()
         self.assertEqual(self.state().analysis_set_tuple, (
-            self.element(0, "BL"), self.element(1, "BL")))
+            self.element(0, "BL"), self.element(0, "cmd")))
 
     @covers("LLFR-00009", "LLFR-00010", "LLFR-00230", "LLFR-00231")
     def test_a_session_keeps_the_manager_and_the_set(self) -> None:

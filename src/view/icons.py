@@ -11,7 +11,7 @@ from PyQt6.QtGui import (
 from view import theme
 from view.icon_shapes import (
     ICON_GRID_F, ICON_SHAPE_DICT, ICON_STROKE_WIDTH_F, PENCIL_ICON_TUPLE,
-    PENCIL_SHAPE_TUPLE)
+    PENCIL_SHAPE_TUPLE, PENCIL_SHIFT_DICT)
 
 
 def painter_path(command_tuple: tuple) -> QPainterPath:
@@ -94,6 +94,8 @@ class IconEngine(QIconEngine):
         if self.name_str in PENCIL_ICON_TUPLE:
             pen.setColor(QColor(pencil_color_str))
             painter.setPen(pen)
+            painter.translate(*PENCIL_SHIFT_DICT.get(self.name_str,
+                                                     (0.0, 0.0)))
             painter.drawPath(painter_path(PENCIL_SHAPE_TUPLE))
         painter.restore()
 

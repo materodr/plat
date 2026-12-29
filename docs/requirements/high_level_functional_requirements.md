@@ -10,7 +10,7 @@ The low-level requirements that refine these are in [low_level_functional_requir
 The main window must show the top panel across its full width, with the filtering panel, the analysis panel, the execute panel and the documentation panel below it, from left to right.
 
 ### HLFR-00002 Top panel groups
-The top panel must show its buttons in three groups: new, save and open in the first, index, envelope filter, criteria table creation and summary table definition in the second, and the MATLAB choice in the third.
+The top panel must show its buttons in three groups: new, save and open in the first, index, envelope filter, summary table definition and custom analysis and criteria definition in the second, and the MATLAB choice in the third.
 
 ## MATLAB
 
@@ -164,10 +164,8 @@ The name of an envelope filter file must be `EnvFilter_` followed by the name th
 ### HLFR-00157 Name of the opened filter
 The envelope filter creation window must show the name of its envelope filter file at its top.
 
-## Criteria table creation
-
-### HLFR-00045 Criteria table placeholder
-The criteria table creation button must be shown disabled.
+### HLFR-00045 DELETED
+DELETED
 
 ## Summary table definition
 
@@ -188,6 +186,58 @@ The summary table definition file must be a `.mat` file with a cell matrix that 
 
 ### HLFR-00162 Definition file name
 The name of a summary table definition file must be `SummaryTableDefinition_` followed by the name that the user chooses.
+
+## Custom analysis and criteria definition
+
+### HLFR-00169 Custom analysis and criteria window
+The custom analysis and criteria button must open the custom analysis and criteria definition in a separate window.
+
+### HLFR-00170 Analyses that can be customized
+The custom analysis and criteria definition window must let the user create custom analyses from the Bode, poles map and pole-zero map analyses.
+
+### HLFR-00171 Frequency range of a custom analysis
+The custom analysis and criteria definition window must let the user set the smallest and the largest frequency of each custom analysis.
+
+### HLFR-00172 Name of a custom analysis
+The name of a custom analysis must be the name of its original analysis followed by the text that the user writes.
+
+### HLFR-00173 Files of the custom analyses
+The custom analysis and criteria definition window must let the user start, open and save a custom analysis and criteria file.
+
+### HLFR-00174 Custom analysis and criteria file
+The custom analysis and criteria file must be a `.mat` file with a cell matrix that holds the name, the original analysis and the frequency range of each custom analysis.
+
+### HLFR-00175 Custom analysis and criteria file name
+The name of a custom analysis and criteria file must be `CustomAnalysisAndCriteria_` followed by the name that the user chooses.
+
+### HLFR-00185 Tabs of the window
+The custom analysis and criteria definition window must have one tab for the custom analyses and one for the criteria definition.
+
+### HLFR-00186 Criteria in the file
+The custom analysis and criteria file must also hold a cell matrix with the criteria.
+
+## Criteria definition
+
+### HLFR-00187 Analyses with criteria
+The criteria definition tab must let the user add criteria for the Bode, Nichols, step input, poles map and pole-zero map analyses and for the custom analyses of the same file.
+
+### HLFR-00188 KPIs with criteria
+The KPIs with criteria must be the gain and phase margins of the Bode and Nichols analyses, the lowest damping of the maps, and the overshoot, the undershoot and the rise time of the step input.
+
+### HLFR-00189 Tables of the criteria
+The criteria definition tab must show the margins and the damping in a "Greater is better" table and the step input KPIs in a "Lower is better" table.
+
+### HLFR-00190 Values of the criteria
+The criteria definition tab must let the user set the satisfactory and the unacceptable value of each KPI.
+
+### HLFR-00191 NaN and infinite values
+The criteria definition tab must let the user choose, for each KPI, whether a NaN and an infinite value are satisfactory, acceptable or unacceptable.
+
+### HLFR-00203 Skipped criteria
+The criteria definition tab must let the user skip the criteria of each KPI with a tick box.
+
+### HLFR-00192 Shared criteria
+The two analyses of each of these pairs must share their criteria: Bode and Nichols, and the two maps.
 
 ## Filtering panel
 
@@ -265,6 +315,9 @@ The filtering panel must let the user add its current choices to the filter set 
 ### HLFR-00064 Filter set list
 The filtering panel must list the elements of the filter set at its end.
 
+### HLFR-00206 Order of the filter set
+The filtering panel must let the user change the order of the elements of the filter set by dragging them.
+
 ### HLFR-00068 Remove from filter set
 The filtering panel must let the user remove elements from the filter set.
 
@@ -285,6 +338,12 @@ The analysis panel must let the user choose the `.m` file of an analysis model m
 ### HLFR-00077 Manager name
 The analysis panel must show the name of the chosen analysis model manager file.
 
+### HLFR-00176 Custom analysis choice
+The analysis panel must let the user choose a custom analysis and criteria file directly below the analysis model manager.
+
+### HLFR-00177 Click on a custom analysis and criteria file
+A click on the name of the chosen custom analysis and criteria file must open it in the custom analysis and criteria definition window.
+
 ### HLFR-00078 SISO system list
 The analysis panel must list the SISO systems that the chosen analysis model manager offers.
 
@@ -295,10 +354,10 @@ The analysis panel must let the user select one or more SISO systems of the list
 The analysis panel must list the analyses that are available for all the selected SISO systems.
 
 ### HLFR-00080 Broken loop analyses
-The analyses available for a broken loop SISO system must be the Bode, Nichols, poles map and pole-zero map analyses.
+The analyses available for a broken loop SISO system must be the Bode, Nichols, poles map and pole-zero map analyses and the custom analyses made from them.
 
 ### HLFR-00081 Command analyses
-The analyses available for a command SISO system must be the step input, ramp input, poles map and pole-zero map analyses.
+The analyses available for a command SISO system must be the step input, ramp input, poles map and pole-zero map analyses and the custom analyses made from them.
 
 ### HLFR-00082 Analysis selection
 The analysis panel must let the user select one or more analyses of the list.
@@ -313,6 +372,15 @@ The analysis panel must list the elements of the analysis set.
 
 ### HLFR-00085 Element of the analysis set
 Each element of the analysis set must be one analysis of one SISO system of one analysis model manager.
+
+### HLFR-00205 One manager in the analysis set
+The analysis set must hold the analyses of only one analysis model manager.
+
+### HLFR-00212 Change of the manager
+Before the choice of another analysis model manager empties the analysis set, the app must warn the user.
+
+### HLFR-00207 Order of the analysis set
+The analysis panel must let the user change the order of the elements of the analysis set by dragging them.
 
 ### HLFR-00086 Remove from analysis set
 The analysis panel must let the user remove elements from the analysis set.
@@ -364,11 +432,23 @@ The execute panel must let the user disable cases of the execution batch without
 ### HLFR-00168 Order of the cases
 The execute panel must let the user change the order of the cases of the execution batch by dragging them.
 
+### HLFR-00181 Save execution batch
+The execute panel must let the user save the execution batch to its own file.
+
+### HLFR-00182 Open execution batch
+The execute panel must let the user open a saved execution batch file.
+
+### HLFR-00183 Execution batch file
+The execution batch file must be a `.mat` file with a cell matrix that holds the cases of the execution batch.
+
+### HLFR-00184 Execution batch file name
+The name of an execution batch file must be `ExecutionBatch_` followed by the name that the user chooses.
+
 ### HLFR-00107 Columns of the execution batch
 The execution batch must show in separate columns the description of each case, whether its SISO matrix was created and whether its PNG files were created.
 
-### HLFR-00155 Manager of each analysis
-The execution batch must show the name of the analysis model manager before the SISO system on the line of each analysis.
+### HLFR-00155 Manager of each case
+The execution batch must show on the line of each case the names of its analysis model manager, its envelope filter and its aircraft configuration, in this order.
 
 ### HLFR-00099 State of the cases
 The execute panel must show each case with a yellow background while it waits for the execution, a light green one when it is done, a light red one when it failed and a light grey one while it is disabled.
@@ -414,6 +494,9 @@ The execution must save the PNG files and the analysis data only when their opti
 ### HLFR-00120 Execution progress
 The app must show a progress window while the execution runs.
 
+### HLFR-00208 Percentage of the execution
+The progress window must show the percentage of the whole execution, in which the SISO matrices and the analyses count for half each.
+
 ## SISO matrix
 
 ### HLFR-00112 Source of the SISO matrix
@@ -421,6 +504,9 @@ The execution must take the SISO matrix of each case from the method `get_siso_m
 
 ### HLFR-00113 Subfolder of a case
 The execution must save the files of each case in a subfolder of its own inside the output folder.
+
+### HLFR-00216 Name of the subfolder
+The subfolder of a case must have the name that the line of the case shows.
 
 ### HLFR-00134 Date of the files
 The name of each file that the execution creates must end with the date and the time of its creation.
@@ -434,6 +520,9 @@ The SISO matrix file must also hold a cell matrix with the model folder, the ind
 ### HLFR-00153 Information of the manager
 The SISO matrix file must also hold the information that the method `get_siso_models` returns about the analysis model manager and its analysis model.
 
+### HLFR-00213 Subindex of the SISO matrix
+The SISO matrix file must also hold a cell matrix named `subindex`, in the format of the index, with its linear models.
+
 ### HLFR-00119 SISO matrix file name
 The name of a SISO matrix file must start with `Siso_Matrix_`.
 
@@ -441,18 +530,33 @@ The name of a SISO matrix file must start with `Siso_Matrix_`.
 The execute panel must let the user reuse the SISO matrices that are saved in the subfolders of the output folder.
 
 ### HLFR-00117 Matching SISO matrix
-The app must reuse a saved SISO matrix only when it matches the case at the level that the user chose.
+The app must reuse a saved SISO matrix only when it meets all these criteria:
+1. it is in a subfolder with the name of the case;
+2. it has the model folder and the analysis model manager of the case;
+3. it has every SISO system that the case needs;
+4. it has every linear model that passes the filters now, with the same trim values;
+5. it has a subindex.
+
+Note: When several match, the most recent one is used (HLFR-00135). When something may have changed since it was created, the app asks first (HLFR-00214).
 
 ### HLFR-00135 Most recent SISO matrix
 When several saved SISO matrices match a case, the app must reuse the one with the most recent date in its name.
 
-### HLFR-00118 Match levels
-The execute panel must let the user choose the level of the match: high, medium or low.
+### HLFR-00118 DELETED
+DELETED
+
+### HLFR-00214 Versions of a reused SISO matrix
+Before the execution reuses a SISO matrix whose analysis model manager, analysis model or linear models may have changed, the app must ask the user whether to reuse it or to create it again.
+
+Note: The manager or its analysis model may have changed when its revision in Git or SVN is different from the one saved with the SISO matrix, when the saved or the current revision is marked as modified (the file has changes that aren't committed), when its file is in neither Git nor SVN, or when the manager has no method `get_information`. A linear model may have changed when its file was written after the SISO matrix was created. When the trim values of a linear model changed, the SISO matrix isn't reused at all (HLFR-00117).
+
+### HLFR-00215 Current versions
+The app must take the current versions of an analysis model manager and of its analysis model from the method `get_information` of the manager.
 
 ## Results of the analyses
 
 ### HLFR-00121 Analyses run
-The execution must run the analyses of each case for every linear model of its SISO matrix.
+The execution must run the analyses of each case for every linear model that passes its filters.
 
 ### HLFR-00122 Partial KPI matrix
 The execution must save a partial KPI matrix for each SISO matrix in a `.mat` file.
@@ -470,13 +574,46 @@ The file of the partial KPI matrix must also hold the information of its SISO ma
 The KPIs of the Bode and Nichols analyses of a broken loop SISO system must be the lowest gain margin, the lowest phase margin, their frequencies and whether the curve enters the safe margins diamond.
 
 ### HLFR-00125 Step KPIs
-The KPIs of the step input analysis must be the overshoot in percent, the time to double and the rise time.
+The KPIs of the step input analysis must be the overshoot and the undershoot in percent, the time to double and the rise time.
+
+### HLFR-00180 Pole KPIs
+The KPIs of the poles map and pole-zero map analyses must be the position of the pole with the lowest damping, its damping, its frequency and its time to double.
+
+### HLFR-00178 Plot of a custom analysis
+The plot of a custom analysis must show its whole frequency range and nothing outside it.
+
+### HLFR-00179 KPIs of a custom analysis
+The KPIs of a custom analysis must come only from its frequency range.
+
+Note: For example, a pole-zero map from 0 to 5 rad/s neither shows a pole at 20 rad/s nor has it in its KPIs, even when the damping of that pole is lower than those of the poles inside the range.
+
+### HLFR-00193 Results of a KPI
+The app must classify a KPI as satisfactory when it reaches its satisfactory value, as unacceptable when it is worse than its unacceptable value and as acceptable in the other cases, except as in HLFR-00191 and HLFR-00201.
+
+### HLFR-00201 Unstable closed loop
+The app must classify the gain and phase margins of a SISO system whose closed loop is unstable as unacceptable, even when the margins are good.
+
+Note: The Bode and Nichols curves of such a system are therefore red when these analyses have criteria (HLFR-00194, HLFR-00195).
+
+### HLFR-00202 Sign of a margin
+The app must classify a gain or phase margin by its size, without its sign.
+
+Note: For example, a gain margin of -8 dB is as good as one of 8 dB.
+
+### HLFR-00194 Colors of the results
+The app must show satisfactory results in green, acceptable ones in yellow and unacceptable ones in red.
+
+### HLFR-00195 Colors of the curves
+The curve of each linear model in a plot must have the color of the worst result among the KPIs with criteria of that analysis.
+
+### HLFR-00204 Results without the skipped criteria
+The app must leave the skipped criteria out of the colors of the curves, of the KPIs and of the names of the linear models.
 
 ### HLFR-00126 Safe margins diamond
 The safe margins diamond must have its corners 6 dB above and below the critical point and 45 deg to each side of it.
 
 ### HLFR-00127 Look of the plots
-The plots of the analyses must look like those of MATLAB.
+The plots of the analyses must look like those of MATLAB, except in the colors of HLFR-00195.
 
 ### HLFR-00128 Plot of an analysis
 Each plot must show one analysis of one SISO system with the curves of all the linear models of the case.
@@ -491,6 +628,9 @@ The documentation panel must show, from top to bottom, one block for the results
 
 ### HLFR-00140 Results folder
 The documentation panel must let the user choose the folder from which the app reads the results.
+
+### HLFR-00196 Criteria of the documentation
+The documentation panel must let the user choose a custom analysis and criteria file directly below the results folder.
 
 ### HLFR-00141 Format of the documents
 The documentation panel must let the user choose either PDF or Word as the format of the documents.
@@ -524,6 +664,9 @@ The app must create one document for each analysis model manager that has result
 ### HLFR-00149 Sections of a document
 Each document must have one section for each case, with the plots of its analyses.
 
+### HLFR-00217 Plots of a document
+The app must create a document only from the PNG files that the execution saved, with none of them missing.
+
 ### HLFR-00150 Navigation of a document
 The navigation panel of the PDF reader and of Word must list the sections of the document.
 
@@ -531,10 +674,39 @@ The navigation panel of the PDF reader and of Word must list the sections of the
 Each document must start with an introduction that has the version of plat and the origin of the results.
 
 ### HLFR-00152 Summary table files
-The app must create one summary table file for each analysis model manager, with one tab for each case.
+The app must create one summary table file for each analysis model manager, with one tab for each case besides that of HLFR-00199.
+
+### HLFR-00218 Missing partial KPI matrices
+The app must create a summary table file only when all its cases have their partial KPI matrices.
+
+### HLFR-00219 Warning about missing results
+When PNG files or partial KPI matrices are missing, the app must name their cases and ask the user to run the execution again.
 
 ### HLFR-00164 Columns of a summary table
 The columns of a summary table must be the name of the linear model, the variables of its definition and the KPIs of each SISO system, in this order.
+
+### HLFR-00197 Colors of the KPIs in a summary table
+Each KPI in a summary table must have the color of its own result.
+
+### HLFR-00198 Colors of the linear models
+The name of each linear model in a summary table must have the color of the worst result among all its KPIs with criteria.
+
+### HLFR-00199 Information of a summary table file
+Each summary table file must also have a tab with the information of the introduction of the documents.
+
+### HLFR-00200 Explanation of the criteria
+The introduction of the documents and the tab of HLFR-00199 must explain the criteria and the colors of each analysis.
+
+### HLFR-00210 Open a created document
+A click on the name of a file that the generation created must open that file.
+
+### HLFR-00211 Folder of a created document
+A click with the right mouse button on the name of a file that the generation created must open a menu with an option that opens its folder.
+
+## Window in use
+
+### HLFR-00209 Window in use
+After the user saves or opens a file in a creation or definition window, the app must keep the focus on that window.
 
 ## Last folders
 

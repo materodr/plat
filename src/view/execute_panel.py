@@ -4,16 +4,17 @@ import functools
 
 from PyQt6.QtCore import QFile, Qt
 from PyQt6.QtWidgets import (
-    QCheckBox, QHBoxLayout, QLabel, QMessageBox, QRadioButton,
+    QCheckBox, QHBoxLayout, QMessageBox,
     QStackedWidget, QTreeWidgetItem, QWidget)
 
 from model.execution import ExecutionState
-from model.session import (
-    HIGH_LEVEL_STR, LOW_LEVEL_STR, MEDIUM_LEVEL_STR, Session)
+from model.execution_batch_file import BATCH_PREFIX_STR
+from model.session import Session
 from view import theme
 from view.background import BackgroundRunner
 from view.case_tree import CaseTree
-from view.file_dialogs import FileDialogs
+from view.file_dialogs import (
+    BATCH_FILTER_STR, MAT_FILTER_STR, FileDialogs)
 from view.icon_button import small_icon_button
 from view.progress_window import ProgressWindow
 from view.side_panels import SidePanel
@@ -24,22 +25,8 @@ NO_FOLDER_STR = "No output folder chosen"
 OPTION_TUPLE = (
     ("saves_plots_b", "Save PNG files"),
     ("saves_data_b", "Save the analysis data"))
-
-# LLFR-00322, LLFR-00323: each level with its text and its tip.
-LEVEL_TUPLE = (
-    (HIGH_LEVEL_STR, "High",
-     "The saved SISO matrix must have the same model folder, the same\n"
-     "linear models as those that pass the filters now, and the same\n"
-     "analyses. Changes inside the linear models aren't noticed."),
-    (MEDIUM_LEVEL_STR, "Medium",
-     "The saved SISO matrix must have the same paths of the model folder,\n"
-     "the index, the envelope filter and the manager, the same\n"
-     "configuration and the same analyses. Changes inside those files\n"
-     "aren't noticed."),
-    (LOW_LEVEL_STR, "Low",
-     "Any SISO matrix in the subfolder with the name of the case\n"
-     "is used, without checking what it holds. It may lack linear models\n"
-     "or analyses."))
+# LLFR-00674: how many groups of cases the question shows at once.
+GROUP_LIMIT_I = 5
 
 
 class ExecutePanel(SidePanel):
@@ -50,10 +37,11 @@ class ExecutePanel(SidePanel):
     Attributes:
         folder_button, folder_label: choose the output folder and show it.
         option_box_dict: the tick box of each field of ExecutionOptions.
-        level_button_dict: the choice of each level of the match.
         reuse_box: tells whether saved SISO matrices are reused.
         play_button, pause_button, cancel_button: control the execution.
-        add_button, remove_button: change the execution batch.
+        add_button, remove_button, remove_all_button: change the
+            execution batch.
+        save_batch_button, open_batch_button: its file.
         case_tree: the cases with their progress.
         message_label: the text shown in place of the cases.
         case_stack: shows the cases or that text.
@@ -112,25 +100,21 @@ class ExecutePanel(SidePanel):
         # LLFR-00315: it saves the time of creating them again.
         self.reuse_box = aligned_box("Reuse the saved SISO matrices")
         self.reuse_box.setToolTip(
-            "Reuse the saved SISO matrices that match the cases.\n"
-            "Play then creates only the others.")
+            # LLFR-00683: everything that a match needs.
+            "A saved SISO matrix is reused when:\n"
+            "• it is in the subfolder with the name of the case;\n"
+            "• it has the same model folder and analysis model manager;\n"
+            "• it has every SISO system that the case needs;\n"
+            "• it has every linear model that passes the filters now, "
+            "with the same trim values;\n"
+            "• it was saved with a subindex, by version 0.033 or later.\n"
+            "If several match, the most recent one is used.\n\n"
+            "Play asks first when the analysis model manager, the "
+            "analysis model\nor a linear model may have changed, and "
+            "creates the other SISO matrices.")
         self.reuse_box.toggled.connect(
             lambda is_ticked_b: self.controller.set_reuse(is_ticked_b))
         self.panel_layout.addWidget(self.reuse_box)
-        level_layout = QHBoxLayout()
-        level_layout.setSpacing(theme.LEVEL_SPACING_I)
-        level_layout.addWidget(QLabel("Reuse match level:"))
-        self.level_button_dict = {}
-        for level_str, text_str, tip_str in LEVEL_TUPLE:
-            level_button = QRadioButton(text_str)
-            level_button.setToolTip(tip_str)
-            level_button.clicked.connect(
-                lambda _, name_str=level_str:
-                self.controller.set_level(name_str))
-            self.level_button_dict[level_str] = level_button
-            level_layout.addWidget(level_button)
-        level_layout.addStretch()
-        self.panel_layout.addLayout(level_layout)
 
     def create_cases(self) -> None:
         """Create the block of the cases (LLFR-00265).
@@ -156,16 +140,29 @@ class ExecutePanel(SidePanel):
         self.remove_button = small_icon_button(
             "remove", "Remove", "Remove the selected cases",
             self.remove_selected)
-        title_layout = QHBoxLayout()
-        title_layout.addWidget(titled_label("Execution batch",
-                                            "section_title"), 1)
+        self.remove_all_button = small_icon_button(
+            "remove_all", "Remove all", "Remove all the cases",
+            lambda: self.controller.remove_all())
+        # LLFR-00596: the icons of the files of the sets.
+        self.save_batch_button = small_icon_button(
+            "save", "Save batch", "Save the execution batch to a file",
+            lambda: self.controller.save_batch())
+        self.open_batch_button = small_icon_button(
+            "open", "Open batch", "Open a saved execution batch",
+            lambda: self.controller.open_batch())
+        self.panel_layout.addWidget(titled_label("Execution batch",
+                                                 "section_title"))
+        button_layout = QHBoxLayout()
         for button in (self.play_button, self.pause_button,
                        self.cancel_button):
-            title_layout.addWidget(button)
-        title_layout.addSpacing(theme.EXECUTION_SPACING_I)
-        title_layout.addWidget(self.add_button)
-        title_layout.addWidget(self.remove_button)
-        self.panel_layout.addLayout(title_layout)
+            button_layout.addWidget(button)
+        button_layout.addSpacing(theme.EXECUTION_SPACING_I)
+        for button in (self.add_button, self.remove_button,
+                       self.remove_all_button, self.save_batch_button,
+                       self.open_batch_button):
+            button_layout.addWidget(button)
+        button_layout.addStretch()
+        self.panel_layout.addLayout(button_layout)
         self.case_tree = CaseTree()
         self.case_tree.setAccessibleName("Execution batch")
         self.case_tree.cases_placed.connect(
@@ -174,6 +171,7 @@ class ExecutePanel(SidePanel):
         self.case_tree.itemSelectionChanged.connect(
             self.show_remove_button)
         add_remove_menu(self.case_tree, self.remove_selected,
+                        lambda: self.controller.remove_all(),
                         self.case_tree.is_block_selected,
                         self.menu_actions,
                         lambda item: "Remove case" if item.parent()
@@ -235,7 +233,7 @@ class ExecutePanel(SidePanel):
             if (not is_disabled_b) in disabled_set]
 
     def show_remove_button(self) -> None:
-        """Enable the button while something is selected (LLFR-00281).
+        """Enable the remove buttons (LLFR-00281, LLFR-00580).
 
         Inputs: none.
         Outputs: none.
@@ -243,6 +241,9 @@ class ExecutePanel(SidePanel):
         self.remove_button.setEnabled(
             not self.is_running_b
             and bool(self.case_tree.selected_positions()))
+        self.remove_all_button.setEnabled(
+            not self.is_running_b
+            and self.case_tree.topLevelItemCount() > 0)
 
     def connect_controller(self, controller) -> None:
         """Set what the button and the options call (LLFR-00258).
@@ -269,15 +270,14 @@ class ExecutePanel(SidePanel):
             option_box.blockSignals(True)
             option_box.setChecked(getattr(session.options, field_str))
             option_box.blockSignals(False)
-        self.level_button_dict[session.match_level_str].setChecked(True)
         self.reuse_box.blockSignals(True)
         self.reuse_box.setChecked(session.reuses_matrices_b)
         self.reuse_box.blockSignals(False)
         # LLFR-00299: nothing changes while the execution runs.
         self.is_running_b = state.is_running_b
         for widget in (self.folder_button, *self.option_box_dict.values(),
-                       *self.level_button_dict.values(), self.play_button,
-                       self.reuse_box):
+                       self.play_button, self.reuse_box,
+                       self.open_batch_button):
             widget.setEnabled(not state.is_running_b)
         self.case_tree.setContextMenuPolicy(
             Qt.ContextMenuPolicy.NoContextMenu if state.is_running_b
@@ -419,6 +419,36 @@ class ExecuteView(FileDialogs):
         return {clear_button: "clear", keep_button: "keep"}.get(
             message_box.clickedButton(), "cancel")
 
+    def ask_changed_versions(self, text_list: list) -> str:
+        """Ask whether to reuse the SISO matrices (HLFR-00214, LLFR-00673).
+
+        Inputs:
+            text_list: a text for each group of cases, with what may have
+                changed (LLFR-00674).
+        Outputs: "reuse", "create" or "cancel".
+        """
+        message_box = QMessageBox(self.parent_widget)
+        message_box.setIcon(QMessageBox.Icon.Question)
+        message_box.setWindowTitle("SISO matrices to reuse")
+        message_box.setText("Reuse these SISO matrices?")
+        shown_str = "\n\n".join(text_list[:GROUP_LIMIT_I])
+        if len(text_list) > GROUP_LIMIT_I:
+            shown_str += "\n\n..."
+            message_box.setDetailedText("\n\n".join(text_list))
+        message_box.setInformativeText(
+            "Something may have changed since they were created.\n\n"
+            + shown_str)
+        reuse_button = message_box.addButton(
+            "Reuse", QMessageBox.ButtonRole.AcceptRole)
+        create_button = message_box.addButton(
+            "Create again", QMessageBox.ButtonRole.ActionRole)
+        message_box.addButton(QMessageBox.StandardButton.Cancel)
+        # The return key takes the answer that is never out of date.
+        message_box.setDefaultButton(create_button)
+        message_box.exec()
+        return {reuse_button: "reuse", create_button: "create"}.get(
+            message_box.clickedButton(), "cancel")
+
     def move_to_trash(self, path_list: list) -> list:
         """Move files to the trash (LLFR-00409, LLFR-00414).
 
@@ -428,6 +458,32 @@ class ExecuteView(FileDialogs):
         """
         return [path_str for path_str in path_list
                 if not QFile(path_str).moveToTrash()]
+
+    def ask_batch_to_save(self, path_str: str) -> str:
+        """Ask where the execution batch is saved (LLFR-00588).
+
+        Inputs:
+            path_str: the file proposed, or "".
+        Outputs: its path, or "" when the user cancels.
+        """
+        return self.ask_save_path("Save execution batch", MAT_FILTER_STR,
+                                  path_str or BATCH_PREFIX_STR + "new.mat")
+
+    def ask_batch_to_open(self) -> str:
+        """Ask for the execution batch file to open (LLFR-00587).
+
+        Inputs: none.
+        Outputs: its path, or "" when the user cancels.
+        """
+        return self.ask_open_path("Open execution batch", BATCH_FILTER_STR)
+
+    def ask_unsaved_batch(self) -> str:
+        """Ask what to do with the unsaved batch (LLFR-00591).
+
+        Inputs: none.
+        Outputs: "save", "discard" or "cancel".
+        """
+        return self.ask_unsaved("execution batch")
 
     def ask_output_folder(self) -> str:
         """Ask for the output folder (LLFR-00258).

@@ -13,12 +13,22 @@ from tests.support import SOURCE_FOLDER_STR
 PROGRAM_STR = r'''
 import json, os, re, sys, time
 sys.path.insert(0, SOURCE_FOLDER)
-from model.mat_cells import mat_file_bytes
+from model.mat_cells import cell_rows, mat_file_bytes, read_mat_file
 folder = re.search(r"addpath\('(.*?)'\);", sys.argv[2]).group(1)
 folder = folder.replace("''", "'")
 if os.path.exists(os.path.join(os.path.dirname(sys.argv[0]), "broken")):
     print("License checkout failed.")
     sys.exit(1)
+def versions(manager):
+    # A test writes the versions that a manager has now.
+    path = os.path.join(os.path.dirname(manager), "versions.json")
+    if os.path.exists(path):
+        with open(path) as version_file:
+            return json.load(version_file)
+    return [["analysis model manager", os.path.basename(manager)],
+            ["analysis model", "sample.slx"], ["analysis model link", ""]]
+
+
 open(os.path.join(folder, "ready"), "w").close()
 request = os.path.join(folder, "request.json")
 while os.path.isdir(folder):
@@ -41,6 +51,10 @@ while os.path.isdir(folder):
             time.sleep(60)
         if name == "fails.m":
             answer["problem"] = "Its method get_siso_models failed: no."
+        elif "reads_information" in content:
+            rows = [] if name == "plain.m" else versions(content["manager"])
+            answer["names"] = [row[0] for row in rows]
+            answer["values"] = [row[1] for row in rows]
         elif "models" in content:
             names = [os.path.basename(path) for path in content["models"]]
             rows = [["model"] + content["siso_names"]] + [
@@ -51,10 +65,9 @@ while os.path.isdir(folder):
                 matrix.write(mat_file_bytes({
                     "information": [list(pair) for pair in zip(
                         pieces[::2], pieces[1::2])],
-                    "manager_information": [
-                        ["analysis model manager", name],
-                        ["analysis model", "sample.slx"],
-                        ["analysis model link", ""]],
+                    "manager_information": versions(content["manager"]),
+                    "subindex": cell_rows(read_mat_file(os.path.join(
+                        folder, "subindex.mat"))["subindex"]),
                     "siso_matrix": rows,
                     # 2 / (s + 1), as {A, B, C, D}.
                     "a_b_c_d_matrix": [rows[0]] + [

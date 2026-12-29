@@ -8,7 +8,10 @@ from unittest import mock
 from tests.mat_samples import sample_filter, write_sample_filter
 from tests.support import covers, get_qt_application, requires_qt
 
+from model.criteria import Criterion
+from model.custom_analysis import CustomContent, write_custom_file
 from model.session import WORD_FORMAT_STR
+from model.session_file import session_from_dict, session_to_dict
 from model.table_definition import write_definition
 
 
@@ -45,6 +48,11 @@ class DocumentationPanelTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
+        # A window that a test left open would take the focus from the next.
+        for window in (self.app.index_window, self.app.envelope_window,
+                       self.app.definition_window, self.app.custom_window):
+            if window is not None:
+                window.hide()
         for window in (self.app.envelope_window, self.app.definition_window):
             if window is not None:
                 window.close_without_question()
@@ -109,7 +117,7 @@ class DocumentationPanelTest(unittest.TestCase):
         for button, icon_str in (
                 (panel.folder_button, "open"),
                 (panel.sub_filter_button, "envelope_filter"),
-                (panel.definition_button, "sigma"),
+                (panel.definition_button, "columns"),
                 (panel.play_button, "play"),
                 (panel.cancel_button, "cancel")):
             self.assertEqual(button.icon_name_str, icon_str)
@@ -146,6 +154,45 @@ class DocumentationPanelTest(unittest.TestCase):
         panel.remove_definition_button.click()
         self.assertEqual(self.controller.choice().definition_path_str, "")
 
+    @covers("LLFR-00625", "LLFR-00626", "LLFR-00627", "LLFR-00628",
+            "LLFR-00629", "LLFR-00443", "LLFR-00565")
+    def test_the_criteria(self) -> None:
+        """Directly below the folder; the name opens the window.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        panel = self.panel
+        self.assertEqual(panel.criteria_label.full_text_str, "No criteria")
+        self.assertEqual(panel.criteria_button.accessibleName(),
+                         "Custom analyses and criteria")
+        self.assertGreater(panel.criteria_button.y(),
+                           panel.folder_button.y())
+        self.assertLess(panel.criteria_button.y(), panel.tables_box.y())
+        path_str = os.path.join(self.root_str,
+                                "CustomAnalysisAndCriteria_a.mat")
+        self.view.ask_criteria = lambda: path_str
+        self.view.show_file_problem = mock.Mock()
+        panel.criteria_button.click()
+        self.view.show_file_problem.assert_called_once()
+        self.assertEqual(self.controller.choice().criteria_path_str, "")
+        write_custom_file(path_str, CustomContent((), (Criterion(
+            "Maps", "lowest damping", 0.5, 0.2),)))
+        panel.criteria_button.click()
+        self.assertEqual(self.controller.choice().criteria_path_str,
+                         path_str)
+        session = self.app.session_controller.session
+        self.assertEqual(session_from_dict(session_to_dict(session)), session)
+        self.click_name(panel.criteria_label)
+        custom_window = self.app.custom_window
+        self.addCleanup(custom_window.close_without_question)
+        self.assertEqual(custom_window.controller.custom_path_str, path_str)
+        self.assertEqual(list(custom_window.controller.criteria_dict),
+                         ["Maps"])
+        panel.remove_criteria_button.click()
+        self.assertEqual(self.controller.choice().criteria_path_str, "")
+        self.assertFalse(panel.remove_criteria_button.isEnabled())
+
     @covers("LLFR-00441", "LLFR-00183", "LLFR-00147")
     def test_the_files_that_the_dialogs_offer(self) -> None:
         """Only those with the right prefix.
@@ -165,7 +212,40 @@ class DocumentationPanelTest(unittest.TestCase):
                 ask()
             self.assertTrue(dialog.call_args.args[3].endswith(pattern_str))
 
-    @covers("LLFR-00478", "LLFR-00479", "LLFR-00480", "LLFR-00481",
+    def check_created_label(self, label) -> None:
+        """Click on a created file with both buttons (LLFR-00656).
+
+        Inputs:
+            label: the name of the file.
+        Outputs: none.
+        """
+        from view import file_manager
+        from view.file_dialogs import FileDialogs
+        with mock.patch.object(file_manager.QDesktopServices, "openUrl",
+                               return_value=True) as open_url:
+            label.follow_link()
+            self.assertEqual(open_url.call_args.args[0].toLocalFile(),
+                             os.path.abspath(label.path_str))
+            with mock.patch.object(FileDialogs,
+                                   "show_file_problem") as show_problem:
+                open_url.return_value = False
+                label.follow_link()
+                open_url.return_value = True
+                label.path_str = "/lost/Documentation_a.pdf"
+                label.follow_link()
+            self.assertEqual(show_problem.call_count, 2)
+            self.assertIn("/lost/Documentation_a.pdf",
+                          show_problem.call_args.args[1])
+        shown_list = []
+        with mock.patch.object(label, "show_place",
+                               lambda: shown_list.append(label.path_str)):
+            action, = label.folder_menu().actions()
+            self.assertEqual(action.text(), "Open the folder")
+            action.trigger()
+        self.assertEqual(shown_list, [label.path_str])
+
+    @covers("LLFR-00656", "LLFR-00657", "LLFR-00660",
+            "LLFR-00478", "LLFR-00479", "LLFR-00480", "LLFR-00481",
             "LLFR-00483", "LLFR-00506", "LLFR-00507", "LLFR-00508")
     def test_the_generation(self) -> None:
         """What is locked, the progress window and the created files.
@@ -209,6 +289,7 @@ class DocumentationPanelTest(unittest.TestCase):
                           in panel.created_label_list],
                          ["Documentation_a.pdf"])
         self.assertTrue(panel.created_title_label.isVisible())
+        self.check_created_label(panel.created_label_list[0])
         panel.play_button.click()
         self.view.progress_window.cancel_button.click()
         self.assertIsNone(self.controller.run)
