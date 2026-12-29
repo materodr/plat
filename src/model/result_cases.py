@@ -4,12 +4,17 @@ This module has no user interface code (COR-00009).
 """
 
 import dataclasses
+import io
 import os
 import re
 
-from model.analysis import ANALYSIS_NAME_TUPLE
+from PIL import Image
+
+from model.analysis import ANALYSIS_NAME_TUPLE, AnalysisDefinition
 from model.analysis_manager import (
-    KPI_MATRIX_NAME_STR, column_title, information_matrices)
+    CUSTOM_COLUMNS_STR, CUSTOM_TITLE_TUPLE, KPI_MATRIX_NAME_STR,
+    PLOT_FILES_STR, column_title, information_matrices, plot_name)
+from model.custom_analysis import definition_of_row
 from model.files import FileProblem
 from model.mat_cells import cell_rows, read_mat_file
 from model.model_index import SUBINDEX_NAME_STR
@@ -33,6 +38,10 @@ class ResultCase:
         manager_tuple: the same about the manager and its analysis model.
         kpi_array: the partial KPI matrix, as SciPy reads it.
         subindex_list: the rows of the subindex.
+        custom_dict: tuples (SISO system, AnalysisDefinition) of the
+            custom analyses, by the titles of their columns.
+        plot_dict: the names of its PNG files, by the titles of their
+            columns, or None in a file that doesn't say (LLFR-00686).
     """
 
     name_str: str
@@ -43,18 +52,33 @@ class ResultCase:
     manager_tuple: tuple
     kpi_array: object
     subindex_list: list
+    custom_dict: dict = dataclasses.field(default_factory=dict)
+    plot_dict: dict = None
+
+    def split_title(self, title) -> tuple:
+        """Find what a column of KPIs is about (LLFR-00558).
+
+        Inputs:
+            title: the title of the column.
+        Outputs: a tuple (SISO system, AnalysisDefinition). Raises
+            FileProblem when it isn't the title of an analysis.
+        """
+        if title in self.custom_dict:
+            return self.custom_dict[title]
+        siso_str, analysis_str = split_title(title)
+        return siso_str, AnalysisDefinition(analysis_str, analysis_str)
 
     def analysis_dict(self) -> dict:
         """List the analyses of each SISO system (LLFR-00458).
 
         Inputs: none.
-        Outputs: the names of the analyses, by the name of the SISO
+        Outputs: the AnalysisDefinition objects, by the name of the SISO
             system, in the order of the columns.
         """
         result_dict = {}
         for title in cell_rows(self.kpi_array)[0][1:]:
-            siso_str, analysis_str = split_title(title)
-            result_dict.setdefault(siso_str, []).append(analysis_str)
+            siso_str, definition = self.split_title(title)
+            result_dict.setdefault(siso_str, []).append(definition)
         return result_dict
 
 
@@ -96,6 +120,42 @@ def find_kpi_files(folder_path_str: str) -> list:
                 if date_of(path_str) > date_of(old_str):
                     newest_dict[without_date(path_str)] = path_str
     return list(newest_dict.values())
+
+
+def find_missing_kpis(folder_path_str: str, kpi_path_list: list) -> dict:
+    """List the cases without their KPIs (LLFR-00690).
+
+    Inputs:
+        folder_path_str: the results folder.
+        kpi_path_list: the paths that find_kpi_files gave.
+    Outputs: the path of the most recent SISO matrix file of each case that
+        has no KPIs or only older ones, by the path that the partial KPI
+        matrix file would have.
+    """
+    date_dict = {}
+    for path_str in kpi_path_list:
+        plain_str = os.path.splitext(without_date(path_str))[0]
+        # LLFR-00429: a number may tell two cases of one matrix apart.
+        for start_str in {plain_str, re.sub(r"_\d+$", "", plain_str)}:
+            date_dict[start_str] = max(date_of(path_str),
+                                       date_dict.get(start_str, ()))
+    missing_dict = {}
+    for folder_str, subfolder_list, name_list in os.walk(folder_path_str):
+        subfolder_list.sort()
+        for name_str in sorted(name_list):
+            if (name_str.startswith(MATRIX_PREFIX_STR)
+                    and name_str.lower().endswith(".mat")):
+                kpi_str = os.path.join(folder_str, without_date(
+                    KPI_PREFIX_STR + name_str[len(MATRIX_PREFIX_STR):]))
+                # LLFR-00407: the KPIs of a matrix never have an older date.
+                kpi_date_tuple = date_dict.get(os.path.splitext(kpi_str)[0])
+                if ((kpi_date_tuple is None
+                     or date_of(name_str) > kpi_date_tuple)
+                        and date_of(name_str) >= date_of(
+                            missing_dict.get(kpi_str, ""))):
+                    missing_dict[kpi_str] = os.path.join(folder_str,
+                                                         name_str)
+    return missing_dict
 
 
 def folder_prefixes(folder_path_str: str, path_list: list) -> dict:
@@ -180,7 +240,7 @@ def read_case(kpi_path_str: str, prefix_str: str = "") -> ResultCase:
     """
     content_dict = read_mat_file(kpi_path_str, [
         KPI_MATRIX_NAME_STR, SUBINDEX_NAME_STR, INFORMATION_NAME_STR,
-        MANAGER_INFORMATION_STR])
+        MANAGER_INFORMATION_STR, CUSTOM_COLUMNS_STR, PLOT_FILES_STR])
     kpi_array = content_dict.get(KPI_MATRIX_NAME_STR)
     kpi_list = cell_rows(kpi_array)
     if len(kpi_list) < 2 or len(kpi_list[0]) < 2:
@@ -214,7 +274,60 @@ def read_case(kpi_path_str: str, prefix_str: str = "") -> ResultCase:
         matrix_path_str, manager_path_str,
         tuple(map(tuple, information_list)),
         tuple(map(tuple, manager_list)), kpi_array,
-        cell_rows(content_dict.get(SUBINDEX_NAME_STR)))
+        cell_rows(content_dict.get(SUBINDEX_NAME_STR)),
+        read_custom_columns(content_dict.get(CUSTOM_COLUMNS_STR)),
+        # The first row has the titles.
+        dict_of(cell_rows(content_dict[PLOT_FILES_STR])[1:])
+        if PLOT_FILES_STR in content_dict else None)
+
+
+def read_plot(case: ResultCase, title_str: str) -> bytes:
+    """Read the PNG file of an analysis (HLFR-00217, LLFR-00687).
+
+    Inputs:
+        case: the results.
+        title_str: the title of the column of the analysis.
+    Outputs: the content of the file that the execution of these results
+        saved, or b"" when it is missing or damaged (LLFR-00688).
+    """
+    if case.plot_dict is not None:
+        name_list = [case.plot_dict.get(title_str, "")]
+    else:
+        # LLFR-00686: the names of the earlier versions, with their date.
+        kpi_str = os.path.splitext(os.path.basename(case.kpi_path_str))[0]
+        start_str = os.path.splitext(without_date(kpi_str + ".mat"))[0]
+        name_list = [
+            plot_name(title_str + end_str) + kpi_str[len(start_str):]
+            + ".png" for end_str in (
+                f"_{base_name(case.manager_path_str)}", "")]
+    for name_str in filter(None, name_list):
+        try:
+            with open(os.path.join(os.path.dirname(case.kpi_path_str),
+                                   name_str), "rb") as plot_file:
+                content_bytes = plot_file.read()
+            with Image.open(io.BytesIO(content_bytes)) as image:
+                image.load()
+            return content_bytes
+        except (OSError, SyntaxError, ValueError):
+            continue
+    return b""
+
+
+def read_custom_columns(value) -> dict:
+    """Read what the custom columns of a file are (LLFR-00558).
+
+    Inputs:
+        value: the cell matrix as SciPy reads it, or None.
+    Outputs: tuples (SISO system, AnalysisDefinition), by the titles of
+        the columns. Raises FileProblem when a row is damaged.
+    """
+    custom_dict = {}
+    for row in cell_rows(value)[1:]:
+        if len(row) != len(CUSTOM_TITLE_TUPLE) or not all(
+                isinstance(text, str) for text in row[:2]):
+            raise FileProblem("Its custom analyses are damaged.")
+        custom_dict[row[0]] = (row[1], definition_of_row(row[2:]))
+    return custom_dict
 
 
 def dict_of(row_list: list) -> dict:

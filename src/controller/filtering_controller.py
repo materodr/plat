@@ -14,6 +14,7 @@ from model.files import FileProblem, reason_of
 from model.filtering import (
     FilterData, FilterResult, filter_models, load_choice,
     rejection_reasons)
+from model.order import place_positions
 from model.session import FilterChoice, Session
 from model.session_file import read_filter_set, write_filter_set
 
@@ -273,6 +274,30 @@ class FilteringController:
             if position_i not in position_list)
         self.session_controller.change_session(
             dataclasses.replace(session, filter_set_tuple=kept_tuple))
+
+    def place_in_set(self, position_list: list, row_i: int) -> None:
+        """Move elements to another place of the set (LLFR-00649).
+
+        Inputs:
+            position_list: their positions.
+            row_i: the position before which they go, or the number of
+                elements.
+        Outputs: none.
+        """
+        session = self.session_controller.session
+        self.session_controller.change_session(dataclasses.replace(
+            session, filter_set_tuple=tuple(place_positions(
+                session.filter_set_tuple, position_list, row_i))))
+
+    def remove_all(self) -> None:
+        """Empty the filter set after a question (LLFR-00577).
+
+        Inputs: none.
+        Outputs: none. Nothing changes when the user cancels (LLFR-00579).
+        """
+        count_i = len(self.session_controller.session.filter_set_tuple)
+        if count_i and self.view.ask_remove_all("filter set", count_i):
+            self.remove_from_set(range(count_i))
 
     def save_set(self) -> bool:
         """Save the filter set to its own file (LLFR-00133).

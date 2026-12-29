@@ -54,7 +54,7 @@ EXECUTE_MINIMUM_WIDTH_I = 380
 DOCUMENTATION_MINIMUM_WIDTH_I = 160
 GROUP_SPACING_I = 16
 EXECUTION_SPACING_I = 8
-LEVEL_SPACING_I = 12
+FORMAT_SPACING_I = 12
 PROGRESS_WINDOW_WIDTH_I = 420
 PROGRESS_BAR_HEIGHT_I = 10
 # LLFR-00189: the joined buttons are bigger than the other icon buttons.
@@ -74,6 +74,11 @@ ENVELOPE_WINDOW_WIDTH_I = 1120
 ENVELOPE_WINDOW_HEIGHT_I = 720
 DEFINITION_WINDOW_WIDTH_I = 720
 DEFINITION_WINDOW_HEIGHT_I = 560
+CUSTOM_WINDOW_WIDTH_I = 1070
+CUSTOM_WINDOW_HEIGHT_I = 680
+CRITERIA_COLUMN_WIDTH_I = 126
+SKIP_COLUMN_WIDTH_I = 52
+CUSTOM_COLUMN_WIDTH_I = 130
 LIST_MINIMUM_HEIGHT_I = 56
 LIST_MINIMUM_WIDTH_I = 40
 TICK_LIST_HEIGHT_I = 110
@@ -180,6 +185,7 @@ def style_sheet() -> str:
             border-top-left-radius: {CORNER_RADIUS_I - 1}px;
             border-top-right-radius: {CORNER_RADIUS_I - 1}px;
         }}
+        QTableWidget#custom_table QHeaderView::section,
         QTableWidget#limits_table QHeaderView::section {{
             font-size: 14px;
             font-weight: 600;
@@ -187,6 +193,10 @@ def style_sheet() -> str:
         }}
         QTableWidget#limits_table QHeaderView::section:last {{
             padding-left: 16px;
+        }}
+        QTableWidget#custom_table::item:selected {{
+            background: {SELECTED_COLOR_STR};
+            color: {TEXT_COLOR_STR};
         }}
         QCheckBox#row_filter {{ margin-left: 16px; }}
         QListWidget#set_list::item:selected,

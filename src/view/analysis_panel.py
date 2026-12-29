@@ -1,6 +1,7 @@
 """The analysis panel, on the right of the main window."""
 
 import html
+import os
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
@@ -12,7 +13,8 @@ from model.analysis import (
 from view import theme
 from view.analysis_lists import AnalysisSetList, AnalysisList, ChoiceList
 from view.background import BackgroundRunner
-from view.file_dialogs import MANAGER_FILTER_STR, FileDialogs
+from view.file_dialogs import (
+    CUSTOM_FILTER_STR, MANAGER_FILTER_STR, FileDialogs)
 from view.icon_button import small_icon_button
 from view.rich_text_delegate import HTML_ROLE_I, RichTextDelegate
 from view.side_panels import SidePanel
@@ -23,6 +25,7 @@ MANAGER_TIP_STR = (
     "The file must be a MATLAB class with the methods\n"
     "get_siso_model_names and get_siso_models.")
 NO_MANAGER_STR = "No analysis model manager chosen"
+NO_CUSTOM_STR = "No custom analyses or criteria"
 NEEDS_MATLAB_STR = ("The list of SISO systems needs MATLAB.\nChoose it with "
                     "the MATLAB button of the top panel.")
 UNAVAILABLE_STR = " unavailable"
@@ -37,10 +40,13 @@ class AnalysisPanel(SidePanel):
 
     Attributes:
         manager_button, manager_label: choose the manager and show it.
+        custom_button, custom_label, remove_custom_button: the same for
+            the custom analysis file.
         siso_list, analysis_list: the SISO systems and their analyses.
         siso_message_label: the text shown in place of both lists.
         siso_stack: shows the lists or that text.
-        add_button, remove_button, save_set_button, open_set_button:
+        add_button, remove_button, remove_all_button, save_set_button,
+            open_set_button:
             the buttons of the analysis set.
         analysis_set_list: the elements of the analysis set.
     """
@@ -54,6 +60,7 @@ class AnalysisPanel(SidePanel):
         super().__init__("analysis_panel", "Analysis")
         self.controller = None
         self.siso_model_tuple = ()
+        self.custom_tuple = ()
         self.shown_path_str = ""
         self.panel_layout.setSpacing(theme.BLOCK_SPACING_I)
         self.create_manager()
@@ -64,7 +71,9 @@ class AnalysisPanel(SidePanel):
         self.show_analysis(AnalysisState())
 
     def create_manager(self) -> None:
-        """Create the block of the manager (LLFR-00192, LLFR-00194).
+        """Create the block of the manager and the custom analyses.
+
+        They are LLFR-00192 and LLFR-00194, and below LLFR-00566.
 
         Inputs: none.
         Outputs: none.
@@ -78,6 +87,21 @@ class AnalysisPanel(SidePanel):
         choice_layout.addWidget(self.manager_button)
         choice_layout.addWidget(self.manager_label, 1)
         self.panel_layout.addLayout(choice_layout)
+        # HLFR-00176: the custom analyses, directly below the manager.
+        self.custom_button = small_icon_button(
+            "custom", "Custom analyses and criteria",
+            "Choose a file with analyses for a frequency range and with\n"
+            "the criteria that color the PNG files.",
+            lambda: self.controller.choose_custom_file())
+        self.custom_label = ElidedLabel()
+        self.remove_custom_button = small_icon_button(
+            "remove", "Remove", "Stop using the custom analyses and criteria",
+            lambda: self.controller.remove_custom_file())
+        custom_layout = QHBoxLayout()
+        custom_layout.addWidget(self.custom_button)
+        custom_layout.addWidget(self.custom_label, 1)
+        custom_layout.addWidget(self.remove_custom_button)
+        self.panel_layout.addLayout(custom_layout)
 
     def create_siso_models(self) -> None:
         """Create the block with both lists (LLFR-00209).
@@ -90,6 +114,11 @@ class AnalysisPanel(SidePanel):
         self.siso_list.itemSelectionChanged.connect(self.show_analyses)
         self.analysis_list = AnalysisList()
         self.analysis_list.setAccessibleName("Analyses")
+        # LLFR-00545: the end of a long custom name is what tells it apart.
+        self.analysis_list.setWordWrap(True)
+        self.analysis_list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.analysis_list.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.analysis_list.itemSelectionChanged.connect(
             self.show_add_button)
         lists_widget = QWidget()
@@ -128,6 +157,9 @@ class AnalysisPanel(SidePanel):
         self.remove_button = small_icon_button(
             "remove", "Remove", "Remove the selected elements of the set",
             self.remove_selected)
+        self.remove_all_button = small_icon_button(
+            "remove_all", "Remove all", "Remove all the elements of the set",
+            lambda: self.controller.remove_all())
         self.save_set_button = small_icon_button(
             "save", "Save set", "Save the analysis set to a file",
             lambda: self.controller.save_set())
@@ -136,20 +168,25 @@ class AnalysisPanel(SidePanel):
             lambda: self.controller.open_set())
         button_layout = QHBoxLayout()
         for button in (self.add_button, self.remove_button,
-                       self.save_set_button, self.open_set_button):
+                       self.remove_all_button, self.save_set_button,
+                       self.open_set_button):
             button_layout.addWidget(button)
         button_layout.addStretch()
         self.panel_layout.addLayout(button_layout)
         self.analysis_set_list = AnalysisSetList(self.analysis_list)
         # LLFR-00252: a drop adds as the button does.
         self.analysis_set_list.analyses_dropped.connect(self.add_selected)
-        self.analysis_set_list.setObjectName("set_list")
+        # LLFR-00584: so do a double-click and the Enter key.
+        self.analysis_list.analyses_chosen.connect(self.add_selected)
+        self.analysis_set_list.elements_placed.connect(
+            lambda position_list, row_i:
+            self.analysis_set_list.place_elements(
+                self.controller.place_in_set, position_list, row_i))
         self.analysis_set_list.setAccessibleName("Analysis set")
         self.analysis_set_list.setItemDelegate(
             RichTextDelegate(self.analysis_set_list))
-        self.analysis_set_list.setResizeMode(QListWidget.ResizeMode.Adjust)
-        self.analysis_set_list.setAlternatingRowColors(True)
-        add_remove_menu(self.analysis_set_list, self.remove_selected)
+        add_remove_menu(self.analysis_set_list, self.remove_selected,
+                        lambda: self.controller.remove_all())
         self.analysis_set_list.itemSelectionChanged.connect(
             self.show_remove_button)
         self.show_remove_button()
@@ -190,7 +227,14 @@ class AnalysisPanel(SidePanel):
         """
         # LLFR-00203, LLFR-00204: the name, with the path in the tip.
         self.manager_label.show_path(state.manager_path_str, NO_MANAGER_STR)
+        self.custom_label.show_path(state.custom_path_str, NO_CUSTOM_STR)
+        # LLFR-00567: it only has something to remove with a file.
+        self.remove_custom_button.setEnabled(bool(state.custom_path_str))
+        has_new_custom_b = state.custom_tuple != self.custom_tuple
+        self.custom_tuple = state.custom_tuple
         self.show_siso_models(state)
+        if has_new_custom_b:
+            self.show_analyses()
         # LLFR-00207, LLFR-00247: why there is no list yet.
         message_str = ""
         if state.loading_path_str:
@@ -234,12 +278,14 @@ class AnalysisPanel(SidePanel):
         name_list = selected_texts(self.siso_list)
         analysis_tuple = shared_analyses([
             siso_model for siso_model in self.siso_model_tuple
-            if siso_model.name_str in name_list])
+            if siso_model.name_str in name_list], self.custom_tuple)
         selected_list = selected_texts(self.analysis_list)
         self.analysis_list.blockSignals(True)
         self.analysis_list.clear()
         for name_str in analysis_tuple:
             item = QListWidgetItem(name_str, self.analysis_list)
+            # The list is narrow, and custom names can be long.
+            item.setToolTip(name_str)
             item.setSelected(name_str in selected_list)
         self.analysis_list.blockSignals(False)
         self.show_add_button()
@@ -255,13 +301,15 @@ class AnalysisPanel(SidePanel):
             and bool(selected_rows(self.analysis_list)))
 
     def show_remove_button(self) -> None:
-        """Enable the button while an element is selected (LLFR-00221).
+        """Enable the remove buttons (LLFR-00221, LLFR-00580).
 
         Inputs: none.
         Outputs: none.
         """
         self.remove_button.setEnabled(
             bool(selected_rows(self.analysis_set_list)))
+        self.remove_all_button.setEnabled(
+            self.analysis_set_list.count() > 0)
 
     def show_set(self, analysis_set_tuple: tuple,
                  unavailable_set: frozenset) -> None:
@@ -290,7 +338,9 @@ class AnalysisPanel(SidePanel):
                 analysis_set_text(*row_tuple), self.analysis_set_list)
             item.setData(HTML_ROLE_I, analysis_set_text(*row_tuple, True))
             item.setData(Qt.ItemDataRole.UserRole + 1, row_tuple)
-            item.setToolTip(row_tuple[0].manager_path_str)
+            item.setToolTip("\n".join(filter(None, (
+                row_tuple[0].manager_path_str,
+                row_tuple[0].custom_path_str))))
             item.setSelected(row_tuple[0] in selected_list)
         self.analysis_set_list.blockSignals(False)
         if is_longer_b:
@@ -327,7 +377,7 @@ def analysis_set_text(element: AnalysisElement, is_unavailable_b: bool,
     Inputs:
         element: the element.
         is_unavailable_b: True when it can't be used (LLFR-00220,
-            LLFR-00234).
+            LLFR-00234, LLFR-00549).
         is_html_b: True for HTML with the manager in blue (LLFR-00156).
     Outputs: its text, in one line.
     """
@@ -369,6 +419,30 @@ class AnalysisView(FileDialogs):
         """
         return self.ask_open_path("Choose the analysis model manager",
                                   MANAGER_FILTER_STR)
+
+    def ask_empty_set(self, path_str: str, count_i: int) -> bool:
+        """Warn that another manager empties the set (LLFR-00643).
+
+        Inputs:
+            path_str: the new manager.
+            count_i: how many elements the set has.
+        Outputs: True to go on.
+        """
+        return self.confirm(
+            "Empty the analysis set?",
+            "The analysis set can only have the analyses of one analysis "
+            f"model manager, and it has {count_i} of another one. If "
+            f"you choose \"{os.path.basename(path_str)}\", the set is "
+            "emptied. The execution batch stays.", "Empty the set")
+
+    def ask_custom_file(self) -> str:
+        """Ask for the custom analysis file (LLFR-00565).
+
+        Inputs: none.
+        Outputs: its path, or "" when the user cancels.
+        """
+        return self.ask_open_path("Choose the custom analyses and criteria",
+                                  CUSTOM_FILTER_STR)
 
     def ask_set_to_save(self, path_str: str) -> str:
         """Ask for the file in which the set is saved (LLFR-00223).

@@ -210,7 +210,7 @@ def thin_line() -> QFrame:
     return line
 
 
-def add_remove_menu(list_view: QAbstractItemView, remove,
+def add_remove_menu(list_view: QAbstractItemView, remove, remove_all,
                     is_selected=lambda item: item.isSelected(),
                     more_actions=lambda item: (),
                     remove_text=lambda item: "Remove") -> None:
@@ -220,6 +220,8 @@ def add_remove_menu(list_view: QAbstractItemView, remove,
         list_view: a QListWidget or a QTreeWidget.
         remove: a function without inputs, which removes the selected
             lines.
+        remove_all: a function without inputs, which removes all the
+            lines (LLFR-00578).
         is_selected: tells whether a line counts as selected.
         more_actions: gives, for the line under the mouse, tuples (text,
             function without inputs), shown above it (LLFR-00394).
@@ -234,8 +236,8 @@ def add_remove_menu(list_view: QAbstractItemView, remove,
             position: the place of the click in the list.
         Outputs: none.
         """
-        menu = remove_menu(list_view, position, remove, is_selected,
-                           more_actions, remove_text)
+        menu = remove_menu(list_view, position, remove, remove_all,
+                           is_selected, more_actions, remove_text)
         if menu is not None:
             menu.popup(list_view.viewport().mapToGlobal(position))
 
@@ -244,13 +246,13 @@ def add_remove_menu(list_view: QAbstractItemView, remove,
 
 
 def remove_menu(list_view: QAbstractItemView, position: QPoint, remove,
-                is_selected, more_actions=lambda item: (),
+                remove_all, is_selected, more_actions=lambda item: (),
                 remove_text=lambda item: "Remove"):
     """Create the menu of the line under the mouse (LLFR-00283).
 
     Inputs:
-        list_view, remove, is_selected, more_actions, remove_text: see
-            add_remove_menu.
+        list_view, remove, remove_all, is_selected, more_actions,
+            remove_text: see add_remove_menu.
         position: the place of the click in the list.
     Outputs: the QMenu, or None when there is no line there.
     """
@@ -266,4 +268,5 @@ def remove_menu(list_view: QAbstractItemView, position: QPoint, remove,
     for text_str, action in more_actions(item):
         menu.addAction(text_str, action)
     menu.addAction(remove_text(item), remove)
+    menu.addAction("Remove all", remove_all)
     return menu

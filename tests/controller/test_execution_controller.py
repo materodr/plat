@@ -16,7 +16,7 @@ from model.execution import (
     DONE_STR, FAILED_STR, RUNNING_STR, Case, CaseProgress, combine)
 from model.files import FileProblem
 from model.session import (
-    LOW_LEVEL_STR, OUTPUT_KIND_STR, ExecutionOptions, FilterChoice, Session,
+    OUTPUT_KIND_STR, ExecutionOptions, FilterChoice, Session,
     missing_paths, with_new_paths)
 from model.session_file import read_session, write_session
 
@@ -340,8 +340,7 @@ class ExecutionControllerTest(unittest.TestCase):
                          self.folder_str)
 
     @covers("LLFR-00272", "LLFR-00273", "LLFR-00276", "LLFR-00135",
-            "LLFR-00324", "LLFR-00325", "LLFR-00345", "LLFR-00346",
-            "LLFR-00391", "LLFR-00400")
+            "LLFR-00345", "LLFR-00346", "LLFR-00391", "LLFR-00400")
     def test_the_session_file(self) -> None:
         """All the choices come back; older and damaged files are known.
 
@@ -350,7 +349,7 @@ class ExecutionControllerTest(unittest.TestCase):
         """
         session = Session(
             output_folder_path_str="/out", options=ALL_TICKED,
-            match_level_str=LOW_LEVEL_STR, reuses_matrices_b=True,
+            reuses_matrices_b=True,
             case_tuple=combine((FILTERED_CHOICE, PLAIN_CHOICE),
                                ANALYSIS_TUPLE))
         session = dataclasses.replace(
@@ -360,7 +359,6 @@ class ExecutionControllerTest(unittest.TestCase):
         with open(self.path_str, encoding="utf-8") as session_file:
             content_dict = json.load(session_file)
         for key_str, value in (("reuse_matrices", "yes"),
-                               ("match_level", "none"), ("match_level", 1),
                                ("output_folder", 3), ("options", []),
                                ("options", {"save_analysis_data": "yes"}),
                                ("combinations", {}), ("combinations", [3]),
@@ -378,15 +376,15 @@ class ExecutionControllerTest(unittest.TestCase):
                     json.dump({**content_dict, key_str: value}, bad_file)
                 with self.assertRaises(FileProblem):
                     read_session(self.path_str)
-        # The options of the earlier versions.
+        # The options and the levels of the earlier versions.
         with open(self.path_str, "w", encoding="utf-8") as old_file:
-            json.dump({**content_dict, "options": {
+            json.dump({**content_dict, "match_level": "low", "options": {
                 "save_siso_matrix": True, "save_plots_as_png": True,
                 "create_pdf": True, "create_word": True}}, old_file)
         self.assertEqual(read_session(self.path_str).options,
                          ExecutionOptions(saves_plots_b=True))
         for key_str in ("output_folder", "options", "combinations",
-                        "match_level", "reuse_matrices"):
+                        "reuse_matrices"):
             del content_dict[key_str]
         with open(self.path_str, "w", encoding="utf-8") as old_file:
             json.dump(content_dict, old_file)

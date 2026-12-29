@@ -14,9 +14,15 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.ticker import AutoMinorLocator, LogLocator, MultipleLocator
 
+from model.criteria import (
+    ACCEPTABLE_STR, RESULT_TUPLE, SATISFACTORY_STR, UNACCEPTABLE_STR)
+
 # The colors of the curves of MATLAB, in their order.
 CURVE_COLOR_TUPLE = ("#1171BE", "#DD5400", "#EDB120", "#8516D1", "#3BAA32",
                      "#2FBEEF", "#D1048B")
+# HLFR-00194, LLFR-00637: a yellow that is seen on white.
+RESULT_COLOR_DICT = {SATISFACTORY_STR: "#2E9E3F", ACCEPTABLE_STR: "#E0A800",
+                     UNACCEPTABLE_STR: "#D62728"}
 GRID_COLOR_STR = "#D9D9D9"
 CHART_COLOR_STR = "#C8C8C8"
 CHART_TEXT_COLOR_STR = "#8C8C8C"
@@ -57,14 +63,23 @@ def plot_bytes(draw) -> bytes:
     return buffer.getvalue()
 
 
-def curve_color(place_i: int) -> str:
-    """Choose the color of a curve (LLFR-00375).
+def curve_style(place_i: int, result_list: list, order_f: float) -> dict:
+    """Choose the color of a curve and what it covers (HLFR-00195).
 
     Inputs:
         place_i: its place among the curves.
-    Outputs: the color.
+        result_list: the result of each curve, or an empty list.
+        order_f: the drawing order of the curves without a result.
+    Outputs: the options of matplotlib. Without a result, the color is
+        that of MATLAB (LLFR-00622).
     """
-    return CURVE_COLOR_TUPLE[place_i % len(CURVE_COLOR_TUPLE)]
+    result_str = result_list[place_i] if result_list else ""
+    if not result_str:
+        return {"color": CURVE_COLOR_TUPLE[place_i % len(CURVE_COLOR_TUPLE)],
+                "zorder": order_f}
+    # LLFR-00621: the worst curves are drawn over the others.
+    return {"color": RESULT_COLOR_DICT[result_str],
+            "zorder": order_f + 0.1 * (1 + RESULT_TUPLE.index(result_str))}
 
 
 def write_titles(figure, title_str: str, name_str: str) -> None:
@@ -77,19 +92,23 @@ def write_titles(figure, title_str: str, name_str: str) -> None:
     Outputs: none.
     """
     axes = figure.axes[0]
-    axes.set_title(title_str, pad=20)
+    axes.set_title(title_str, pad=20, parse_math=False)
     axes.annotate(name_str, (0.5, 1.0), (0, 5), xycoords="axes fraction",
                   textcoords="offset points", ha="center", va="bottom",
                   fontsize=9, parse_math=False)
 
 
-def draw_bode(figure, response_list: list, name_str: str) -> None:
+def draw_bode(figure, response_list: list, name_str: str,
+              title_str: str = "Bode Diagram",
+              result_list: list = ()) -> None:
     """Draw the gain above the phase (LLFR-00375).
 
     Inputs:
         figure: the empty matplotlib Figure.
         response_list: a FrequencyResponse for each linear model.
         name_str: the name of the SISO system.
+        title_str: the title (LLFR-00550).
+        result_list: see curve_style.
     Outputs: none.
     """
     gain_axes, phase_axes = figure.subplots(2, 1, sharex=True)
@@ -97,7 +116,7 @@ def draw_bode(figure, response_list: list, name_str: str) -> None:
         for axes, value_array in ((gain_axes, response.gain_array),
                                   (phase_axes, response.phase_array)):
             axes.semilogx(response.frequency_array, value_array,
-                          color=curve_color(place_i))
+                          **curve_style(place_i, result_list, 2.0))
     for axes in (gain_axes, phase_axes):
         axes.xaxis.set_minor_locator(LogLocator(
             subs=tuple(range(2, 10)), numticks=100))
@@ -114,7 +133,7 @@ def draw_bode(figure, response_list: list, name_str: str) -> None:
     gain_axes.set_ylabel("Magnitude (dB)")
     phase_axes.set_ylabel("Phase (deg)")
     phase_axes.set_xlabel("Frequency (rad/s)")
-    write_titles(figure, "Bode Diagram", name_str)
+    write_titles(figure, title_str, name_str)
 
 
 def phase_step(span_deg: float) -> float:
@@ -131,7 +150,7 @@ def phase_step(span_deg: float) -> float:
 
 
 def draw_nichols(figure, response_list: list, name_str: str,
-                 diamond_tuple: tuple) -> None:
+                 diamond_tuple: tuple, result_list: list = ()) -> None:
     """Draw the gain over the phase (LLFR-00376).
 
     Inputs:
@@ -140,13 +159,14 @@ def draw_nichols(figure, response_list: list, name_str: str,
         name_str: the name of the SISO system.
         diamond_tuple: the height in dB and the width in degrees of the
             safe margins diamond, from its center.
+        result_list: see curve_style.
     Outputs: none.
     """
     axes = figure.subplots()
     shown_list = [np.array([-180.0])]
     for place_i, response in enumerate(response_list):
         axes.plot(response.phase_array, response.gain_array,
-                  color=curve_color(place_i), zorder=3)
+                  **curve_style(place_i, result_list, 3.0))
         shown_list.append(response.phase_array[
             np.abs(response.gain_array) <= NICHOLS_GAIN_DB])
     shown_array = np.concatenate(shown_list)
@@ -249,7 +269,7 @@ def draw_closed_line(axes, closed_array, center_deg: float) -> None:
 
 
 def draw_time(figure, response_list: list, name_str: str,
-              is_ramp_b: bool) -> None:
+              is_ramp_b: bool, result_list: list = ()) -> None:
     """Draw time responses (LLFR-00381).
 
     Inputs:
@@ -257,6 +277,7 @@ def draw_time(figure, response_list: list, name_str: str,
         response_list: a TimeResponse for each linear model.
         name_str: the name of the SISO system.
         is_ramp_b: True for a ramp, whose input is shown.
+        result_list: see curve_style.
     Outputs: none.
     """
     axes = figure.subplots()
@@ -271,7 +292,7 @@ def draw_time(figure, response_list: list, name_str: str,
         if response.time_array[-1] < end_s:
             response = response.system.time_response(is_ramp_b, end_s)
         axes.plot(response.time_array, response.value_array,
-                  color=curve_color(place_i), zorder=3)
+                  **curve_style(place_i, result_list, 3.0))
         final_f = math.nan if is_ramp_b else response.system.final_value()
         if math.isfinite(final_f):
             axes.axhline(final_f, color="#404040", linewidth=0.6,
@@ -286,7 +307,9 @@ def draw_time(figure, response_list: list, name_str: str,
 
 
 def draw_map(figure, response_list: list, name_str: str,
-             has_zeros_b: bool) -> None:
+             has_zeros_b: bool, title_str: str,
+             maximum_rads: float = math.inf,
+             result_list: list = ()) -> None:
     """Draw the poles and the zeros (LLFR-00379).
 
     Inputs:
@@ -294,26 +317,45 @@ def draw_map(figure, response_list: list, name_str: str,
         response_list: a PolesAndZeros for each linear model.
         name_str: the name of the SISO system.
         has_zeros_b: True to show the zeros too.
+        title_str: the title (LLFR-00550).
+        maximum_rads: the largest frequency considered.
+        result_list: see curve_style.
     Outputs: none.
     """
     axes = figure.subplots()
     point_list = [np.zeros(1, dtype=complex)]
     for place_i, response in enumerate(response_list):
-        color_str = curve_color(place_i)
+        style_dict = curve_style(place_i, result_list, 4.0)
         point_list.append(response.pole_array)
         axes.plot(response.pole_array.real, response.pole_array.imag, "x",
-                  color=color_str, markersize=6, zorder=4)
+                  markersize=6, **style_dict)
         if has_zeros_b:
             point_list.append(response.zero_array)
             axes.plot(response.zero_array.real, response.zero_array.imag,
-                      "o", color=color_str, markersize=6,
-                      markerfacecolor="none", zorder=4)
+                      "o", markersize=6, markerfacecolor="none",
+                      **style_dict)
+    if not any(array.size for array in point_list[1:]):
+        # LLFR-00557: an empty map shows where the poles would be.
+        point_list.append(np.array([-1.0 + 1.0j]))
+        axes.text(0.5, 0.5, "Nothing in this frequency range",
+                  transform=axes.transAxes, ha="center", va="center",
+                  color=CHART_TEXT_COLOR_STR, backgroundcolor="white")
     point_array = np.concatenate(point_list)
     width_f = max(np.ptp(point_array.real), 1e-3)
     height_f = max(np.abs(point_array.imag).max(), width_f / 4)
-    axes.set_xlim(point_array.real.min() - 0.12 * width_f,
-                  point_array.real.max() + 0.12 * width_f)
-    axes.set_ylim(-1.18 * height_f, 1.18 * height_f)
+    if maximum_rads < math.inf:
+        # LLFR-00658: rad/s and 1/s are the same numbers. The space lets a
+        # pole at the limit be seen whole.
+        limit_f = 1.05 * maximum_rads
+        axes.set_xlim(-limit_f, max(
+            0.12 * maximum_rads,
+            point_array.real.max() + 0.05 * maximum_rads))
+        axes.set_ylim(-limit_f, limit_f)
+    else:
+        # LLFR-00659: the axes fit the poles and zeros.
+        axes.set_xlim(point_array.real.min() - 0.12 * width_f,
+                      point_array.real.max() + 0.12 * width_f)
+        axes.set_ylim(-1.18 * height_f, 1.18 * height_f)
     axes.xaxis.set_minor_locator(AutoMinorLocator(1))
     draw_map_grid(axes)
     for draw_line in (axes.axhline, axes.axvline):
@@ -321,8 +363,7 @@ def draw_map(figure, response_list: list, name_str: str,
                   linestyle=(0, (6, 3, 1, 3)), zorder=2)
     axes.set_xlabel("Real Axis (seconds$^{-1}$)")
     axes.set_ylabel("Imaginary Axis (seconds$^{-1}$)")
-    write_titles(figure, "Pole-Zero Map" if has_zeros_b else "Pole Map",
-                 name_str)
+    write_titles(figure, title_str, name_str)
 
 
 def draw_map_grid(axes) -> None:

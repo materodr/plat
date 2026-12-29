@@ -8,7 +8,8 @@ from unittest import mock
 
 from tests.mat_samples import (
     write_model, write_sample_filter, write_sample_index)
-from tests.support import covers, get_qt_application, requires_qt
+from tests.support import (
+    covers, get_qt_application, requires_qt, wait_until)
 
 
 class CreationWindowTest(unittest.TestCase):
@@ -35,6 +36,11 @@ class CreationWindowTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
+        # A window that a test left open would take the focus from the next.
+        for window in (self.app.index_window, self.app.envelope_window,
+                       self.app.definition_window, self.app.custom_window):
+            if window is not None:
+                window.hide()
         self.app.main_window.may_close = None
         self.app.main_window.close()
 
@@ -54,8 +60,9 @@ class FocusTest(CreationWindowTest):
         from PyQt6.QtTest import QTest
         self.app.open_index_window()
         self.app.open_envelope_window()
+        self.app.open_custom_window()
         for window in (self.app.main_window, self.app.index_window,
-                       self.app.envelope_window):
+                       self.app.envelope_window, self.app.custom_window):
             self.addCleanup(window.close)
             window.activateWindow()
             self.application.processEvents()
@@ -185,8 +192,8 @@ class IndexWindowTest(CreationWindowTest):
                          ["x/plm_b.mat", "missing variables: Alt"])
 
     @covers("LLFR-00151")
-    def test_the_window_closes_when_the_index_is_created(self) -> None:
-        """It stays open when no index was written.
+    def test_the_window_stays_when_the_index_is_created(self) -> None:
+        """It stays with and without an index.
 
         Inputs: none.
         Outputs: none.
@@ -196,8 +203,56 @@ class IndexWindowTest(CreationWindowTest):
             self.window.show_index_result("", 0, [])
             self.assertTrue(self.window.isVisible())
             self.window.show_index_result("/files/Index_a.mat", 2, [])
-            self.assertFalse(self.window.isVisible())
+            self.assertTrue(self.window.isVisible())
         self.assertEqual(shown.call_count, 2)
+
+    @covers("LLFR-00655", "LLFR-00661")
+    def test_the_focus_returns_after_each_dialog(self) -> None:
+        """Every dialog and message gives it back to the window.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtWidgets import QFileDialog, QMessageBox
+        window = self.window
+        window.activateWindow = mock.Mock()
+        window.isActiveWindow = mock.Mock(return_value=False)
+        window.raise_ = mock.Mock()
+        with mock.patch.object(QMessageBox, "exec", return_value=0), \
+                mock.patch.object(QFileDialog, "exec", return_value=0), \
+                mock.patch.object(QFileDialog, "getOpenFileName",
+                                  return_value=("", "")), \
+                mock.patch.object(QFileDialog, "getOpenFileNames",
+                                  return_value=([], "")), \
+                mock.patch.object(QFileDialog, "getExistingDirectory",
+                                  return_value=""):
+            for ask in (
+                    lambda: window.ask_save_path("Save", "*.mat", "a.mat"),
+                    lambda: window.ask_open_path("Open", "*.mat"),
+                    lambda: window.ask_open_paths("Open", "*.mat"),
+                    lambda: window.ask_folder("Folder"),
+                    lambda: window.confirm("Sure?", "Really", "Go"),
+                    lambda: window.ask_unsaved("filter"),
+                    lambda: window.show_problem("Problem", "why"),
+                    lambda: window.show_file_problem("/a.mat", "why")):
+                window.activateWindow.reset_mock()
+                ask()
+                window.activateWindow.assert_called()
+            # macOS may take the focus later, so it is asked for again.
+            window.activateWindow.reset_mock()
+            self.assertTrue(wait_until(
+                lambda: window.activateWindow.called, 2000))
+            # A window that has the focus is left alone.
+            window.isActiveWindow.return_value = True
+            window.activateWindow.reset_mock()
+            window.show_problem("Problem", "why")
+            window.activateWindow.assert_not_called()
+            window.isActiveWindow.return_value = False
+            window.raise_.assert_not_called()
+            window.close()
+            window.activateWindow.reset_mock()
+            window.show_problem("Problem", "why")
+            window.activateWindow.assert_not_called()
 
 
 @requires_qt

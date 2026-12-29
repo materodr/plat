@@ -6,6 +6,7 @@ from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication
 
 from controller.analysis_controller import AnalysisController
+from controller.custom_analysis_controller import CustomAnalysisController
 from controller.documentation_controller import DocumentationController
 from controller.envelope_controller import EnvelopeController
 from controller.execution_controller import ExecutionController
@@ -16,6 +17,7 @@ from controller.session_controller import SessionController
 from controller.table_definition_controller import TableDefinitionController
 from view import last_folders, theme
 from view.analysis_panel import AnalysisView
+from view.custom_analysis_window import CustomAnalysisWindow
 from view.definition_window import DefinitionWindow
 from view.documentation_panel import DocumentationView
 from view.envelope_window import EnvelopeWindow
@@ -37,8 +39,8 @@ class App:
         documentation_controller: its controllers.
         analysis_view, execute_view, documentation_view: the panels with
             their dialogs.
-        index_window, envelope_window, definition_window: the creation
-            windows, or None until the user opens them.
+        index_window, envelope_window, definition_window, custom_window:
+            the creation windows, or None until the user opens them.
     """
 
     def __init__(self) -> None:
@@ -50,6 +52,7 @@ class App:
         self.index_window = None
         self.envelope_window = None
         self.definition_window = None
+        self.custom_window = None
         self.main_window = MainWindow()
         self.session_controller = SessionController(
             SessionDialogs(self.main_window),
@@ -80,11 +83,14 @@ class App:
             self.session_controller, self.execution_controller,
             self.documentation_view)
         documentation_panel.connect_controller(self.documentation_controller)
-        # HLFR-00156, LLFR-00442: these names open what they name.
+        # HLFR-00156, HLFR-00177, LLFR-00442: these names open what they name.
         panel.envelope_label.open_path = self.open_envelope_filter
         documentation_panel.sub_filter_label.open_path = (
             self.open_envelope_filter)
         documentation_panel.definition_label.open_path = self.open_definition
+        # LLFR-00629: the same window as from the analysis panel.
+        documentation_panel.criteria_label.open_path = self.open_custom_file
+        analysis_panel.custom_label.open_path = self.open_custom_file
         # LLFR-00004, LLFR-00005, LLFR-00239: what each button does.
         for button, action in (
                 (top_panel.new_button, self.session_controller.new_session),
@@ -95,6 +101,7 @@ class App:
                  self.open_envelope_window),
                 (top_panel.summary_table_button,
                  self.open_definition_window),
+                (top_panel.custom_analysis_button, self.open_custom_window),
                 (top_panel.matlab_button,
                  self.matlab_controller.choose_matlab)):
             button.connect_action(action)
@@ -168,20 +175,48 @@ class App:
         self.open_definition_window()
         self.definition_window.controller.open_path(path_str)
 
+    def open_custom_window(self) -> None:
+        """Open the custom analysis creation, or bring it to the front.
+
+        Inputs: none.
+        Outputs: none (LLFR-00564).
+        """
+        if self.custom_window is None or not self.custom_window.isVisible():
+            self.custom_window = CustomAnalysisWindow(self.main_window)
+            self.custom_window.controller = CustomAnalysisController(
+                self.custom_window,
+                self.analysis_controller.custom_file_saved)
+            self.custom_window.controller.refresh()
+            self.main_window.top_panel.custom_analysis_button.follow_window(
+                self.custom_window)
+        show_window(self.custom_window)
+
+    def open_custom_file(self, path_str: str) -> None:
+        """Edit the file whose name was clicked (LLFR-00576).
+
+        Inputs:
+            path_str: the path of the custom analysis file.
+        Outputs: none.
+        """
+        self.open_custom_window()
+        self.custom_window.act(self.custom_window.controller.open_path,
+                               path_str)
+
     def may_close(self) -> bool:
         """Save the session and ask about what is still being edited.
 
         Inputs: none.
-        Outputs: True when what is being edited (LLFR-00013, LLFR-00493)
-            doesn't keep the app open. The session is saved without a
-            question (LLFR-00518).
+        Outputs: True when what is being edited (LLFR-00013, LLFR-00493,
+            LLFR-00542) doesn't keep the app open. The session is saved
+            without a question (LLFR-00518).
         """
         # LLFR-00300, LLFR-00482: what runs would be lost too.
         if not (self.execution_controller.may_close()
                 and self.documentation_controller.may_close()):
             return False
         window_list = [window for window in (self.envelope_window,
-                                             self.definition_window)
+                                             self.definition_window,
+                                             self.custom_window)
                        if window is not None]
         if not all(window.may_close() for window in window_list
                    if window.isVisible()):

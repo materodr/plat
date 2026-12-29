@@ -5,7 +5,7 @@ import math
 from PyQt6.QtCore import QModelIndex, QSize, Qt
 from PyQt6.QtGui import QPainter, QTextDocument
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QStyle, QStyledItemDelegate, QStyleOptionViewItem)
+    QListView, QStyle, QStyledItemDelegate, QStyleOptionViewItem)
 
 HTML_ROLE_I = Qt.ItemDataRole.UserRole.value
 ROW_MARGIN_F = 3.0
@@ -18,7 +18,7 @@ class RichTextDelegate(QStyledItemDelegate):
         list_view: the list, whose width the texts follow.
     """
 
-    def __init__(self, list_view: QAbstractItemView) -> None:
+    def __init__(self, list_view: QListView) -> None:
         """Keep the list (LLFR-00156).
 
         Inputs:
@@ -27,6 +27,9 @@ class RichTextDelegate(QStyledItemDelegate):
         """
         super().__init__(list_view)
         self.list_view = list_view
+        # LLFR-00597: without it, Qt keeps the old places of the rows when
+        # only the width of the list changes.
+        list_view.setWordWrap(True)
 
     def document(self, index: QModelIndex) -> QTextDocument:
         """Lay out the text of a row (LLFR-00156).

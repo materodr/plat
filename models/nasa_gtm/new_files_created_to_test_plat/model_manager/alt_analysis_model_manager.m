@@ -69,6 +69,23 @@ classdef alt_analysis_model_manager
                      commands     repmat({'command'},numel(commands),1)];
         end
 
+        function information = get_information(manager)
+        %GET_INFORMATION Names and versions of this class and its model.
+        %
+        %   information = manager.get_information()
+        %
+        % Output:
+        %   information - cell matrix with a name in column 1 and a text in
+        %            column 2, as version_information gives them. plat compares
+        %            it with that of a saved SISO matrix before it reuses it.
+            here = fileparts(mfilename('fullpath'));
+            information = [
+                version_information('analysis model manager', ...
+                    fullfile(here,[mfilename '.m']))
+                version_information('analysis model', ...
+                    fullfile(here,[manager.MODEL '.slx']))];
+        end
+
         function [models,information] = get_siso_models(manager,plant_files,siso_names)
         %GET_SISO_MODELS SISO models of a list of plant linear models.
         %
@@ -82,9 +99,7 @@ classdef alt_analysis_model_manager
         %   models - cell matrix. The first row has the names of the SISO
         %            models, the first column the file names of the plants, and
         %            the other cells the state-space models.
-        %   information - cell matrix with the names and the versions of this
-        %            class and of the analysis model, as version_information
-        %            gives them.
+        %   information - the output of get_information
         %
         % Each plant is loaded only once: all its SISO models are taken before
         % the next plant. The analysis model is left as it was.
@@ -98,12 +113,7 @@ classdef alt_analysis_model_manager
             end
 
             models = cell(numel(plant_files)+1,numel(siso_names)+1);
-            here = fileparts(mfilename('fullpath'));
-            information = [
-                version_information('analysis model manager', ...
-                    fullfile(here,[mfilename '.m']))
-                version_information('analysis model', ...
-                    fullfile(here,[manager.MODEL '.slx']))];
+            information = manager.get_information();
             models{1,1} = 'model';
             models(1,2:end) = siso_names;
             restore = manager.open_model(); %#ok<NASGU> runs when it is cleared

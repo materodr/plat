@@ -24,6 +24,7 @@ from reportlab.platypus import (
 
 INTRODUCTION_STR = "Introduction"
 CASES_TITLE_STR = "Cases"
+CRITERIA_TITLE_STR = "Criteria and colors"
 # The fonts of matplotlib have the letters of most languages.
 FONT_FILE_DICT = {"PlatSans": "DejaVuSans.ttf",
                   "PlatSans-Bold": "DejaVuSans-Bold.ttf"}
@@ -75,11 +76,29 @@ class DocumentContent:
         title_str: its title.
         detail_tuple: tuples (name, text), the origin of the results.
         section_tuple: its DocumentSection objects.
+        criteria_tuple: tuples (name, text) that explain the criteria and
+            the colors (HLFR-00200).
     """
 
     title_str: str
     detail_tuple: tuple
     section_tuple: tuple
+    criteria_tuple: tuple
+
+
+def introduction_rows(content: DocumentContent) -> list:
+    """Write the introduction as rows of a sheet (HLFR-00199, LLFR-00633).
+
+    Inputs:
+        content: what the document has.
+    Outputs: rows with a name and a text, or with only a title.
+    """
+    row_list = [[content.title_str], *content.detail_tuple, [],
+                [CRITERIA_TITLE_STR], *content.criteria_tuple, [],
+                [CASES_TITLE_STR]]
+    for section in content.section_tuple:
+        row_list += [[section.title_str], *section.detail_tuple, []]
+    return [list(row) for row in row_list]
 
 
 class OutlinedDocument(SimpleDocTemplate):
@@ -127,6 +146,8 @@ def pdf_bytes(content: DocumentContent) -> bytes:
                                  leading=24, spaceAfter=8)
     section_style = ParagraphStyle("section", name_style, fontSize=13,
                                    leading=18, spaceAfter=4)
+    part_style = ParagraphStyle("part", section_style, spaceBefore=16,
+                                keepWithNext=1)
     case_style = ParagraphStyle("case", name_style, fontSize=10,
                                 leading=14, spaceBefore=12, spaceAfter=2,
                                 keepWithNext=1)
@@ -167,8 +188,9 @@ def pdf_bytes(content: DocumentContent) -> bytes:
     story_list = [
         paragraph(content.title_str, title_style, (0, INTRODUCTION_STR)),
         detail_table(content.detail_tuple),
-        paragraph(CASES_TITLE_STR, ParagraphStyle(
-            "cases", section_style, spaceBefore=16))]
+        paragraph(CRITERIA_TITLE_STR, part_style),
+        detail_table(content.criteria_tuple),
+        paragraph(CASES_TITLE_STR, part_style)]
     for section in content.section_tuple:
         story_list += [paragraph(section.title_str, case_style),
                        detail_table(section.detail_tuple)]
@@ -254,9 +276,24 @@ def word_bytes(content: DocumentContent) -> bytes:
     document.add_paragraph(content.title_str, style="Title")
     document.add_heading(INTRODUCTION_STR, 1)
     add_details(content.detail_tuple)
-    cases_run = document.add_paragraph().add_run(CASES_TITLE_STR)
-    cases_run.bold = True
-    cases_run.font.size = Pt(13)
+
+    def add_part(title_str: str) -> None:
+        """Add the title of a part of the introduction (LLFR-00460).
+
+        Inputs:
+            title_str: the title.
+        Outputs: none.
+        """
+        part_paragraph = document.add_paragraph()
+        part_paragraph.paragraph_format.keep_with_next = True
+        part_paragraph.paragraph_format.space_before = Pt(12)
+        part_run = part_paragraph.add_run(title_str)
+        part_run.bold = True
+        part_run.font.size = Pt(13)
+
+    add_part(CRITERIA_TITLE_STR)
+    add_details(content.criteria_tuple)
+    add_part(CASES_TITLE_STR)
     for section in content.section_tuple:
         name_paragraph = document.add_paragraph()
         name_paragraph.add_run(section.title_str).bold = True

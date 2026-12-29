@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (
 
 from model.documentation import DocumentationState
 from model.execution import RUNNING_STR, ExecutionState
-from model.siso_matrix import folder_name
+from model.siso_matrix import case_text
 from view import theme
 from view.widgets import ElidedLabel, action_button, titled_label
 
@@ -49,6 +49,7 @@ class TaskWindow(QDialog):
         self.setWindowTitle(title_str)
         self.setFixedWidth(theme.PROGRESS_WINDOW_WIDTH_I)
         self.window_layout = QVBoxLayout(self)
+        self.add_top()
         self.stage_list = [self.add_stage(stage_str)
                            for stage_str in stage_list]
         # LLFR-00340: below the stages, as it can be in any of them.
@@ -73,6 +74,13 @@ class TaskWindow(QDialog):
         self.timer.timeout.connect(self.show_time)
         self.timer.start(TIMER_TIME_MS_I)
         self.count_time(True)
+
+    def add_top(self) -> None:
+        """Add what is above the stages (LLFR-00653).
+
+        Inputs: none.
+        Outputs: none. Only the execution has something there.
+        """
 
     def count_time(self, is_running_b: bool) -> None:
         """Count the time only while the task runs (LLFR-00341).
@@ -148,6 +156,7 @@ class ProgressWindow(TaskWindow):
         continue_button, pause_button, cancel_button: control it.
         matrix_label, matrix_bar: the stage of the SISO matrices.
         analysis_label, analysis_bar: the stage of the analyses.
+        percentage_label: how much of the whole execution is done.
     """
 
     def __init__(self, parent_widget: QWidget, action_tuple: tuple) -> None:
@@ -165,6 +174,19 @@ class ProgressWindow(TaskWindow):
         self.matrix_label, self.matrix_bar = self.stage_list[0]
         self.analysis_label, self.analysis_bar = self.stage_list[1]
 
+    def add_top(self) -> None:
+        """Add the percentage above the stages (LLFR-00653).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.percentage_label = titled_label("0%", "panel_title")
+        top_layout = QHBoxLayout()
+        top_layout.addWidget(titled_label("Total progress", "panel_title"),
+                             1)
+        top_layout.addWidget(self.percentage_label)
+        self.window_layout.addLayout(top_layout)
+
     def show_progress(self, state: ExecutionState) -> None:
         """Show how far the execution is (LLFR-00337, LLFR-00340).
 
@@ -173,6 +195,8 @@ class ProgressWindow(TaskWindow):
         Outputs: none.
         """
         created_i, analysed_i, total_i = state.model_numbers()
+        # LLFR-00654: each stage is half of it.
+        self.percentage_label.setText(f"{state.percentage()}%")
         # LLFR-00338: both stages count the linear models.
         for stage_i, processed_i in enumerate((created_i, analysed_i)):
             self.show_count(stage_i, processed_i, total_i, "linear models")
@@ -182,13 +206,17 @@ class ProgressWindow(TaskWindow):
         self.count_time(state.is_running_b)
         if not state.is_running_b:
             self.case_label.set_full_text("Paused")
+        elif state.is_checking_b:
+            # LLFR-00682: MATLAB may have to start first.
+            self.case_label.set_full_text(
+                "Checking the versions of the SISO matrices to reuse")
         for number_i, (case, progress) in enumerate(
                 state.enabled_dict().items(), 1):
             if progress.state_str == RUNNING_STR:
                 count_i = state.model_count_dict.get(case) or 0
                 self.case_label.set_full_text(
                     f"Case {number_i} of {len(state.enabled_dict())}, "
-                    f"{count_i} linear models: {folder_name(case.choice)}")
+                    f"{count_i} linear models: {case_text(case)}")
 
 
 class DocumentationWindow(TaskWindow):

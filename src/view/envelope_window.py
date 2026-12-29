@@ -2,7 +2,7 @@
 
 import os
 
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QFocusEvent
 from PyQt6.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
@@ -126,6 +126,7 @@ class EnvelopeWindow(CreationWindow):
 
     Attributes:
         configuration_list, envelope_list: the two lists of the filter.
+        height_timer: fits the rows of the limits table to a new width.
         breakpoint_list, breakpoint_box: the breakpoints of the variable
             selected in configuration_list, and a new one.
         configuration_menu: the drop-down menu of the configurations.
@@ -258,6 +259,13 @@ class EnvelopeWindow(CreationWindow):
             FILTER_COLUMN_I, QHeaderView.ResizeMode.Fixed)
         # LLFR-00175: the tick boxes with the space before them.
         header.resizeSection(FILTER_COLUMN_I, theme.FILTER_COLUMN_WIDTH_I)
+        # LLFR-00598: a long name takes more lines in a narrower column.
+        # The timer waits until every column has its new width.
+        self.height_timer = QTimer(self)
+        self.height_timer.setSingleShot(True)
+        self.height_timer.timeout.connect(
+            self.limits_table.resizeRowsToContents)
+        header.sectionResized.connect(lambda: self.height_timer.start(0))
         self.pass_button = action_button(
             "Pass all", lambda: self.act(self.controller.pass_all))
         self.block_button = action_button(
@@ -552,4 +560,6 @@ class EnvelopeWindow(CreationWindow):
         """
         dialog = CopyDialog(target_str, text_list, self)
         position_i = dialog.source_list.currentRow
-        return position_i() if dialog.exec() and position_i() >= 0 else None
+        is_chosen_b = bool(dialog.exec())
+        self.return_focus()
+        return position_i() if is_chosen_b and position_i() >= 0 else None

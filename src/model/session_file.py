@@ -9,11 +9,12 @@ import dataclasses
 import json
 
 from model.analysis import (
-    ANALYSIS_NAME_TUPLE, REMOVED_ANALYSIS_STR, AnalysisElement)
+    ANALYSIS_NAME_TUPLE, REMOVED_ANALYSIS_STR, AnalysisElement,
+    original_name, unique_elements)
 from model.execution import Case
 from model.files import FileProblem, write_file
 from model.session import (
-    FORMAT_TUPLE, HIGH_LEVEL_STR, LEVEL_TUPLE, DocumentationChoice,
+    FORMAT_TUPLE, DocumentationChoice,
     ExecutionOptions, FilterChoice, Session, with_cases)
 
 # Marks what a file holds, and tells its format apart from those of later
@@ -32,6 +33,7 @@ INDEX_KEY_STR = "index_file"
 ENVELOPE_KEY_STR = "envelope_filter_file"
 TICKS_KEY_STR = "ticked_configurations"
 MANAGER_KEY_STR = "analysis_model_manager"
+CUSTOM_KEY_STR = "custom_analysis_file"
 ANALYSIS_SET_KEY_STR = "analysis_batch"
 SISO_KEY_STR = "siso_model"
 ANALYSIS_KEY_STR = "analysis"
@@ -40,7 +42,6 @@ OPTIONS_KEY_STR = "options"
 COMBINATIONS_KEY_STR = "combinations"
 DISABLED_KEY_STR = "disabled"
 ANALYSES_KEY_STR = "analyses"
-LEVEL_KEY_STR = "match_level"
 REUSE_KEY_STR = "reuse_matrices"
 DOCUMENTATION_KEY_STR = "documentation"
 # LLFR-00443: the key of each field of DocumentationChoice.
@@ -49,7 +50,8 @@ DOCUMENTATION_KEY_DICT = {
     "format_str": "format",
     "creates_tables_b": "create_summary_tables",
     "sub_filter_path_str": "sub_filter_file",
-    "definition_path_str": "summary_table_definition_file"}
+    "definition_path_str": "summary_table_definition_file",
+    "criteria_path_str": "custom_analysis_and_criteria_file"}
 # LLFR-00272: the key of each field of ExecutionOptions.
 # LLFR-00391: the keys of the options of earlier versions are ignored.
 OPTION_KEY_DICT = {"saves_plots_b": "save_plots_as_png",
@@ -80,6 +82,7 @@ def session_to_dict(session: Session) -> dict:
                          for choice in session.filter_set_tuple],
         # LLFR-00230: the choices of the analysis panel.
         MANAGER_KEY_STR: session.manager_path_str,
+        CUSTOM_KEY_STR: session.custom_path_str,
         ANALYSIS_SET_KEY_STR: elements_to_list(
             session.analysis_set_tuple),
         # LLFR-00272: the choices of the execute panel.
@@ -93,8 +96,7 @@ def session_to_dict(session: Session) -> dict:
              # LLFR-00400: the execution skips it.
              DISABLED_KEY_STR: case in session.disabled_case_tuple}
             for case in session.case_tuple],
-        # LLFR-00325: how strict the reuse is.
-        LEVEL_KEY_STR: session.match_level_str,
+        # LLFR-00345: whether SISO matrices are reused.
         REUSE_KEY_STR: session.reuses_matrices_b,
         # LLFR-00443: the choices of the documentation panel.
         DOCUMENTATION_KEY_STR: {
@@ -166,9 +168,9 @@ def session_from_dict(content_dict: dict) -> Session:
             ANALYSIS_SET_KEY_STR, [])),
         path_from_dict(content_dict, OUTPUT_KEY_STR),
         options_from_dict(content_dict),
-        match_level_str=level_from_dict(content_dict),
         reuses_matrices_b=reuse_from_dict(content_dict),
-        documentation=documentation_from_dict(content_dict))
+        documentation=documentation_from_dict(content_dict),
+        custom_path_str=path_from_dict(content_dict, CUSTOM_KEY_STR))
     return with_cases(session, cases_from_dict(content_dict))
 
 
@@ -231,7 +233,10 @@ def elements_to_list(analysis_set_tuple: tuple) -> list:
     """
     return [{MANAGER_KEY_STR: element.manager_path_str,
              SISO_KEY_STR: element.siso_name_str,
-             ANALYSIS_KEY_STR: element.analysis_name_str}
+             ANALYSIS_KEY_STR: element.analysis_name_str,
+             # LLFR-00544: only a custom analysis has a file.
+             **({CUSTOM_KEY_STR: element.custom_path_str}
+                if element.custom_path_str else {})}
             for element in analysis_set_tuple]
 
 
@@ -254,12 +259,16 @@ def elements_from_list(content) -> tuple:
         if text_list[-1] == REMOVED_ANALYSIS_STR:
             # LLFR-00382: the rest of the file is still good.
             continue
+        custom_path = value_dict.get(CUSTOM_KEY_STR, "")
         if (not all(isinstance(text, str) and text for text in text_list)
-                or text_list[-1] not in ANALYSIS_NAME_TUPLE):
+                or not isinstance(custom_path, str)
+                or not original_name(text_list[-1])
+                or bool(custom_path) == (
+                    text_list[-1] in ANALYSIS_NAME_TUPLE)):
             raise FileProblem("Some elements of its analysis set are "
                               "missing or damaged.")
-        element_list.append(AnalysisElement(*text_list))
-    return tuple(dict.fromkeys(element_list))
+        element_list.append(AnalysisElement(*text_list, custom_path))
+    return unique_elements(element_list)
 
 
 def has_removed_analysis(path_str: str) -> bool:
@@ -351,20 +360,6 @@ def reuse_from_dict(content_dict: dict) -> bool:
     if not isinstance(reuses_matrices_b, bool):
         raise FileProblem("Its choice of the reuse is damaged.")
     return reuses_matrices_b
-
-
-def level_from_dict(content_dict: dict) -> str:
-    """Read the level of the match of a session file (LLFR-00325).
-
-    Inputs:
-        content_dict: the content of the file.
-    Outputs: the level, high when the file has none (LLFR-00324). Raises
-        FileProblem when it is damaged.
-    """
-    level_str = content_dict.get(LEVEL_KEY_STR, HIGH_LEVEL_STR)
-    if level_str not in LEVEL_TUPLE:
-        raise FileProblem("Its level of the match is damaged.")
-    return level_str
 
 
 def cases_from_dict(content_dict: dict) -> list:

@@ -3,6 +3,7 @@
 This module is pure Python and has no user interface code (COR-00009).
 """
 
+import collections
 import dataclasses
 import functools
 import ntpath
@@ -11,14 +12,16 @@ import re
 
 import scipy.io
 
+from model.custom_analysis import element_definitions
 from model.execution import Case
 from model.files import FileProblem, reason_of
 from model.filtering import filter_models, load_choice
 from model.mat_cells import cell_rows, read_mat_file
-from model.result_files import (
-    MATRIX_PREFIX_STR, date_of, with_date, without_date)
-from model.session import (
-    HIGH_LEVEL_STR, MEDIUM_LEVEL_STR, FilterChoice)
+from model.model_index import (
+    SUBINDEX_NAME_STR, ModelIndex, create_folder_index, read_index,
+    subindex_matrices)
+from model.result_files import MATRIX_PREFIX_STR, with_date, without_date
+from model.session import FilterChoice
 
 # LLFR-00308: the name of a case whose model folder is a whole disk.
 ROOT_NAME_STR = "models"
@@ -37,8 +40,6 @@ FOLDER_ROW_STR = "model folder"
 CONFIGURATION_ROW_STR = "configuration"
 MANAGER_ROW_STR = "analysis model manager"
 ANALYSIS_ROW_STR = "analysis"
-# What the high level compares: the rows that aren't about the filters.
-CONTENT_ROW_TUPLE = (FOLDER_ROW_STR, MANAGER_ROW_STR, ANALYSIS_ROW_STR)
 
 
 class MatrixProblem(FileProblem):
@@ -134,21 +135,57 @@ def parts_of(case: Case) -> list:
     return part_list
 
 
-def folder_name(choice: FilterChoice) -> str:
-    """Name the subfolder of a case (LLFR-00308).
+def choice_names(choice: FilterChoice) -> list:
+    """Name the models of a case (LLFR-00269, LLFR-00685).
 
     Inputs:
         choice: the choices of the case.
-    Outputs: a name such as "EnvFilter_new_flap15", without a number.
+    Outputs: the names of its envelope filter and of its configuration, or
+        without a filter that of its index or else of its model folder.
     """
     if choice.envelope_filter_path_str:
-        return "_".join([base_name(choice.envelope_filter_path_str),
-                         *choice.ticked_name_tuple])
+        return [base_name(choice.envelope_filter_path_str),
+                *choice.ticked_name_tuple]
     if choice.index_path_str:
-        return base_name(choice.index_path_str)
+        return [base_name(choice.index_path_str)]
     # The root of a disk has no name.
-    return (os.path.basename(os.path.normpath(choice.folder_path_str))
-            or ROOT_NAME_STR)
+    return [os.path.basename(os.path.normpath(choice.folder_path_str))
+            or ROOT_NAME_STR]
+
+
+def case_names(case: Case) -> list:
+    """Name a case (LLFR-00269, LLFR-00684).
+
+    Inputs:
+        case: the case.
+    Outputs: the name of its manager, or of several joined with "+", and
+        those of its models.
+    """
+    path_dict = dict.fromkeys(element.manager_path_str
+                              for element in case.analysis_tuple)
+    return ["+".join(map(base_name, path_dict)),
+            *choice_names(case.choice)]
+
+
+def case_text(case: Case) -> str:
+    """Write the line of a case (LLFR-00269).
+
+    Inputs:
+        case: the case.
+    Outputs: a text such as "manager, EnvFilter_new, flap15".
+    """
+    return ", ".join(case_names(case))
+
+
+def folder_name(case: Case) -> str:
+    """Name the subfolder of a case (LLFR-00308).
+
+    Inputs:
+        case: the case.
+    Outputs: the names of its line, such as
+        "manager_EnvFilter_new_flap15", without a number.
+    """
+    return "_".join(case_names(case))
 
 
 def file_names(folder_name_str: str, part_list: list) -> list:
@@ -212,21 +249,6 @@ def has_numbers(path_str: str) -> bool:
     return {NUMBERS_NAME_STR, TYPES_NAME_STR} <= name_set
 
 
-def read_model_names(path_str: str) -> list:
-    """Read which linear models a SISO matrix has (LLFR-00319).
-
-    Inputs:
-        path_str: the path of the file.
-    Outputs: their file names, or [] when the matrix can't be read.
-    """
-    try:
-        content_dict = read_mat_file(path_str, [MATRIX_NAME_STR])
-    except (OSError, FileProblem):
-        return []
-    return [row[0] for row in cell_rows(
-        content_dict.get(MATRIX_NAME_STR))[1:]]
-
-
 def saved_in(folder_path_str: str) -> list:
     """List the SISO matrix files of one subfolder (LLFR-00328).
 
@@ -250,19 +272,47 @@ def saved_in(folder_path_str: str) -> list:
     return saved_list
 
 
-def find_saved(output_path_str: str) -> list:
+def find_saved(output_path_str: str, case: Case = None) -> list:
     """List the SISO matrix files of the output folder (LLFR-00328).
 
     Inputs:
         output_path_str: the path of the output folder.
-    Outputs: the SavedMatrix objects of all its subfolders.
+        case: a case, to look only in the subfolders with its name, also
+            those with a number (LLFR-00662), or None for all of them.
+    Outputs: the SavedMatrix objects.
     """
     try:
         name_list = sorted(os.listdir(output_path_str))
     except OSError:
         return []
-    return [saved for name_str in name_list
-            for saved in saved_in(os.path.join(output_path_str, name_str))]
+    if case is not None:
+        name_list = [
+            name_str for name_str in name_list if re.fullmatch(
+                re.escape(folder_name(case)) + r"(_\d+)?", name_str)]
+    saved_list = [
+        saved for name_str in name_list
+        for saved in saved_in(os.path.join(output_path_str, name_str))]
+    # The number at the end may also be of the name of another case.
+    return [saved for saved in saved_list if case is None
+            or saved_names(saved) == choice_names(case.choice)]
+
+
+def saved_names(saved: SavedMatrix) -> list:
+    """Name the models that a SISO matrix was created for (LLFR-00662).
+
+    Inputs:
+        saved: the SISO matrix file.
+    Outputs: the names as in choice_names, from the information of the
+        file.
+    """
+    row_dict = {row[0]: str(row[1]) for row in saved.information_tuple
+                if len(row) == 2}
+    # Without a name the configuration adds nothing, as in choice_names.
+    configuration_str = row_dict.get(CONFIGURATION_ROW_STR, "")
+    return choice_names(FilterChoice(
+        row_dict.get(FOLDER_ROW_STR, ""), row_dict.get("index", ""),
+        row_dict.get("envelope filter", ""),
+        (configuration_str,) if configuration_str else ()))
 
 
 def target_paths(output_path_str: str, case: Case, date_str: str) -> list:
@@ -276,7 +326,7 @@ def target_paths(output_path_str: str, case: Case, date_str: str) -> list:
         no SISO matrix or has those of the same case.
     """
     part_list = parts_of(case)
-    name_str = folder_name(case.choice)
+    name_str = folder_name(case)
     number_i = 1
     while True:
         numbered_str = name_str + (f"_{number_i}" if number_i > 1 else "")
@@ -354,129 +404,65 @@ def count_models(case_list: list) -> dict:
     return count_dict
 
 
-def find_matches(output_path_str: str, case_list: list,
-                 level_str: str, needs_numbers_b: bool = True) -> dict:
-    """Find the saved SISO matrices of cases (LLFR-00314).
+def index_of(case: Case, folder_index_dict: dict,
+             read=read_index) -> ModelIndex:
+    """Find the index of the linear models of a case (HLFR-00138).
 
     Inputs:
-        output_path_str: the path of the output folder.
-        case_list: the cases.
-        level_str: a level of model.session.
-        needs_numbers_b: False to find also the files of an earlier
-            version (LLFR-00353).
-    Outputs: a dict from each case that has a match to the tuple of
-        the paths of its files.
-    """
-    saved_list = [saved for saved in find_saved(output_path_str)
-                  if not needs_numbers_b or has_numbers(saved.path_str)]
-    # Cases of the same filter read its files only once.
-    load = functools.lru_cache(maxsize=None)(load_choice)
-    match_dict = {
-        case: find_match(saved_list, case, level_str, load)
-        for case in case_list}
-    return {case: path_tuple for case, path_tuple
-            in match_dict.items() if path_tuple}
-
-
-def find_match(saved_list: list, case: Case,
-               level_str: str, load=load_choice) -> tuple:
-    """Find the saved SISO matrix of a case (LLFR-00314).
-
-    Inputs:
-        saved_list: what find_saved gave.
         case: the case.
-        level_str: a level of model.session.
-        load: see case_models.
-    Outputs: the path of the matching file of each part with the most
-        recent date in its name (HLFR-00135, LLFR-00318), or () when a
-        part has none.
+        folder_index_dict: the indexes already created, by the path of
+            their folder. A new one is added to it (LLFR-00421).
+        read: read_index, or a function that remembers what it gave.
+    Outputs: the index. Raises FileProblem when the index file can't be
+        read (LLFR-00422).
     """
-    part_list = parts_of(case)
-    name_str = folder_name(case.choice)
-    if level_str == HIGH_LEVEL_STR:
+    path_str = case.choice.index_path_str
+    if path_str:
         try:
-            model_name_list = sorted(
-                os.path.basename(path_str) for path_str
-                in case_models(case.choice, load))
-        except (OSError, FileProblem):
-            return ()
-        matches = functools.partial(has_same_content,
-                                    model_name_list=model_name_list)
-    elif level_str == MEDIUM_LEVEL_STR:
-        matches = has_same_information
-    else:
-        file_dict = dict(zip(part_list, file_names(name_str, part_list)))
-        matches = functools.partial(
-            is_in_folder, folder_name_str=name_str,
-            file_dict=file_dict if len(part_list) > 1 else {})
-    path_list = []
-    newest_list = sorted(saved_list, reverse=True, key=lambda saved: (
-        date_of(saved.path_str), saved.time_s))
-    for part in part_list:
-        for saved in newest_list:
-            if matches(saved, part):
-                path_list.append(saved.path_str)
-                break
-        else:
-            return ()
-    return tuple(path_list)
+            return read(path_str)
+        except (OSError, FileProblem) as error:
+            raise FileProblem(f"{os.path.basename(path_str)}: "
+                              f"{reason_of(error)}") from error
+    # LLFR-00419: a case without an index file.
+    folder_str = os.path.normpath(case.choice.folder_path_str)
+    if folder_str not in folder_index_dict:
+        folder_index_dict[folder_str] = create_folder_index(folder_str)
+    return folder_index_dict[folder_str]
 
 
-def has_same_information(saved: SavedMatrix, part: MatrixPart) -> bool:
-    """Compare at the medium level (LLFR-00320).
+def subindex_rows(index: ModelIndex, model_name_list: list) -> list:
+    """Write the subindex of a SISO matrix (HLFR-00213, LLFR-00668).
 
     Inputs:
-        saved: a SISO matrix file.
-        part: what the case needs from one manager.
-    Outputs: True when the information is the same.
+        index: the index of its case.
+        model_name_list: the file names of its linear models.
+    Outputs: the rows of the cell matrix.
     """
-    return saved.information_tuple == part.information_tuple
+    return subindex_matrices(index, tuple(model_name_list))[
+        SUBINDEX_NAME_STR]
 
 
-def has_same_content(saved: SavedMatrix, part: MatrixPart,
-                     model_name_list: list) -> bool:
-    """Compare at the high level (LLFR-00319).
+def matching_places(saved_name_list: list, needed_name_list: list) -> list:
+    """Find the linear models that a case needs (LLFR-00663).
 
     Inputs:
-        saved, part: see has_same_information.
-        model_name_list: the sorted names of the models that pass now.
-    Outputs: True with the same model folder, models and analyses.
+        saved_name_list: the file names of the rows of a SISO matrix.
+        needed_name_list: the file names of the models of the case.
+    Outputs: the places of their rows, in the order of the matrix, or None
+        when one is missing. Models of different subfolders may share a
+        name; then the matrix must have as many of them.
     """
-    def content_rows(row_tuple: tuple) -> list:
-        """Keep the rows that aren't about the filters (LLFR-00319).
-
-        Inputs:
-            row_tuple: the rows of an information.
-        Outputs: the rows left, sorted, as their order doesn't matter.
-        """
-        return sorted((row for row in row_tuple
-                       if row[0] in CONTENT_ROW_TUPLE), key=str)
-
-    return (content_rows(saved.information_tuple)
-            == content_rows(part.information_tuple)
-            and sorted(read_model_names(saved.path_str), key=str)
-            == model_name_list)
-
-
-def is_in_folder(saved: SavedMatrix, part: MatrixPart, folder_name_str: str,
-                 file_dict: dict) -> bool:
-    """Compare at the low level (LLFR-00321).
-
-    Inputs:
-        saved, part: see has_same_information.
-        folder_name_str: the name of the case.
-        file_dict: the file name of each part, to tell several managers
-            apart; empty for a single one.
-    Outputs: True when the file is in the subfolder of that name.
-    """
-    folder_str, name_str = os.path.split(saved.path_str)
-    return (os.path.basename(folder_str) == folder_name_str
-            and (part not in file_dict
-                 or file_dict[part] == without_date(name_str)))
+    saved_dict = collections.Counter(saved_name_list)
+    needed_dict = collections.Counter(needed_name_list)
+    if any(saved_dict[name_str] != count_i
+           for name_str, count_i in needed_dict.items()):
+        return None
+    return [place_i for place_i, name_str in enumerate(saved_name_list)
+            if name_str in needed_dict]
 
 
 def create_matrices(link, output_path_str: str, case: Case,
-                    date_str: str) -> tuple:
+                    date_str: str, folder_index_dict: dict) -> tuple:
     """Create the SISO matrix files of a case (LLFR-00305).
 
     It waits for MATLAB, so it runs away from the window.
@@ -486,6 +472,7 @@ def create_matrices(link, output_path_str: str, case: Case,
         output_path_str: the path of the output folder.
         case: the case.
         date_str: when the case started (LLFR-00407).
+        folder_index_dict: see index_of.
     Outputs: the paths of the files. Raises MatlabProblem when MATLAB
         can't be started (LLFR-00331), and FileProblem with the reason
         (a MatrixProblem once files may exist) when the case fails
@@ -494,12 +481,18 @@ def create_matrices(link, output_path_str: str, case: Case,
     if not os.path.isdir(output_path_str):
         raise FileProblem(
             f"The output folder {output_path_str} doesn't exist.")
+    # LLFR-00548: MATLAB doesn't work for a case that can't end.
+    element_definitions(case.analysis_tuple)
     model_path_list = case_models(case.choice)
+    # HLFR-00213: it tells later which cases can reuse the matrix.
+    row_list = subindex_rows(index_of(case, folder_index_dict), [
+        os.path.basename(path_str) for path_str in model_path_list])
     path_list = target_paths(output_path_str, case, date_str)
     for place_i, (part, path_str) in enumerate(
             zip(parts_of(case), path_list)):
         try:
-            link.create_siso_matrix(part, model_path_list, path_str)
+            link.create_siso_matrix(part, model_path_list, row_list,
+                                    path_str)
         except (OSError, FileProblem) as error:
             raise MatrixProblem(
                 f"{os.path.basename(part.manager_path_str)}: "

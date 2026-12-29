@@ -93,6 +93,7 @@ class ExecutionState:
         model_count_dict: the number of linear models of each Case, or
             None when it can't be known (LLFR-00333, LLFR-00334).
         disabled_case_tuple: the cases that the execution skips.
+        is_checking_b: True while the versions are read (LLFR-00682).
     """
 
     # LLFR-00299: what the user can do depends on these.
@@ -103,6 +104,7 @@ class ExecutionState:
     is_paused_b: bool = False
     model_count_dict: dict = dataclasses.field(default_factory=dict)
     disabled_case_tuple: tuple = ()
+    is_checking_b: bool = False
 
     def enabled_dict(self) -> dict:
         """Leave out the disabled cases (LLFR-00398).
@@ -134,6 +136,15 @@ class ExecutionState:
             if progress.state_str in (DONE_STR, FAILED_STR):
                 analysed_i += number_i
         return created_i, analysed_i, total_i
+
+    def percentage(self) -> int:
+        """Tell how much of the whole execution is done (LLFR-00654).
+
+        Inputs: none.
+        Outputs: from 0 to 100. Each stage is half of it (HLFR-00208).
+        """
+        created_i, analysed_i, total_i = self.model_numbers()
+        return 50 * (created_i + analysed_i) // total_i if total_i else 0
 
 
 def combine(filter_set_tuple: tuple, analysis_set_tuple: tuple) -> tuple:

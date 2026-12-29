@@ -11,6 +11,8 @@ ALIVE_FILE_STR = "alive"
 REQUEST_FILE_STR = "request.json"
 ANSWER_FILE_STR = "answer.json"
 MATRIX_FILE_STR = "matrix.mat"
+# HLFR-00213: the cell matrix that plat adds to the SISO matrix file.
+SUBINDEX_FILE_STR = "subindex.mat"
 # MATLAB ends by itself when the app stops showing that it is alive, for
 # example after a crash (LLFR-00200).
 ALIVE_LIMIT_S = 120.0
@@ -49,10 +51,13 @@ end
 
 function answer_request(folder,request)
 % Write the answer, or the reason why the manager can't be used.
-    answer = struct('id',request.id,'problem','','names',{{}},'types',{{}});
+    answer = struct('id',request.id,'problem','','names',{{}},'types',{{}}, ...
+        'values',{{}});
     try
         if isfield(request,'models')
-            create_siso_matrix(fullfile(folder,'matrix.mat'),request);
+            create_siso_matrix(folder,request);
+        elseif isfield(request,'reads_information')
+            [answer.names,answer.values] = read_versions(request.manager);
         else
             [answer.names,answer.types] = read_siso_models(request.manager);
         end
@@ -68,7 +73,7 @@ function answer_request(folder,request)
     movefile(fullfile(folder,'answer.part'),fullfile(folder,'answer.json'));
 end
 
-function create_siso_matrix(file,request)
+function create_siso_matrix(folder,request)
 % Save the SISO matrix of a manager with the information of the case.
     back = pwd;
     restore = onCleanup(@() cd(back));
@@ -95,7 +100,8 @@ function create_siso_matrix(file,request)
             'one column for each SISO system, besides their names.']);
     end
     check_names(siso_matrix,models,siso_names);
-    manager_information = read_information(manager_information);
+    manager_information = read_information(manager_information, ...
+        'The second output of its method get_siso_models');
     information = reshape(cellstr(request.information),2,[])';
     a_b_c_d_matrix = read_numbers(siso_matrix,models,siso_names);
     [names,types] = read_siso_models(request.manager);
@@ -106,11 +112,35 @@ function create_siso_matrix(file,request)
     end
     types = types(:);
     siso_types = [siso_names(:) types(places)];
-    save(file,'information','manager_information','siso_matrix', ...
-        'a_b_c_d_matrix','siso_types','-mat','-v7');
+    copied = load(fullfile(folder,'subindex.mat'),'subindex');
+    subindex = copied.subindex;
+    save(fullfile(folder,'matrix.mat'), ...
+        'information','manager_information','siso_matrix', ...
+        'a_b_c_d_matrix','siso_types','subindex','-mat','-v7');
 end
 
-function rows = read_information(rows)
+function [names,values] = read_versions(manager_file)
+% Read the current versions of a manager, or nothing without the method.
+    back = pwd;
+    restore = onCleanup(@() cd(back));
+    names = {};
+    values = {};
+    manager = create_manager(manager_file);
+    if ~ismethod(manager,'get_information')
+        return
+    end
+    try
+        rows = manager.get_information();
+    catch problem
+        error('plat:manager','Its method get_information failed: %s', ...
+            problem.message);
+    end
+    rows = read_information(rows,'The output of its method get_information');
+    names = rows(:,1);
+    values = rows(:,2);
+end
+
+function rows = read_information(rows,origin)
 % Check the information about the manager, and write its texts as char.
     is_text = @(value) (ischar(value) && (isrow(value) || ...
         isempty(value))) || (isstring(value) && isscalar(value) && ...
@@ -119,10 +149,10 @@ function rows = read_information(rows)
         (isnumeric(value) && isscalar(value) && isreal(value));
     if ~iscell(rows) || ~ismatrix(rows) || size(rows,2) ~= 2 || ...
             isempty(rows) || ~all(cellfun(is_text,rows(:,1))) || ...
+            any(strlength(string(rows(:,1))) == 0) || ...
             ~all(cellfun(is_value,rows(:,2)))
-        error('plat:manager',['The second output of its method ' ...
-            'get_siso_models isn''t a cell matrix with a name and a ' ...
-            'text or number in each row.']);
+        error('plat:manager',['%s isn''t a cell matrix with a name and ' ...
+            'a text or number in each row.'],origin);
     end
     for place = 1:numel(rows)
         if isnumeric(rows{place})

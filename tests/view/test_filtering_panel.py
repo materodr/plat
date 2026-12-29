@@ -1,5 +1,6 @@
 """Tests of the filtering panel and the model lists (HLFR-00046 to 64)."""
 
+import dataclasses
 import os
 import tempfile
 import unittest
@@ -8,6 +9,9 @@ from unittest import mock
 from tests.mat_samples import (
     write_model, write_sample_filter, write_sample_index)
 from tests.support import covers, get_qt_application, requires_qt
+
+from model.analysis import AnalysisElement
+from model.session import FilterChoice
 
 
 @requires_qt
@@ -340,6 +344,68 @@ class FilteringPanelTest(unittest.TestCase):
         self.assertEqual(bottom_i, max(
             child.geometry().bottom() for child in self.panel.findChildren(
                 QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly)))
+
+    @covers("LLFR-00649", "LLFR-00650", "LLFR-00651", "LLFR-00652")
+    def test_the_elements_of_both_sets_are_dragged(self) -> None:
+        """They go to the blue line and stay selected.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import QMimeData, QPointF, Qt
+        from PyQt6.QtGui import QDragMoveEvent, QDropEvent
+        session_controller = self.app.session_controller
+        window = self.app.main_window
+        session_controller.change_session(dataclasses.replace(
+            session_controller.session,
+            filter_set_tuple=tuple(FilterChoice(f"/x/{name_str}")
+                                   for name_str in "abcd"),
+            analysis_set_tuple=tuple(
+                AnalysisElement("/x/m.m", name_str, "Bode")
+                for name_str in "abcd")))
+        self.application.processEvents()
+        for set_list, names in (
+                (window.filtering_panel.filter_set_list, lambda: [
+                    choice.folder_path_str[-1] for choice
+                    in session_controller.session.filter_set_tuple]),
+                (window.analysis_panel.analysis_set_list, lambda: [
+                    element.siso_name_str for element
+                    in session_controller.session.analysis_set_tuple])):
+            set_list.item(0).setSelected(True)
+            set_list.item(2).setSelected(True)
+            set_list.scrollToBottom()
+            bottom_i = set_list.block_rect(3).bottom() - 1
+            mime_data = QMimeData()
+            for source, order_str in ((window, "abcd"), (set_list, "bdac")):
+                for event_type in (QDragMoveEvent, QDropEvent):
+                    point = QPointF(10, bottom_i)
+                    event = event_type(
+                        point.toPoint() if event_type is QDragMoveEvent
+                        else point, Qt.DropAction.CopyAction, mime_data,
+                        Qt.MouseButton.LeftButton,
+                        Qt.KeyboardModifier.NoModifier)
+                    event.source = lambda source=source: source
+                    if event_type is QDragMoveEvent:
+                        set_list.dragMoveEvent(event)
+                        self.assertEqual(
+                            set_list.drop_row_i,
+                            4 if source is set_list else None)
+                    else:
+                        set_list.dropEvent(event)
+                    self.assertEqual(event.isAccepted(), source is set_list)
+                self.application.processEvents()
+                self.assertIsNone(set_list.drop_row_i)
+                self.assertEqual(names(), list(order_str))
+            self.assertEqual(set_list.selected_positions(), [2, 3])
+            set_list.place_elements(
+                self.app.filtering_controller.place_in_set
+                if set_list is window.filtering_panel.filter_set_list
+                else self.app.analysis_controller.place_in_set, [2, 3], 0)
+            self.assertEqual(names(), list("acbd"))
+            self.assertEqual(set_list.selected_positions(), [0, 1])
+            window.lock_choices(True)
+            self.assertFalse(set_list.isEnabled())
+            window.lock_choices(False)
 
     @covers("LLFR-00143", "LLFR-00144")
     def test_the_selected_element_is_removed(self) -> None:

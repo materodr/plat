@@ -1,6 +1,7 @@
 """Tests of the execution that creates the SISO matrices (HLFR-00100)."""
 
 import dataclasses
+import json
 import os
 import shutil
 import sys
@@ -25,11 +26,9 @@ from model.execution import DONE_STR, FAILED_STR, RUNNING_STR, WAITING_STR
 from model.mat_cells import cell_rows, read_mat_file
 from model.model_index import create_folder_index
 from model.result_files import without_date
-from model.session import (
-    HIGH_LEVEL_STR, LOW_LEVEL_STR, MEDIUM_LEVEL_STR, ExecutionOptions,
-    FilterChoice)
+from model.session import ExecutionOptions, FilterChoice
 from model.siso_matrix import (
-    case_models, find_saved, folder_name, read_model_names, target_paths)
+    case_models, choice_names, find_saved, target_paths)
 
 
 @unittest.skipIf(sys.platform == "win32", "the stand-in is a shell script")
@@ -66,6 +65,7 @@ class ExecutionTest(unittest.TestCase):
             self.background_list.append((task, when_done)))
         self.view.confirm.return_value = True
         self.view.ask_old_files.return_value = "keep"
+        self.view.ask_changed_versions.return_value = "reuse"
         self.view.move_to_trash.side_effect = self.fake_trash
         self.date_str = "_Dec-27-2026_13h05"
         patcher = mock.patch("controller.execution_controller.date_text",
@@ -208,7 +208,7 @@ class ExecutionTest(unittest.TestCase):
 
     @covers("LLFR-00286", "LLFR-00287", "LLFR-00301", "LLFR-00304",
             "LLFR-00305", "LLFR-00308", "LLFR-00310", "LLFR-00311",
-            "LLFR-00313", "LLFR-00327")
+            "LLFR-00313", "LLFR-00327", "LLFR-00668")
     def test_the_files_of_the_cases(self) -> None:
         """One subfolder each, with the matrix and the information.
 
@@ -221,7 +221,7 @@ class ExecutionTest(unittest.TestCase):
         for progress in self.controller.progress_dict.values():
             self.assertTrue(progress.has_matrix_b)
             self.assertTrue(progress.has_plots_b)
-        folder_list = [f"EnvFilter_f_{name_str}"
+        folder_list = [f"a_EnvFilter_f_{name_str}"
                        for name_str in self.name_list[:2]]
         self.assertEqual(self.saved_names(), sorted(
             os.path.join(name_str, f"Siso_Matrix_{name_str}.mat")
@@ -237,6 +237,8 @@ class ExecutionTest(unittest.TestCase):
             ["configuration", self.name_list[0]],
             ["analysis model manager", os.path.join(self.root_str, "a.m")],
             ["analysis", "BL, Bode"], ["analysis", "BL, Nichols"]])
+        self.assertEqual(cell_rows(content_dict["subindex"]),
+                         [["model", "flap", "Alt"], ["plm_a.mat", 0.0, 100.0]])
         self.view.show_problem.assert_not_called()
 
     @covers("LLFR-00450", "LLFR-00500")
@@ -248,7 +250,7 @@ class ExecutionTest(unittest.TestCase):
         """
         self.add(self.choice(self.name_list[0]))
         self.run_all()
-        name_str = f"EnvFilter_f_{self.name_list[0]}"
+        name_str = f"a_EnvFilter_f_{self.name_list[0]}"
         matrix_dict, kpi_dict = [
             read_mat_file(os.path.join(
                 self.output_str, name_str,
@@ -279,7 +281,8 @@ class ExecutionTest(unittest.TestCase):
         self.assertEqual(self.view.show_problem.call_args[0][1],
                          "Wait for the other.")
 
-    @covers("LLFR-00308", "LLFR-00309", "LLFR-00310", "LLFR-00327")
+    @covers("LLFR-00308", "LLFR-00309", "LLFR-00310", "LLFR-00327",
+            "LLFR-00684", "LLFR-00685")
     def test_the_names_of_the_subfolders(self) -> None:
         """Another case of the same name gets a number.
 
@@ -292,10 +295,10 @@ class ExecutionTest(unittest.TestCase):
                  ("a.m", "BL", "Bode"), ("b.m", "BL", "Bode"))
         self.run_all()
         expected_list = [
-            "Index_i/Siso_Matrix_Index_i_a.mat",
-            "Index_i/Siso_Matrix_Index_i_b.mat",
-            "models/Siso_Matrix_models.mat",
-            "models_2/Siso_Matrix_models_2.mat"]
+            "a+b_Index_i/Siso_Matrix_a+b_Index_i_a.mat",
+            "a+b_Index_i/Siso_Matrix_a+b_Index_i_b.mat",
+            "a_models/Siso_Matrix_a_models.mat",
+            "a_models_2/Siso_Matrix_a_models_2.mat"]
         self.assertEqual(self.saved_names(), expected_list)
         # Each one finds its own subfolder again.
         self.run_all()
@@ -338,7 +341,7 @@ class ExecutionTest(unittest.TestCase):
         self.add(self.choice(*self.name_list[:2]))
         self.run_all()
         first_str, second_str = (
-            os.path.join(self.output_str, f"EnvFilter_f_{name_str}")
+            os.path.join(self.output_str, f"a_EnvFilter_f_{name_str}")
             for name_str in self.name_list[:2])
         for path_str in (os.path.join(first_str, "notes.txt"),
                          os.path.join(self.output_str, "Siso_Matrix_x.mat")):
@@ -394,7 +397,7 @@ class ExecutionTest(unittest.TestCase):
 
     @covers("LLFR-00416", "LLFR-00417", "LLFR-00418", "LLFR-00422")
     def test_the_subindex_of_an_index_file(self) -> None:
-        """It has only the models of the case, with NaN for a lost one.
+        """It has only the models of the case, and needs the file.
 
         Inputs: none.
         Outputs: none.
@@ -408,17 +411,6 @@ class ExecutionTest(unittest.TestCase):
         self.assertEqual(
             [row[0] for row in self.kpi_rows("partial_kpi_matrix")[0]],
             ["model", "plm_a.mat", "plm_c.mat"])
-        write_sample_index(self.index_str, {"plm_a.mat": [0.0, 300.0]})
-        self.controller.set_level(LOW_LEVEL_STR)
-        self.controller.set_reuse(True)
-        self.run_all()
-        rows = self.kpi_rows("subindex")[0]
-        self.assertEqual(rows[1], ["plm_a.mat", 0.0, 300.0])
-        self.assertEqual(rows[2][0], "plm_c.mat")
-        self.assertTrue(all(np.isnan(value) for value in rows[2][1:]))
-        self.assertEqual(self.kpi_rows("subindex_ranges"), [[
-            ["variable", "minimum", "maximum"], ["flap", 0.0, 0.0],
-            ["Alt", 300.0, 300.0]]])
         os.unlink(self.index_str)
         self.run_all()
         self.assertEqual(self.states(), [FAILED_STR])
@@ -435,7 +427,7 @@ class ExecutionTest(unittest.TestCase):
         write_model(self.model_str, "plm_z.mat", 5.0)
         self.add(FilterChoice(self.model_str))
         self.add(FilterChoice(self.model_str), ("a.m", "BL", "Bode"))
-        with mock.patch("model.analysis_manager.create_folder_index",
+        with mock.patch("model.siso_matrix.create_folder_index",
                         side_effect=create_folder_index) as create_mock:
             self.run_all()
             self.assertEqual(self.states(), [DONE_STR] * 2)
@@ -729,62 +721,87 @@ class ExecutionTest(unittest.TestCase):
         self.assertFalse(self.controller.may_close())
         self.assertTrue(self.last_state().is_running_b)
 
-    def reused_at(self, level_str: str) -> list:
-        """Tick reuse at a level, with every case waiting.
+    def reused_now(self) -> list:
+        """Tick the reuse again, with every case waiting.
 
-        Inputs:
-            level_str: the level.
+        Inputs: none.
         Outputs: whether each case is reused after the click.
         """
         self.controller.set_reuse(False)
         self.controller.cancel_execution()
-        self.controller.set_level(level_str)
         self.controller.set_reuse(True)
         return self.reused()
 
-    @covers("LLFR-00314", "LLFR-00316", "LLFR-00317", "LLFR-00319",
-            "LLFR-00320", "LLFR-00321", "LLFR-00324", "LLFR-00335",
-            "LLFR-00349")
-    def test_the_levels_of_the_reuse(self) -> None:
-        """Each level notices what its tip says.
+    def reason(self) -> str:
+        """Return the last message about the reuse.
+
+        Inputs: none.
+        Outputs: its text.
+        """
+        return self.view.show_problem.call_args[0][1]
+
+    @covers("LLFR-00314", "LLFR-00316", "LLFR-00317", "LLFR-00335",
+            "LLFR-00349", "LLFR-00663", "LLFR-00664", "LLFR-00665",
+            "LLFR-00669")
+    def test_what_a_saved_matrix_needs(self) -> None:
+        """All the models that pass, their values and the systems.
 
         Inputs: none.
         Outputs: none.
         """
-        self.assertEqual(self.controller.session().match_level_str,
-                         HIGH_LEVEL_STR)
+        self.add_model()
         self.add(self.choice(self.name_list[0]))
         self.controller.set_reuse(True)
         self.assertEqual(self.reused(), [False])
         self.view.show_problem.assert_called_once()
         self.run_all()
-        for level_str in (HIGH_LEVEL_STR, MEDIUM_LEVEL_STR, LOW_LEVEL_STR):
-            self.assertEqual(self.reused_at(level_str), [True])
+        self.assertEqual(self.reused_now(), [True])
         # LLFR-00317: without the tick, nothing is reused.
         self.controller.set_reuse(False)
         self.assertEqual(self.reused(), [False])
-        # The filter now passes another model of the same configuration.
-        write_model(self.model_str, "plm_c.mat", 0.0, 100.0)
+        # Fewer models pass now: the matrix is enough, and the results
+        # have only those.
+        write_sample_filter(self.filter_str, [0.0, 10.0, 20.0],
+                            (0.0, 150.0))
         write_sample_index(self.index_str, {
-            "plm_a.mat": [0.0, 100.0], "plm_c.mat": [0.0, 100.0]})
-        self.assertEqual(self.reused_at(HIGH_LEVEL_STR), [False])
-        title_str, text_str = self.view.show_problem.call_args[0]
-        self.assertIn("1 case(s)", title_str)
-        self.assertEqual(text_str, f"EnvFilter_f_{self.name_list[0]}: "
-                         "its linear models have changed")
+            "plm_a.mat": [0.0, 100.0], "plm_c.mat": [0.0, 160.0]})
+        self.assertEqual(self.reused_now(), [True])
+        self.assertEqual(
+            list(self.last_state().model_count_dict.values()), [1])
+        self.date_str = "_Jan-02-2027_00h00"
+        self.run_all()
+        self.assertEqual(self.states(), [DONE_STR])
+        self.assertEqual(
+            [[row[0] for row in rows]
+             for rows in self.kpi_rows("partial_kpi_matrix")],
+            [["model", "plm_a.mat", "plm_c.mat"], ["model", "plm_a.mat"]])
+        # A model that passes now and isn't in the matrix.
+        write_model(self.model_str, "plm_d.mat", 0.0, 100.0)
+        write_sample_index(self.index_str, {
+            "plm_a.mat": [0.0, 100.0], "plm_d.mat": [0.0, 100.0]})
+        self.assertEqual(self.reused_now(), [False])
+        self.assertEqual(self.reason(), f"a, EnvFilter_f, "
+                         f"{self.name_list[0]}: it lacks 1 linear model(s) "
+                         "that pass the filters now")
         # LLFR-00335: the number is that of now.
         self.assertEqual(
             list(self.last_state().model_count_dict.values()), [2])
-        self.assertEqual(self.reused_at(MEDIUM_LEVEL_STR), [True])
-        # Other analyses: only the low level takes the matrix.
-        self.controller.remove_cases([0])
-        self.add(self.choice(self.name_list[0]), ("a.m", "cmd", "Poles map"))
-        self.assertEqual(self.reused_at(MEDIUM_LEVEL_STR), [False])
-        self.assertEqual(self.reused_at(LOW_LEVEL_STR), [True])
+        # Another trim value of a model that is there.
+        write_sample_index(self.index_str, {"plm_a.mat": [0.0, 101.0]})
+        self.assertEqual(self.reused_now(), [False])
+        self.assertIn("the trim values of 1 linear model(s)", self.reason())
+        # Other analyses need only their SISO systems.
+        write_sample_index(self.index_str, {"plm_a.mat": [0.0, 100.0]})
+        for siso_str, is_reused_b in (("BL", True), ("cmd", False)):
+            self.controller.remove_cases([0])
+            self.add(self.choice(self.name_list[0]),
+                     ("a.m", siso_str, "Poles map"))
+            self.assertEqual(self.reused_now(), [is_reused_b])
+        self.assertIn("it lacks cmd", self.reason())
 
-    @covers("LLFR-00319")
-    def test_the_high_level_ignores_the_paths_of_the_filters(self) -> None:
-        """Another filter with the same models and analyses matches.
+    @covers("LLFR-00662", "LLFR-00666")
+    def test_only_the_subfolders_of_the_case(self) -> None:
+        """Another filter or manager gets a new SISO matrix.
 
         Inputs: none.
         Outputs: none.
@@ -792,14 +809,256 @@ class ExecutionTest(unittest.TestCase):
         self.add(self.choice(self.name_list[0]))
         self.run_all()
         other_str = os.path.join(self.root_str, "EnvFilter_other.mat")
-        write_sample_filter(other_str, [0.0], (50.0, 1000.0))
+        shutil.copy(self.filter_str, other_str)
         self.controller.remove_cases([0])
         self.add(dataclasses.replace(
             self.choice(self.name_list[0]),
             envelope_filter_path_str=other_str))
-        self.assertEqual(self.reused_at(MEDIUM_LEVEL_STR), [False])
-        self.assertEqual(self.reused_at(LOW_LEVEL_STR), [False])
-        self.assertEqual(self.reused_at(HIGH_LEVEL_STR), [True])
+        self.add(self.choice(self.name_list[0]), ("b.m", "BL", "Bode"))
+        # The same names, with a manager and models of other folders.
+        self.add(self.choice(self.name_list[0]), ("x/a.m", "BL", "Bode"))
+        folder_str = os.path.join(self.root_str, "more", "models")
+        shutil.copytree(self.model_str, folder_str)
+        self.add(dataclasses.replace(self.choice(self.name_list[0]),
+                                     folder_path_str=folder_str))
+        self.assertEqual(self.reused_now(), [False] * 4)
+        for text_str in ("another analysis model manager",
+                         "another model folder"):
+            self.assertIn(text_str, self.reason())
+        # A numbered subfolder of the case counts too.
+        name_str, = os.listdir(self.output_str)
+        os.rename(os.path.join(self.output_str, name_str),
+                  os.path.join(self.output_str, f"{name_str}_7"))
+        self.add(self.choice(self.name_list[0]))
+        self.assertEqual(self.reused_now(), [False] * 4 + [True])
+
+    def write_versions(self, manager_revision="1" * 40,
+                       model_revision=12.0, control_str="Git") -> None:
+        """Choose the versions that the managers give from now on.
+
+        Inputs:
+            manager_revision, model_revision: the revisions of the manager
+                and of its analysis model.
+            control_str: the version control of both.
+        Outputs: none.
+        """
+        row_list = []
+        for kind_str, name_str, revision in (
+                ("analysis model manager", "a.m", manager_revision),
+                ("analysis model", "sample.slx", model_revision)):
+            row_list += [[kind_str, name_str],
+                         [f"{kind_str} version control", control_str],
+                         [f"{kind_str} link", ""],
+                         [f"{kind_str} revision", revision]]
+        with open(os.path.join(self.root_str, "versions.json"), "w",
+                  encoding="utf-8") as version_file:
+            json.dump(row_list, version_file)
+
+    def asked(self) -> str:
+        """Run the cases and return what the user was asked.
+
+        Inputs: none.
+        Outputs: the texts of the question, or "" without one.
+        """
+        self.view.ask_changed_versions.reset_mock()
+        self.run_all()
+        if not self.view.ask_changed_versions.called:
+            return ""
+        self.view.ask_changed_versions.assert_called_once()
+        return "\n".join(self.view.ask_changed_versions.call_args[0][0])
+
+    @covers("LLFR-00672", "LLFR-00674", "LLFR-00678", "LLFR-00679",
+            "LLFR-00680")
+    def test_what_may_have_changed(self) -> None:
+        """Each doubt is asked about; equal versions aren't.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        # Later than the files of the linear models.
+        self.date_str = "_Jan-02-2027_00h00"
+        self.write_versions()
+        self.add(self.choice(*self.name_list[:2]))
+        self.run_all()
+        self.controller.set_reuse(True)
+        self.assertEqual(self.asked(), "")
+        self.assertEqual(self.reused(), [True, True])
+        self.assertEqual(self.states(), [DONE_STR] * 2)
+        for argument_dict, text_str in (
+                ({"manager_revision": "2" * 40},
+                 "it was 11111111 and is now 22222222"),
+                ({"model_revision": 13.0}, "it was 12 and is now 13"),
+                ({"model_revision": "12 (modified)"},
+                 "analysis model has changes that aren't committed"),
+                ({"control_str": "none"}, "in neither Git nor SVN")):
+            self.write_versions(**argument_dict)
+            asked_str = self.asked()
+            self.assertIn(text_str, asked_str)
+            # One question names both cases.
+            for name_str in self.name_list[:2]:
+                self.assertIn(f"a, EnvFilter_f, {name_str}", asked_str)
+        path_str = os.path.join(self.root_str, "versions.json")
+        with open(path_str, "w", encoding="utf-8") as version_file:
+            json.dump([], version_file)
+        self.assertIn("no method get_information", self.asked())
+        # Only the case of the linear model that was written later.
+        self.write_versions()
+        os.utime(os.path.join(self.model_str, "plm_a.mat"),
+                 (4e9, 4e9))
+        asked_str = self.asked()
+        self.assertIn("written after the SISO matrix was created: plm_a.mat",
+                      asked_str)
+        self.assertNotIn(self.name_list[1], asked_str)
+
+    @covers("LLFR-00678")
+    def test_a_matrix_of_a_modified_manager(self) -> None:
+        """The saved revision alone makes the app ask.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.date_str = "_Jan-02-2027_00h00"
+        self.add(self.choice(self.name_list[0]))
+        self.controller.set_reuse(True)
+        for argument_dict, text_str in (
+                ({"manager_revision": "1 (modified)"},
+                 "had changes that weren't committed"),
+                ({"control_str": "none"}, "was in neither Git nor SVN")):
+            self.write_versions(**argument_dict)
+            self.run_all()
+            self.write_versions()
+            self.assertIn(text_str, self.asked())
+            self.controller.set_reuse(False)
+            shutil.rmtree(self.output_str)
+            os.makedirs(self.output_str)
+            self.controller.set_reuse(True)
+
+    @covers("LLFR-00673", "LLFR-00675", "LLFR-00676")
+    def test_the_answers_about_the_versions(self) -> None:
+        """Create again uses MATLAB, and cancel changes nothing.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(*self.name_list[:2]))
+        self.run_all()
+        self.controller.set_reuse(True)
+        old_dict = self.controller.progress_dict
+        self.view.ask_changed_versions.return_value = "cancel"
+        self.assertNotEqual(self.asked(), "")
+        self.assertEqual(self.controller.progress_dict, old_dict)
+        self.assertFalse(self.last_state().is_running_b)
+        self.assertFalse(self.last_state().is_paused_b)
+        self.view.ask_old_files.assert_not_called()
+        self.view.ask_changed_versions.return_value = "create"
+        self.date_str = "_Jan-02-2027_00h00"
+        self.run_all()
+        self.assertEqual(self.states(), [DONE_STR] * 2)
+        self.assertEqual(self.reused(), [False, False])
+        self.assertEqual(len(find_saved(self.output_str)), 4)
+        # A pause or a cancel while the versions are read.
+        for stop in (self.controller.pause_execution,
+                     self.controller.cancel_execution):
+            self.controller.set_reuse(True)
+            self.view.ask_changed_versions.reset_mock()
+            self.controller.start_execution()
+            self.assertTrue(self.last_state().is_checking_b)
+            stop()
+            while self.background_list:
+                self.run_task()
+            self.view.ask_changed_versions.assert_not_called()
+            self.assertFalse(self.last_state().is_running_b)
+
+    @covers("LLFR-00387", "LLFR-00672", "LLFR-00676")
+    def test_a_case_that_changes_during_the_check(self) -> None:
+        """The app goes on with the cases that the list has now.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for answer_str in ("reuse", "create", "cancel"):
+            for place_i in (0, 1):
+                for is_asking_b in (False, True):
+                    with self.subTest(answer_str, place_i=place_i,
+                                      is_asking_b=is_asking_b):
+                        self.change_during_the_check(answer_str, place_i,
+                                                     is_asking_b)
+
+    def change_during_the_check(self, answer_str: str, place_i: int,
+                                is_asking_b: bool) -> None:
+        """Replace a case while the versions are checked.
+
+        Inputs:
+            answer_str: what the user answers.
+            place_i: the place of the case.
+            is_asking_b: True to do it while the question is open.
+        Outputs: none.
+        """
+        self.controller.set_reuse(False)
+        self.controller.change_cases(())
+        self.add(self.choice(*self.name_list[:2]))
+        self.run_all()
+        self.controller.set_reuse(True)
+
+        def change() -> None:
+            """Take an analysis from the case, as LLFR-00387 does.
+
+            Inputs: none.
+            Outputs: none.
+            """
+            case_list = list(self.controller.session().case_tuple)
+            case = case_list[place_i]
+            case_list[place_i] = dataclasses.replace(
+                case, analysis_tuple=case.analysis_tuple[:1])
+            self.controller.change_cases(tuple(case_list))
+
+        def answer(_: list) -> str:
+            """Answer the question about the versions.
+
+            Inputs: the texts of the question.
+            Outputs: the answer.
+            """
+            if is_asking_b:
+                change()
+            return answer_str
+
+        self.view.ask_changed_versions.side_effect = answer
+        self.controller.start_execution()
+        self.assertTrue(self.last_state().is_checking_b)
+        if not is_asking_b:
+            change()
+        while self.background_list:
+            self.run_task()
+        self.view.ask_changed_versions.side_effect = None
+        self.assertEqual(tuple(self.controller.progress_dict),
+                         self.controller.session().case_tuple)
+        self.assertFalse(self.last_state().is_running_b)
+        # LLFR-00676: after a cancel only the changed case waits, as the
+        # other one had ended before the click on play.
+        self.assertEqual(self.states(), [
+            WAITING_STR if answer_str == "cancel" and case_i == place_i
+            else DONE_STR for case_i in range(2)])
+
+    @covers("LLFR-00677")
+    def test_the_answer_stays_after_a_pause(self) -> None:
+        """The same SISO matrices aren't asked about again.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(*self.name_list[:2]))
+        self.run_all()
+        self.controller.set_reuse(True)
+        self.controller.start_execution()
+        self.run_task()
+        self.view.ask_changed_versions.assert_called_once()
+        self.assertEqual(self.states(), [RUNNING_STR, WAITING_STR])
+        self.controller.pause_execution()
+        self.background_list.clear()
+        self.assertEqual(self.asked(), "")
+        self.assertEqual(self.states(), [DONE_STR] * 2)
+        # Another execution asks again.
+        self.assertNotEqual(self.asked(), "")
 
     @covers("LLFR-00314", "LLFR-00316", "LLFR-00318", "LLFR-00328")
     def test_play_runs_only_what_was_not_reused(self) -> None:
@@ -815,8 +1074,7 @@ class ExecutionTest(unittest.TestCase):
         self.run_case()
         self.controller.cancel_execution()
         self.run_task()
-        folder_str = os.path.join(self.output_str, "copy")
-        os.makedirs(folder_str)
+        folder_str = os.path.dirname(path_str)
         copy_name_str = "Siso_Matrix_copy_Jan-02-2027_00h00.mat"
         copy_str = os.path.join(folder_str, copy_name_str)
         with open(path_str, "rb") as old_file:
@@ -834,11 +1092,13 @@ class ExecutionTest(unittest.TestCase):
         self.assertEqual(self.reused(), [True, False])
         # LLFR-00316: only the case that still waits is named.
         self.assertEqual(self.view.show_problem.call_args[0][1],
-                         f"EnvFilter_f_{self.name_list[1]}")
+                         f"a, EnvFilter_f, {self.name_list[1]}")
         self.assertEqual(
             self.controller.progress_dict[first].matrix_path_tuple,
             (copy_str,))
         self.controller.start_execution()
+        # The versions of the reused matrix come first.
+        self.run_task()
         # LLFR-00354: the reused matrix only needs its analyses, which
         # wait for the SISO matrix of the other case.
         self.assertEqual(self.states(), [WAITING_STR, RUNNING_STR])
@@ -902,7 +1162,7 @@ class ExecutionTest(unittest.TestCase):
 
     @covers("LLFR-00314", "LLFR-00317")
     def test_each_change_looks_again(self) -> None:
-        """A new level or tick looks for the matches again by itself.
+        """Each new tick looks for the matches again by itself.
 
         Inputs: none.
         Outputs: none.
@@ -915,12 +1175,9 @@ class ExecutionTest(unittest.TestCase):
             "plm_a.mat": [0.0, 100.0], "plm_c.mat": [0.0, 100.0]})
         for change, is_reused_b in (
                 (lambda: self.controller.set_reuse(True), False),
-                (lambda: self.controller.set_level(MEDIUM_LEVEL_STR),
-                 True),
-                (lambda: self.controller.set_level(HIGH_LEVEL_STR),
-                 False),
-                (lambda: self.controller.set_level(LOW_LEVEL_STR), True),
                 (lambda: self.controller.set_reuse(False), False),
+                (lambda: write_sample_index(self.index_str, {
+                    "plm_a.mat": [0.0, 100.0]}), False),
                 (lambda: self.controller.set_reuse(True), True)):
             change()
             self.assertEqual(self.reused(), [is_reused_b])
@@ -936,7 +1193,7 @@ class ExecutionTest(unittest.TestCase):
             "plm_a.mat": [0.0, 100.0], "plm_b.mat": [10.0, 200.0],
             "plm_c.mat": [0.0, 100.0]})
 
-    @covers("LLFR-00319", "LLFR-00320", "LLFR-00328")
+    @covers("LLFR-00328", "LLFR-00667")
     def test_a_matrix_without_cells(self) -> None:
         """A damaged file matches nothing and causes no error.
 
@@ -947,12 +1204,12 @@ class ExecutionTest(unittest.TestCase):
         self.run_all()
         path_str = find_saved(self.output_str)[0].path_str
         content_dict = scipy.io.loadmat(path_str)
-        for name_str in ("information", "siso_matrix"):
+        for name_str in ("information", "siso_types", "subindex"):
             scipy.io.savemat(path_str, {
-                "information": content_dict["information"],
-                "siso_matrix": content_dict["siso_matrix"],
+                **{key_str: value for key_str, value in content_dict.items()
+                   if not key_str.startswith("__")},
                 name_str: np.empty((3, 0), dtype=object)})
-            self.assertEqual(self.reused_at(HIGH_LEVEL_STR), [False])
+            self.assertEqual(self.reused_now(), [False])
 
     @covers("LLFR-00350", "LLFR-00317")
     def test_the_play_checks_the_reused_cases_again(self) -> None:
@@ -975,8 +1232,8 @@ class ExecutionTest(unittest.TestCase):
         self.assertEqual(self.states(), [DONE_STR] * 2)
         first = next(iter(self.controller.progress_dict.values()))
         self.assertFalse(first.is_reused_b)
-        self.assertEqual(len(read_model_names(
-            first.matrix_path_tuple[0])), 2)
+        self.assertEqual(len(cell_rows(read_mat_file(
+            first.matrix_path_tuple[0])["subindex"])), 3)
 
     @covers("LLFR-00330", "LLFR-00290")
     def test_a_failure_before_a_stop_is_told_at_the_end(self) -> None:
@@ -1002,7 +1259,7 @@ class ExecutionTest(unittest.TestCase):
         self.assertIn("1 case(s) failed",
                       self.view.show_problem.call_args[0][0])
 
-    @covers("LLFR-00316", "LLFR-00308")
+    @covers("LLFR-00316", "LLFR-00685")
     def test_the_reuse_without_an_output_folder(self) -> None:
         """There is no message, as nothing can be looked for yet.
 
@@ -1015,11 +1272,11 @@ class ExecutionTest(unittest.TestCase):
         self.controller.set_reuse(True)
         self.assertEqual(self.states(), [WAITING_STR])
         self.view.show_problem.assert_not_called()
-        self.assertEqual(folder_name(FilterChoice(os.sep)), "models")
+        self.assertEqual(choice_names(FilterChoice(os.sep)), ["models"])
 
-    @covers("LLFR-00321", "LLFR-00348")
-    def test_the_low_level_with_several_managers(self) -> None:
-        """Each manager needs the file with its own name.
+    @covers("LLFR-00662", "LLFR-00666")
+    def test_the_reuse_with_several_managers(self) -> None:
+        """Each manager needs a SISO matrix of its own.
 
         Inputs: none.
         Outputs: none.
@@ -1027,14 +1284,14 @@ class ExecutionTest(unittest.TestCase):
         self.add(self.choice(self.name_list[0]),
                  ("a.m", "BL", "Bode"), ("b.m", "BL", "Bode"))
         self.run_all()
-        self.assertEqual(self.reused_at(LOW_LEVEL_STR), [True])
+        self.assertEqual(self.reused_now(), [True])
         path_str = next(saved.path_str for saved
                         in find_saved(self.output_str)
                         if "_b_Dec" in saved.path_str)
-        os.rename(path_str, path_str.replace("_b_Dec", "_c_Dec"))
-        self.assertEqual(self.reused_at(LOW_LEVEL_STR), [False])
+        os.unlink(path_str)
+        self.assertEqual(self.reused_now(), [False])
 
-    @covers("LLFR-00353", "LLFR-00385")
+    @covers("LLFR-00353", "LLFR-00385", "LLFR-00667")
     def test_a_matrix_of_an_earlier_version(self) -> None:
         """It isn't reused, and the message says why.
 
@@ -1047,11 +1304,10 @@ class ExecutionTest(unittest.TestCase):
         content_dict = scipy.io.loadmat(path_str)
         scipy.io.savemat(path_str, {
             name_str: content_dict[name_str]
-            for name_str in ("information", "siso_matrix")})
-        for level_str in (HIGH_LEVEL_STR, MEDIUM_LEVEL_STR, LOW_LEVEL_STR):
-            self.assertEqual(self.reused_at(level_str), [False])
-            self.assertIn("earlier version",
-                          self.view.show_problem.call_args[0][1])
+            for name_str in ("information", "siso_matrix", "siso_types",
+                             "a_b_c_d_matrix")})
+        self.assertEqual(self.reused_now(), [False])
+        self.assertIn("earlier version", self.reason())
 
     @covers("LLFR-00287", "LLFR-00289", "LLFR-00298", "LLFR-00338",
             "LLFR-00354", "LLFR-00386")
@@ -1075,21 +1331,28 @@ class ExecutionTest(unittest.TestCase):
         self.assertEqual(self.last_state().model_numbers(), (1, 0, 1))
         self.run_case()
         self.assertEqual(self.last_state().model_numbers(), (1, 1, 1))
-        self.assertEqual(self.reused_at(LOW_LEVEL_STR), [True])
+        self.assertEqual(self.reused_now(), [True])
         self.controller.start_execution()
         self.controller.pause_execution()
         self.background_list.clear()
         self.assertEqual(self.states(), [WAITING_STR])
         self.assertEqual(self.reused(), [True])
-        # The low level takes a matrix that lacks a system.
-        self.controller.remove_cases([0])
-        self.add(self.choice(self.name_list[0]), ("a.m", "other", "Bode"))
-        self.assertEqual(self.reused_at(LOW_LEVEL_STR), [True])
-        self.run_all()
+        # The file changes after the click on play.
+        path_str, = self.controller.progress_dict[case].matrix_path_tuple
+        self.controller.start_execution()
+        self.run_task()
+        content_dict = scipy.io.loadmat(path_str)
+        rows_array = content_dict["a_b_c_d_matrix"]
+        rows_array[0, 1] = "other"
+        scipy.io.savemat(path_str, {
+            key_str: value for key_str, value in content_dict.items()
+            if not key_str.startswith("__")})
+        while self.background_list:
+            self.run_task()
         progress, = self.controller.progress_dict.values()
         self.assertEqual((progress.state_str, progress.has_matrix_b),
                          (FAILED_STR, True))
-        self.assertIn("other", progress.problem_str)
+        self.assertIn("BL", progress.problem_str)
 
     @covers("LLFR-00295", "LLFR-00296", "LLFR-00314", "LLFR-00396",
             "LLFR-00397", "LLFR-00398", "LLFR-00399")
@@ -1133,7 +1396,7 @@ class ExecutionTest(unittest.TestCase):
         self.controller.disable_cases([0], False)
         self.assertEqual(self.reused(), [True, True])
 
-    @covers("LLFR-00301", "LLFR-00321", "LLFR-00359", "LLFR-00429")
+    @covers("LLFR-00301", "LLFR-00359", "LLFR-00429")
     def test_two_cases_that_reuse_one_matrix(self) -> None:
         """Each one keeps its own partial KPI matrix.
 
@@ -1146,7 +1409,7 @@ class ExecutionTest(unittest.TestCase):
         for analysis_str in ("Bode", "Nichols"):
             self.add(self.choice(self.name_list[0]),
                      ("a.m", "BL", analysis_str))
-        self.assertEqual(self.reused_at(LOW_LEVEL_STR), [True, True])
+        self.assertEqual(self.reused_now(), [True, True])
         self.date_str = "_Jan-02-2027_00h00"
         self.run_all()
         self.assertEqual(self.states(), [DONE_STR] * 2)

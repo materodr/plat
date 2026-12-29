@@ -1,7 +1,5 @@
 """The list of the cases, painted with their states."""
 
-import os
-
 from PyQt6.QtCore import (
     QEvent, QItemSelectionModel, QModelIndex, QPoint, QRect, Qt, QTimer,
     pyqtSignal)
@@ -13,9 +11,9 @@ from PyQt6.QtWidgets import (
 from model.execution import (
     DONE_STR, FAILED_STR, RUNNING_STR, WAITING_STR, Case,
     CaseProgress)
+from model.siso_matrix import case_text
 from view import theme
 from view.block_order import BlockOrder
-from view.widgets import name_of
 
 # How a disabled case looks, whatever its state is (LLFR-00396).
 DISABLED_STR = "disabled"
@@ -29,7 +27,6 @@ STATE_TEXT_DICT = {WAITING_STR: "Waiting for the execution",
                    RUNNING_STR: "Creating the SISO matrix",
                    DONE_STR: "Done", FAILED_STR: "Failed",
                    DISABLED_STR: "Disabled: the execution skips it"}
-ALL_MODELS_STR = "all the models"
 CHECK_STR = "✓"
 RUNNING_MARK_STR = "..."
 # LLFR-00285: the titles of the columns.
@@ -352,41 +349,12 @@ def case_item(case: Case) -> QTreeWidgetItem:
     for column_i in range(1, len(COLUMN_TUPLE)):
         item.setTextAlignment(column_i, Qt.AlignmentFlag.AlignCenter)
     for element in case.analysis_tuple:
-        # LLFR-00510: the manager comes first on every line.
-        text_list = [base_name(element.manager_path_str),
-                     element.siso_name_str, element.analysis_name_str]
-        child_item = QTreeWidgetItem(item, [", ".join(text_list)])
+        # LLFR-00510: the line of the case has the manager.
+        text_str = f"{element.siso_name_str}, {element.analysis_name_str}"
+        child_item = QTreeWidgetItem(item, [text_str])
         child_item.setToolTip(
-            0, f"{', '.join(text_list)}\n{element.manager_path_str}")
+            0, f"{text_str}\n{element.manager_path_str}")
     return item
-
-
-def base_name(path_str: str) -> str:
-    """Return the name of a file without its extension (LLFR-00269).
-
-    Inputs:
-        path_str: its path.
-    Outputs: the name.
-    """
-    return os.path.splitext(name_of(path_str))[0]
-
-
-def case_text(case: Case) -> str:
-    """Describe the models of a case (LLFR-00269).
-
-    Inputs:
-        case: the case.
-    Outputs: the names of its folder, index and envelope filter and its
-        configuration, in one line.
-    """
-    choice = case.choice
-    text_list = [name_of(choice.folder_path_str)]
-    text_list += [base_name(path_str) for path_str in (
-        choice.index_path_str, choice.envelope_filter_path_str) if path_str]
-    # LLFR-00264: without a filter there are no configurations.
-    text_list += (choice.ticked_name_tuple
-                  if choice.envelope_filter_path_str else [ALL_MODELS_STR])
-    return ", ".join(text_list)
 
 
 def case_tip(case: Case, progress: CaseProgress, look_str: str) -> str:
@@ -407,7 +375,10 @@ def case_tip(case: Case, progress: CaseProgress, look_str: str) -> str:
         state_str += f": {progress.problem_str}"
     elif progress.is_reused_b:
         state_str += ", with a saved SISO matrix"
+    manager_list = [element.manager_path_str
+                    for element in case.analysis_tuple]
     return "\n".join([state_str, case_text(case)] + [
         path_str for path_str in (
-            choice.folder_path_str, choice.index_path_str,
+            *dict.fromkeys(manager_list), choice.folder_path_str,
+            choice.index_path_str,
             choice.envelope_filter_path_str) if path_str])

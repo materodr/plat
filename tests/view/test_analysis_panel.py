@@ -12,6 +12,7 @@ from tests.support import (
     covers, get_qt_application, requires_qt, wait_until)
 
 from model.analysis import AnalysisElement, AnalysisState, SisoModel
+from model.session import FilterChoice, Session
 
 # HLFR-00080: the analyses of a broken loop.
 LOOP_NAME_LIST = ["Bode", "Nichols", "Poles map", "Pole-zero map"]
@@ -214,6 +215,48 @@ class AnalysisPanelTest(unittest.TestCase):
         panel.remove_button.click()
         self.assertEqual(analysis_set_list.count(), 3)
 
+    @covers("LLFR-00597")
+    def test_the_lines_follow_the_width_of_the_sets(self) -> None:
+        """No space is left, and no text is covered, at another width.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.app.session_controller.view = mock.Mock()
+        self.app.session_controller.change_session(Session(
+            filter_set_tuple=(FilterChoice(
+                "/x/a folder with a long name of several words"),) * 3,
+            analysis_set_tuple=tuple(
+                AnalysisElement("/x/a_manager_with_a_long_name.m",
+                                "BL_at_a_long_place", name_str)
+                for name_str in LOOP_NAME_LIST)))
+        for set_list in (self.panel.analysis_set_list,
+                         self.window.filtering_panel.filter_set_list):
+            set_list.setMinimumWidth(0)
+            height_list = []
+            for width_i in (700, 180, 700):
+                set_list.resize(width_i, set_list.height())
+                rect_list = []
+
+                def is_joined() -> bool:
+                    """Tell whether each row starts where one ends.
+
+                    Inputs: none.
+                    Outputs: True without spaces or overlaps (LLFR-00597).
+                    """
+                    rect_list[:] = [
+                        set_list.visualItemRect(set_list.item(row_i))
+                        for row_i in range(set_list.count())]
+                    return all(
+                        upper.y() + upper.height() == lower.y()
+                        for upper, lower in zip(rect_list, rect_list[1:]))
+
+                self.assertTrue(wait_until(is_joined, 2000),
+                                (width_i, rect_list))
+                height_list.append(rect_list[0].height())
+            self.assertGreater(height_list[1], height_list[0])
+            self.assertEqual(height_list[2], height_list[0])
+
     @covers("LLFR-00253")
     def test_the_analyses_have_half_the_width(self) -> None:
         """The two lists keep their ratio when the window grows.
@@ -245,11 +288,12 @@ class AnalysisPanelTest(unittest.TestCase):
             panel.siso_list.item(row_i).setSelected(True)
         panel.analysis_list.selectAll()
         analysis_set_list = panel.analysis_set_list
-        for source in (panel.siso_list, analysis_set_list, None):
+        for source in (panel.siso_list, None):
             event = mock.Mock()
             event.source.return_value = source
             analysis_set_list.dropEvent(event)
-            event.ignore.assert_called_once_with()
+            event.ignore.assert_called_with()
+            event.accept.assert_not_called()
         self.application.processEvents()
         self.assertEqual(analysis_set_list.count(), 0)
         event = mock.Mock()

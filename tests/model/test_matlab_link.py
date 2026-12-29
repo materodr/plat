@@ -252,7 +252,7 @@ class MatlabLinkTest(unittest.TestCase):
                          "in the order in which plat asked for them."):
             self.assertIn(text_str, SERVER_CODE_STR)
 
-    @covers("LLFR-00499", "LLFR-00501", "LLFR-00502")
+    @covers("LLFR-00499", "LLFR-00501", "LLFR-00502", "LLFR-00680")
     def test_the_matlab_code_reads_the_second_output(self) -> None:
         """The name of the manager is there when it has only one.
 
@@ -264,13 +264,16 @@ class MatlabLinkTest(unittest.TestCase):
             "        if returns_information",
             "            [siso_matrix,manager_information] = ...",
             "    manager_information = read_information(",
-            "    save(file,'information','manager_information',")]
+            "    save(fullfile(folder,'matrix.mat'), ...")]
         self.assertEqual(place_list, sorted(place_list))
         self.assertIn("numel(methods(1).OutputNames) > 1", SERVER_CODE_STR)
-        self.assertIn("error('plat:manager',['The second output of its ",
-                      SERVER_CODE_STR)
+        for origin_str in ("'The second output of its method get_siso_models",
+                           "'The output of its method get_information'",
+                           "~ismethod(manager,'get_information')",
+                           "'siso_types','subindex',"):
+            self.assertIn(origin_str, SERVER_CODE_STR)
 
-    @covers("LLFR-00503")
+    @covers("LLFR-00503", "LLFR-00681")
     def test_the_managers_of_the_repository(self) -> None:
         """Both give their information, and no command waits for a key.
 
@@ -292,6 +295,9 @@ class MatlabLinkTest(unittest.TestCase):
         code_str = text_dict.pop("version_information")
         for text_str in text_dict.values():
             self.assertIn("[models,information] = get_siso_models",
+                          text_str)
+            self.assertIn("information = get_information(manager)", text_str)
+            self.assertIn("information = manager.get_information();",
                           text_str)
             for kind_str in ("analysis model manager", "analysis model"):
                 self.assertIn(f"version_information('{kind_str}'", text_str)

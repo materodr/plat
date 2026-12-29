@@ -10,7 +10,8 @@ import os
 
 from model.files import FileProblem, reason_of
 from model.filtering import FilterData, load_choice
-from model.session import Session, missing_paths, with_new_paths
+from model.session import (
+    Session, missing_paths, with_new_paths, with_one_manager)
 from model.session_file import (
     has_removed_analysis, read_last_session, read_session,
     write_last_session, write_session)
@@ -43,6 +44,8 @@ class SessionController:
         saved_set_tuple: the filter set as it was last saved or
             opened, in a session file or in a filter set file.
         saved_analysis_tuple: the same for the analysis set.
+        saved_batch_tuple: the same for the execution batch, as a tuple
+            (cases, disabled cases).
         session_listener_list: functions without inputs, called after
             each change of the session.
         replaced_count_i: how many times New or Open replaced the whole
@@ -72,6 +75,7 @@ class SessionController:
         self.filter_data = FilterData()
         self.saved_set_tuple = ()
         self.saved_analysis_tuple = ()
+        self.saved_batch_tuple = ((), ())
         self.session_listener_list = []
         self.replaced_count_i = 0
 
@@ -171,6 +175,9 @@ class SessionController:
         session = self.find_moved_files(saved_session)
         if session is None:
             return False
+        # LLFR-00646, LLFR-00647: older files may have several managers.
+        session, left_out_list = with_one_manager(session,
+                                                  session.manager_path_str)
         # LLFR-00135: a file that can't be used leaves the choices.
         usable_choice, filter_data, problem_list = load_choice(
             session.choice)
@@ -180,6 +187,7 @@ class SessionController:
         self.use_session(session, reference_session, path_str, filter_data)
         for problem_tuple in problem_list:
             self.view.show_file_problem(*problem_tuple)
+        tell_left_out(self.view, left_out_list)
         return True
 
     def reopen_last_session(self) -> None:
@@ -287,7 +295,25 @@ class SessionController:
         """
         self.reference_session = reference_session
         self.session_path_str = path_str
-        # LLFR-00012, LLFR-00226: a session file also saves the sets.
+        # LLFR-00012, LLFR-00226, LLFR-00591: a session file also saves the
+        # sets and the execution batch.
         self.saved_set_tuple = reference_session.filter_set_tuple
         self.saved_analysis_tuple = reference_session.analysis_set_tuple
+        self.saved_batch_tuple = (reference_session.case_tuple,
+                                  reference_session.disabled_case_tuple)
         self.change_session(session, filter_data)
+
+
+def tell_left_out(view, path_list: list) -> None:
+    """Say which managers an opened set lost (LLFR-00648).
+
+    Inputs:
+        view: has show_problem(title_str, text_str).
+        path_list: the paths of the managers whose analyses were left out.
+    Outputs: none.
+    """
+    if path_list:
+        view.show_problem(
+            "Analyses left out", "An analysis set can only have the "
+            "analyses of one analysis model manager. Those of these "
+            "managers were left out:\n" + "\n".join(path_list))

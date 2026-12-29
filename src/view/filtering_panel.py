@@ -16,6 +16,7 @@ from view.file_dialogs import (
 from view.icon_button import small_icon_button
 from view.model_list_window import ModelListWindow
 from view.rich_text_delegate import HTML_ROLE_I, RichTextDelegate
+from view.set_list import SetList
 from view.side_panels import SidePanel
 from view.widgets import (
     ElidedLabel, action_button, add_remove_menu, file_name_html, name_of,
@@ -48,7 +49,8 @@ class FilteringPanel(SidePanel):
         number_button_dict: from the name of each list of FilterResult to
             the button that shows its number.
         tick_list: one tick box for each configuration.
-        add_button, remove_button, save_set_button, open_set_button:
+        add_button, remove_button, remove_all_button, save_set_button,
+            open_set_button:
             the buttons of the filter set.
         filter_set_list: the elements of the filter set.
     """
@@ -163,6 +165,9 @@ class FilteringPanel(SidePanel):
         self.remove_button = small_icon_button(
             "remove", "Remove", "Remove the selected elements of the set",
             self.remove_selected)
+        self.remove_all_button = small_icon_button(
+            "remove_all", "Remove all", "Remove all the elements of the set",
+            lambda: self.controller.remove_all())
         # LLFR-00172: icons, so the row fits in a narrow panel.
         self.save_set_button = small_icon_button(
             "save", "Save set", "Save the filter set to a file",
@@ -172,23 +177,24 @@ class FilteringPanel(SidePanel):
             lambda: self.controller.open_set())
         button_layout = QHBoxLayout()
         for button in (self.add_button, self.remove_button,
-                       self.save_set_button, self.open_set_button):
+                       self.remove_all_button, self.save_set_button,
+                       self.open_set_button):
             button_layout.addWidget(button)
         button_layout.addStretch()
         self.panel_layout.addLayout(button_layout)
-        self.filter_set_list = QListWidget()
-        self.filter_set_list.setSelectionMode(
-            QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.filter_set_list = SetList()
+        self.filter_set_list.setAccessibleName("Filter set")
+        self.filter_set_list.elements_placed.connect(
+            lambda position_list, row_i:
+            self.filter_set_list.place_elements(
+                self.controller.place_in_set, position_list, row_i))
         self.filter_set_list.itemSelectionChanged.connect(
             self.show_remove_button)
         self.show_remove_button()
-        self.filter_set_list.setObjectName("set_list")
         self.filter_set_list.setItemDelegate(
             RichTextDelegate(self.filter_set_list))
-        self.filter_set_list.setResizeMode(QListWidget.ResizeMode.Adjust)
-        self.filter_set_list.setAlternatingRowColors(True)
-        add_remove_menu(self.filter_set_list, self.remove_selected)
-        self.filter_set_list.setMinimumHeight(theme.LIST_MINIMUM_HEIGHT_I)
+        add_remove_menu(self.filter_set_list, self.remove_selected,
+                        lambda: self.controller.remove_all())
         self.panel_layout.addWidget(self.filter_set_list, 1)
 
     def remove_selected(self) -> None:
@@ -205,16 +211,17 @@ class FilteringPanel(SidePanel):
         Inputs: none.
         Outputs: their positions, from top to bottom.
         """
-        return [row_i for row_i in range(self.filter_set_list.count())
-                if self.filter_set_list.item(row_i).isSelected()]
+        return self.filter_set_list.selected_positions()
 
     def show_remove_button(self) -> None:
-        """Enable the button while an element is selected (LLFR-00143).
+        """Enable the remove buttons (LLFR-00143, LLFR-00580).
 
         Inputs: none.
         Outputs: none.
         """
         self.remove_button.setEnabled(bool(self.selected_positions()))
+        self.remove_all_button.setEnabled(
+            self.filter_set_list.count() > 0)
 
     def connect_controller(self, controller) -> None:
         """Set what the buttons call (LLFR-00095).
@@ -313,7 +320,8 @@ class FilteringPanel(SidePanel):
                 item = QListWidgetItem(text_str)
                 item.setData(HTML_ROLE_I, filter_set_text(choice, True))
                 self.filter_set_list.addItem(item)
-            self.filter_set_list.scrollToBottom()
+            if len(text_list) > len(shown_list):
+                self.filter_set_list.scrollToBottom()
             self.show_remove_button()
 
 

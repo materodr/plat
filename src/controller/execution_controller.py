@@ -9,25 +9,32 @@ import datetime
 import functools
 import os
 
+from controller.index_controller import ask_prefixed_path
 from controller.matlab_controller import MatlabController
-from controller.session_controller import SessionController
+from controller.session_controller import (
+    DISCARD_ANSWER_STR, SAVE_ANSWER_STR, SessionController)
 from model.analysis_manager import run_analyses
 from model.execution import (
     DONE_STR, FAILED_STR, RUNNING_STR, WAITING_STR, Case, CaseProgress,
     ExecutionState, combine, missing_for_execution)
-from model.files import reason_of
+from model.execution_batch_file import (
+    BATCH_PREFIX_STR, read_execution_batch, write_execution_batch)
+from model.files import FileProblem, reason_of
 from model.matlab_link import MatlabProblem
+from model.matrix_match import MatrixMatch, find_matches, reason_text
+from model.matrix_versions import changed_versions
 from model.order import place_items
 from model.result_files import (
     date_text, files_of_run, find_results, remove_empty_folders)
-from model.session import (
-    HIGH_LEVEL_STR, MEDIUM_LEVEL_STR, Session, with_cases)
-from model.siso_matrix import (
-    count_models, create_matrices, find_matches, folder_name)
+from model.session import Session, with_cases
+from model.siso_matrix import count_models, create_matrices, case_text
 
 # LLFR-00411: the answers of ask_old_files besides "cancel".
 CLEAR_ANSWER_STR = "clear"
 KEEP_ANSWER_STR = "keep"
+# LLFR-00673: those of ask_changed_versions besides "cancel".
+REUSE_ANSWER_STR = "reuse"
+CREATE_ANSWER_STR = "create"
 
 
 class ExecutionController:
@@ -43,8 +50,16 @@ class ExecutionController:
             show_problem(title_str, text_str) -> none;
             confirm(title_str, question_str, button_str) -> True when the
                 user goes on;
+            ask_batch_to_save(path_str) and ask_batch_to_open() -> the
+                path chosen, or "";
+            ask_unsaved_batch() -> an answer of session_controller;
+            ask_replacement(path_str) and
+            ask_remove_all(list_name_str, count_i) -> True or False;
+            show_file_problem(path_str, reason_str) -> none;
             ask_old_files(clear_count_i, reused_count_i) -> "clear",
                 "keep" or "cancel";
+            ask_changed_versions(text_list) -> "reuse", "create" or
+                "cancel", with a text for each group of cases;
             move_to_trash(path_list) -> the paths that couldn't be moved;
             run_in_background(task, when_done) -> none, as in
                 AnalysisController.
@@ -64,6 +79,13 @@ class ExecutionController:
             keeps the execution from starting, or "" (LLFR-00479).
         written_dict: the case of each file of results that it gave
             (LLFR-00429).
+        match_dict: the MatrixMatch of the cases, from the last search.
+        check_tuple: while the versions are read, the progress and
+            is_paused_b before the click on play; None otherwise.
+        accepted_dict: the paths that the user reuses in this execution
+            whatever changed, by case; () to create them again
+            (LLFR-00677).
+        batch_path_str: the last execution batch file, or "".
         run_i: the number of the current run. What an earlier run still
             gives is ignored.
     """
@@ -84,10 +106,14 @@ class ExecutionController:
         self.is_running_b = False
         self.is_paused_b = False
         self.run_i = 0
+        self.batch_path_str = ""
         self.execution_listener_list = []
         self.busy_reason = str
         self.folder_index_dict = {}
         self.written_dict = {}
+        self.match_dict = {}
+        self.check_tuple = None
+        self.accepted_dict = {}
         self.reuse_tuple = ()
         self.disabled_tuple = ()
         self.replaced_count_i = session_controller.replaced_count_i
@@ -124,12 +150,11 @@ class ExecutionController:
         """
         if self.replaced_count_i != self.session_controller.replaced_count_i:
             self.replaced_count_i = self.session_controller.replaced_count_i
-            self.progress_dict = {}
-            self.model_count_dict = {}
-            self.is_paused_b = False
+            self.batch_path_str = ""
+            self.forget_progress()
         session = self.session()
         reuse_tuple = (session.output_folder_path_str,
-                       session.match_level_str, session.reuses_matrices_b)
+                       session.reuses_matrices_b)
         must_look_b = (reuse_tuple != self.reuse_tuple or any(
             case not in self.progress_dict or (
                 case in self.disabled_tuple
@@ -158,6 +183,17 @@ class ExecutionController:
             self.take_saved(self.waiting_list())
         self.show()
 
+    def forget_progress(self) -> None:
+        """Make every case wait again (LLFR-00271, LLFR-00590).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.progress_dict = {}
+        self.model_count_dict = {}
+        self.accepted_dict = {}
+        self.is_paused_b = False
+
     def show(self) -> None:
         """Give the view what it shows (LLFR-00277, LLFR-00279).
 
@@ -167,7 +203,8 @@ class ExecutionController:
         self.view.show_execution(self.session(), ExecutionState(
             self.progress_dict, bool(self.new_cases()),
             not self.missing_list(), self.is_running_b, self.is_paused_b,
-            self.model_count_dict, self.session().disabled_case_tuple))
+            self.model_count_dict, self.session().disabled_case_tuple,
+            self.check_tuple is not None))
         # LLFR-00470: the documentation waits for the execution.
         for listener in self.execution_listener_list:
             listener()
@@ -235,6 +272,8 @@ class ExecutionController:
         # LLFR-00413: the files are those of this same execution.
         continues_b = self.is_paused_b and bool(run_list)
         run_list = run_list or self.enabled_list()
+        if not continues_b:
+            self.accepted_dict = {}
         if self.session().reuses_matrices_b:
             # LLFR-00350: what was reused may not match any more.
             self.take_saved(run_list)
@@ -242,9 +281,119 @@ class ExecutionController:
             self.progress_dict = {**self.progress_dict, **{
                 case: CaseProgress() for case in run_list
                 if not self.has_own_matrix(case)}}
+        self.check_or_run(run_list, old_progress_dict, continues_b)
+
+    def check_or_run(self, run_list: list, old_progress_dict: dict,
+                     continues_b: bool) -> None:
+        """Run the cases, after a check of what they reuse (LLFR-00672).
+
+        Inputs:
+            run_list, old_progress_dict, continues_b: see begin_run.
+        Outputs: none.
+        """
+        # LLFR-00677: only what the user hasn't answered about.
+        path_dict = {
+            case: self.progress_dict[case].matrix_path_tuple
+            for case in run_list if self.progress_dict[case].is_reused_b
+            and self.accepted_dict.get(case)
+            != self.progress_dict[case].matrix_path_tuple}
+        if path_dict:
+            self.check_versions(path_dict, run_list, old_progress_dict,
+                                continues_b)
+        else:
+            self.begin_run(run_list, old_progress_dict, continues_b)
+
+    def check_versions(self, path_dict: dict, run_list: list,
+                       old_progress_dict: dict, continues_b: bool) -> None:
+        """Look for what changed in the reused matrices (LLFR-00672).
+
+        Inputs:
+            path_dict: the paths of the SISO matrices of each case.
+            run_list, old_progress_dict, continues_b: see begin_run.
+        Outputs: none. It waits for MATLAB away from the window.
+        """
+        link = self.matlab_controller.current_link()
+        self.run_i += 1
+        self.check_tuple = (old_progress_dict, self.is_paused_b)
+        self.is_running_b = True
+        self.is_paused_b = False
+        self.show()
+        self.view.run_in_background(
+            functools.partial(changed_versions, link, path_dict),
+            functools.partial(self.versions_checked, self.run_i, path_dict,
+                              continues_b))
+
+    def versions_checked(self, run_i: int, path_dict: dict,
+                         continues_b: bool, reason_dict: dict,
+                         error: Exception) -> None:
+        """Ask about what may have changed, and go on (LLFR-00672).
+
+        Inputs:
+            run_i: the run that the check belongs to.
+            path_dict, continues_b: see check_versions.
+            reason_dict: what changed_versions gave, or None.
+            error: why the versions can't be read, or None.
+        Outputs: none.
+        """
+        if run_i != self.run_i:
+            # The user paused or cancelled it.
+            return
+        if error is not None:
+            if isinstance(error, MatlabProblem):
+                self.matlab_failed(str(error))
+                return
+            # Nothing tells that the matrices are still right.
+            reason_dict = dict.fromkeys(path_dict, (reason_of(error),))
+        answer_str = REUSE_ANSWER_STR
+        if reason_dict:
+            answer_str = self.view.ask_changed_versions(
+                grouped_texts(reason_dict))
+        if (run_i != self.run_i
+                or answer_str not in (REUSE_ANSWER_STR, CREATE_ANSWER_STR)):
+            if run_i == self.run_i:
+                # LLFR-00676: as before the click on play.
+                self.interrupt(True)
+            return
+        self.accepted_dict = {**self.accepted_dict, **path_dict}
+        if answer_str == CREATE_ANSWER_STR:
+            # LLFR-00675: MATLAB creates them in this execution.
+            self.accepted_dict.update(dict.fromkeys(reason_dict, ()))
+            self.progress_dict = self.current_progress({
+                **self.progress_dict,
+                **dict.fromkeys(reason_dict, CaseProgress())})
+        old_progress_dict, self.is_paused_b = self.check_tuple
+        self.check_tuple = None
+        self.is_running_b = False
+        # LLFR-00387: other cases may have taken the place of some, and
+        # what those reuse isn't checked yet.
+        self.check_or_run(self.waiting_list(),
+                          self.current_progress(old_progress_dict),
+                          continues_b)
+
+    def current_progress(self, progress_dict: dict) -> dict:
+        """Keep only the progress of the cases of the list (LLFR-00387).
+
+        Inputs:
+            progress_dict: a progress from before the list changed.
+        Outputs: the progress of each case of the list, in its order. A
+            case that isn't in progress_dict waits.
+        """
+        return {case: progress_dict.get(case, CaseProgress())
+                for case in self.session().case_tuple}
+
+    def begin_run(self, run_list: list, old_progress_dict: dict,
+                  continues_b: bool) -> None:
+        """Settle the old files and run the cases (LLFR-00290).
+
+        Inputs:
+            run_list: the cases that will run.
+            old_progress_dict: the progress before the click on play.
+            continues_b: True after a pause (LLFR-00413).
+        Outputs: none.
+        """
         if not continues_b and not self.settle_old_files(
                 run_list, old_progress_dict):
-            self.progress_dict = old_progress_dict
+            self.progress_dict = self.current_progress(old_progress_dict)
             self.show()
             return
         # LLFR-00335: the files may have changed since the last count.
@@ -325,7 +474,8 @@ class ExecutionController:
         self.view.run_in_background(
             functools.partial(
                 create_matrices, link,
-                self.session().output_folder_path_str, case, date_str),
+                self.session().output_folder_path_str, case, date_str,
+                self.folder_index_dict),
             functools.partial(self.matrix_ended, self.run_i, case))
 
     def matrix_ended(self, run_i: int, case: Case, path_tuple: tuple,
@@ -377,7 +527,8 @@ class ExecutionController:
             progress, state_str=RUNNING_STR, date_str=date_str))
         self.run_step(case, run_analyses(
             case, progress.matrix_path_tuple, self.session().options,
-            date_str, self.folder_index_dict, self.written_dict))
+            date_str, self.folder_index_dict, self.written_dict,
+            self.session().custom_path_str))
 
     def run_step(self, case: Case, step_iterator) -> None:
         """Analyse one more SISO system (LLFR-00357).
@@ -446,6 +597,7 @@ class ExecutionController:
         Outputs: none.
         """
         self.is_running_b = False
+        self.accepted_dict = {}
         self.show()
         # Also those that failed before a pause.
         failed_list = [case for case in self.enabled_list()
@@ -454,7 +606,7 @@ class ExecutionController:
             self.view.show_problem(
                 f"{len(failed_list)} case(s) failed",
                 "\n\n".join(
-                    f"{folder_name(case.choice)}:\n"
+                    f"{case_text(case)}:\n"
                     f"{self.progress_dict[case].problem_str}"
                     for case in failed_list))
 
@@ -477,6 +629,12 @@ class ExecutionController:
         Outputs: none. The case that was running waits again.
         """
         self.run_i += 1
+        if self.check_tuple is not None:
+            # LLFR-00676: nothing has run since the click on play.
+            old_progress_dict, was_paused_b = self.check_tuple
+            self.progress_dict = self.current_progress(old_progress_dict)
+            is_paused_b = is_paused_b and was_paused_b
+            self.check_tuple = None
         self.is_running_b = False
         self.is_paused_b = is_paused_b
         self.progress_dict = {
@@ -503,10 +661,12 @@ class ExecutionController:
         Outputs: none. The files stay (LLFR-00292).
         """
         was_running_b = self.is_running_b
+        self.accepted_dict = {}
+        self.interrupt(False)
         self.progress_dict = {
             case: progress.waiting_again()
             for case, progress in self.progress_dict.items()}
-        self.interrupt(False)
+        self.show()
         if was_running_b:
             self.matlab_controller.close()
 
@@ -533,15 +693,19 @@ class ExecutionController:
         session = self.session()
         case_list = [case for case in case_list
                      if not self.has_own_matrix(case)]
-        match_dict = find_matches(session.output_folder_path_str, case_list,
-                                  session.match_level_str)
+        self.match_dict = find_matches(session.output_folder_path_str,
+                                       case_list)
+        # LLFR-00677: those that the user wants to create again.
+        path_dict = {
+            case: match.path_tuple for case, match in self.match_dict.items()
+            if match.path_tuple and self.accepted_dict.get(case) != ()}
         # LLFR-00335: the files may have changed since the last count.
         self.model_count_dict.update(count_models(case_list))
         self.progress_dict = {**self.progress_dict, **{
             case: CaseProgress(
-                has_matrix_b=case in match_dict,
-                is_reused_b=case in match_dict,
-                matrix_path_tuple=match_dict.get(case, ()))
+                has_matrix_b=case in path_dict,
+                is_reused_b=case in path_dict,
+                matrix_path_tuple=path_dict.get(case, ()))
             for case in case_list}}
 
     def set_reuse(self, is_ticked_b: bool) -> None:
@@ -568,48 +732,10 @@ class ExecutionController:
                 and waiting_list):
             self.view.show_problem(
                 f"{len(waiting_list)} case(s) without a SISO matrix to "
-                "reuse", "\n".join(self.unmatched_texts(waiting_list)))
-
-    def unmatched_texts(self, case_list: list) -> list:
-        """Name the cases without a matching SISO matrix (LLFR-00316).
-
-        Inputs:
-            case_list: the cases.
-        Outputs: a line for each one, with the reason when it is known:
-            its linear models differ from those of a saved SISO matrix
-            (LLFR-00349), or the matrix has no numbers (LLFR-00385).
-        """
-        session = self.session()
-        find = functools.partial(
-            find_matches, session.output_folder_path_str, case_list,
-            needs_numbers_b=False)
-        old_dict = find(session.match_level_str)
-        changed_dict = {}
-        if session.match_level_str == HIGH_LEVEL_STR:
-            # What only the high level refuses has other linear models.
-            changed_dict = find(MEDIUM_LEVEL_STR)
-        line_list = []
-        for case in case_list:
-            reason_str = ""
-            if case in old_dict:
-                reason_str = (": its SISO matrix was saved by an earlier "
-                              "version of plat")
-            elif (case in changed_dict
-                  and self.model_count_dict[case] is not None):
-                reason_str = ": its linear models have changed"
-            line_list.append(folder_name(case.choice) + reason_str)
-        return line_list
-
-    def set_level(self, level_str: str) -> None:
-        """Choose how strict the reuse is (LLFR-00322).
-
-        Inputs:
-            level_str: a level of model.session.
-        Outputs: none.
-        """
-        self.session_controller.change_session(dataclasses.replace(
-            self.session(), match_level_str=level_str))
-        self.tell_unmatched()
+                "reuse", "\n".join(
+                    # LLFR-00349: with what a saved one lacks.
+                    reason_text(case, self.match_dict.get(
+                        case, MatrixMatch())) for case in waiting_list))
 
     def add_cases(self) -> None:
         """Add the cases of the sets to the list (LLFR-00266).
@@ -631,6 +757,87 @@ class ExecutionController:
             case for position_i, case
             in enumerate(self.session().case_tuple)
             if position_i not in position_list))
+
+    def remove_all(self) -> None:
+        """Empty the execution batch after a question (LLFR-00577).
+
+        Inputs: none.
+        Outputs: none. Nothing changes when the user cancels (LLFR-00579).
+        """
+        count_i = len(self.session().case_tuple)
+        if count_i and self.view.ask_remove_all("execution batch", count_i):
+            self.change_cases(())
+
+    # The file of the execution batch
+
+    def save_batch(self) -> bool:
+        """Save the execution batch to its own file (LLFR-00586).
+
+        Inputs: none.
+        Outputs: True when it was saved.
+        """
+        # LLFR-00588, LLFR-00592: the name of the file.
+        path_str = ask_prefixed_path(
+            self.view.ask_batch_to_save(self.batch_path_str),
+            BATCH_PREFIX_STR, self.view.ask_replacement)
+        if not path_str:
+            return False
+        session = self.session()
+        batch_tuple = (session.case_tuple, session.disabled_case_tuple)
+        try:
+            write_execution_batch(path_str, *batch_tuple)
+        except OSError as error:
+            self.view.show_file_problem(path_str, reason_of(error))
+            return False
+        self.batch_path_str = path_str
+        self.session_controller.saved_batch_tuple = batch_tuple
+        return True
+
+    def may_leave_batch(self) -> bool:
+        """Ask before unsaved changes of the batch are lost (LLFR-00591).
+
+        Inputs: none.
+        Outputs: True when the execution batch can be replaced.
+        """
+        session = self.session()
+        if ((session.case_tuple, session.disabled_case_tuple)
+                == self.session_controller.saved_batch_tuple):
+            return True
+        answer_str = self.view.ask_unsaved_batch()
+        if answer_str == SAVE_ANSWER_STR:
+            return self.save_batch()
+        return answer_str == DISCARD_ANSWER_STR
+
+    def open_batch(self) -> None:
+        """Replace the execution batch with that of a file (LLFR-00590).
+
+        Inputs: none.
+        Outputs: none. Nothing changes while the execution runs, when the
+            user cancels, when the file isn't an execution batch
+            (LLFR-00589) or when a missing file isn't found (LLFR-00594).
+        """
+        if self.is_running_b or not self.may_leave_batch():
+            return
+        path_str = self.view.ask_batch_to_open()
+        if not path_str:
+            return
+        try:
+            saved_session = with_cases(Session(),
+                                       read_execution_batch(path_str))
+        except (OSError, FileProblem) as error:
+            self.view.show_file_problem(path_str, reason_of(error))
+            return
+        # LLFR-00593: the user says where each missing file is now.
+        session = self.session_controller.find_moved_files(saved_session)
+        if session is None:
+            return
+        self.batch_path_str = path_str
+        self.session_controller.saved_batch_tuple = (
+            saved_session.case_tuple, saved_session.disabled_case_tuple)
+        self.forget_progress()
+        self.session_controller.change_session(dataclasses.replace(
+            self.session(), case_tuple=session.case_tuple,
+            disabled_case_tuple=session.disabled_case_tuple))
 
     def place_cases(self, position_list: list, row_i: int) -> None:
         """Move cases to another place of the list (LLFR-00527).
@@ -734,3 +941,20 @@ class ExecutionController:
         self.session_controller.change_session(dataclasses.replace(
             session, options=dataclasses.replace(
                 session.options, **{field_str: is_ticked_b})))
+
+
+def grouped_texts(reason_dict: dict) -> list:
+    """Write what may have changed in the reused matrices (LLFR-00674).
+
+    Inputs:
+        reason_dict: a tuple of reasons for each case.
+    Outputs: a text for each group of cases with the same reasons.
+    """
+    group_dict = {}
+    for case, reason_tuple in reason_dict.items():
+        name_list = group_dict.setdefault(reason_tuple, [])
+        if case_text(case) not in name_list:
+            name_list.append(case_text(case))
+    return ["\n".join([*name_list,
+                       *(f"- {reason_str}" for reason_str in reason_tuple)])
+            for reason_tuple, name_list in group_dict.items()]

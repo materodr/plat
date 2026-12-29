@@ -10,6 +10,7 @@ import functools
 
 from controller.execution_controller import ExecutionController
 from controller.session_controller import SessionController
+from model.custom_analysis import read_custom_file
 from model.documentation import DocumentationRun, DocumentationState
 from model.envelope_filter_file import read_envelope_filter
 from model.files import FileProblem, reason_of, write_file
@@ -30,8 +31,8 @@ class DocumentationController:
         execution_controller: the execution, which never runs at the same
             time (LLFR-00470, LLFR-00479).
         view: an object with these functions:
-            ask_results_folder(), ask_sub_filter() and ask_definition()
-                -> a path, or "" when the user cancels;
+            ask_results_folder(), ask_criteria(), ask_sub_filter() and
+            ask_definition() -> a path, or "" when the user cancels;
             show_documentation(choice, state) -> none, with a
                 DocumentationChoice and a DocumentationState;
             show_problem(title_str, text_str) and
@@ -151,6 +152,15 @@ class DocumentationController:
         if path_str:
             self.change_choice(results_folder_path_str=path_str)
 
+    def choose_criteria(self) -> None:
+        """Let the user choose the criteria (LLFR-00625, LLFR-00627).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.choose_file(self.view.ask_criteria(), read_custom_file,
+                         "criteria_path_str")
+
     def choose_sub_filter(self) -> None:
         """Let the user choose the sub-filter (LLFR-00438, LLFR-00440).
 
@@ -170,7 +180,7 @@ class DocumentationController:
                          "definition_path_str")
 
     def choose_file(self, path_str: str, read, field_str: str) -> None:
-        """Take a file that can be used (LLFR-00440, LLFR-00495).
+        """Take a file that can be used (LLFR-00440, LLFR-00627).
 
         Inputs:
             path_str: the path that the user chose, or "".
@@ -274,6 +284,7 @@ class DocumentationController:
         # LLFR-00477, LLFR-00468: each case with its reason.
         problem_list += [f"{name_str} was left out:\n{reason_str}"
                          for name_str, reason_str in run.left_out_list]
+        problem_list += missing_result_texts(run)
         if run.missing_list:
             # The same case can come from several managers.
             problem_list.append("\n".join([
@@ -299,3 +310,30 @@ class DocumentationController:
             "Cancel the documentation?",
             "The documentation isn't ready yet. It is cancelled if plat "
             "closes.", "Cancel the documentation and close")
+
+
+def missing_result_texts(run: DocumentationRun) -> list:
+    """Say which results the execution has to create (HLFR-00219).
+
+    Inputs:
+        run: the generation that ended.
+    Outputs: a text about the partial KPI matrices and one about the PNG
+        files (LLFR-00694), each only when some are missing.
+    """
+    text_list = []
+    if run.no_kpi_list:
+        text_list.append("\n".join([
+            "The files of the managers of these cases weren't created, "
+            "because their last SISO matrix has no partial KPI matrix:",
+            *run.no_kpi_list,
+            "Run these cases again with the play button of the execute "
+            "panel."]))
+    if run.no_plot_list:
+        text_list.append("\n".join([
+            "The documents of the managers of these cases weren't created, "
+            "because PNG files are missing:",
+            *(f"{name_str}: {missing_i} of {total_i} missing"
+              for name_str, missing_i, total_i in run.no_plot_list),
+            "Tick \"Save PNG files\" and run these cases again with the "
+            "play button of the execute panel."]))
+    return text_list
