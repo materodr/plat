@@ -18,8 +18,8 @@ class LimitsTableLookTest(unittest.TestCase):
         Outputs: none.
         """
         self.application = get_qt_application()
-        import main
-        self.app = main.App()
+        import app
+        self.app = app.App()
         self.app.main_window.may_close = None
         self.app.main_window.show()
         self.addCleanup(self.app.main_window.close)

@@ -29,8 +29,8 @@ class DocumentationPanelTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root_str = folder.name
         self.application = get_qt_application()
-        import main
-        self.app = main.App()
+        import app
+        self.app = app.App()
         self.window = self.app.main_window
         self.panel = self.window.documentation_panel
         self.controller = self.app.documentation_controller
@@ -110,7 +110,7 @@ class DocumentationPanelTest(unittest.TestCase):
                          height_of(panel.cancel_button))
         self.assertTrue(pdf_button.isChecked())
         self.assertFalse(word_button.isChecked())
-        self.assertFalse(panel.tables_box.isChecked())
+        self.assertTrue(panel.tables_box.isChecked())
         self.assertEqual(panel.tables_box.text(),
                          "Create the summary tables")
         self.assertIn("No results folder", panel.folder_label.full_text_str)
@@ -142,7 +142,7 @@ class DocumentationPanelTest(unittest.TestCase):
         panel.tables_box.click()
         choice = self.controller.choice()
         self.assertEqual(choice.format_str, WORD_FORMAT_STR)
-        self.assertTrue(choice.creates_tables_b)
+        self.assertFalse(choice.creates_tables_b)
         self.assertFalse(panel.remove_definition_button.isEnabled())
         definition_str = os.path.join(self.root_str,
                                       "SummaryTableDefinition_d.mat")
@@ -271,7 +271,8 @@ class DocumentationPanelTest(unittest.TestCase):
         self.controller.show()
         _, bar = window.stage_list[0]
         self.assertEqual((bar.value(), bar.maximum()), (1, 3))
-        self.assertEqual(window.case_label.full_text_str, "two")
+        self.assertEqual(window.case_label.full_text_str, "Case 2 of 3")
+        self.assertEqual(window.name_label.full_text_str, "two")
         # Only a cancel, here and in the panel.
         self.assertEqual([button.text() for button in window.button_list],
                          ["Cancel"])

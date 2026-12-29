@@ -31,7 +31,7 @@ class AnalysisPanelTest(unittest.TestCase):
         Outputs: none.
         """
         self.application = get_qt_application()
-        from main import App
+        from app import App
         from view import last_folders
         last_folders.open_settings().clear()
         self.app = App()

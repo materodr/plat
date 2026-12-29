@@ -94,6 +94,8 @@ class ExecutionState:
             None when it can't be known (LLFR-00333, LLFR-00334).
         disabled_case_tuple: the cases that the execution skips.
         is_checking_b: True while the versions are read (LLFR-00682).
+        is_part_b: True in a full run, which has a progress window of its
+            own (LLFR-00710).
     """
 
     # LLFR-00299: what the user can do depends on these.
@@ -105,6 +107,7 @@ class ExecutionState:
     model_count_dict: dict = dataclasses.field(default_factory=dict)
     disabled_case_tuple: tuple = ()
     is_checking_b: bool = False
+    is_part_b: bool = False
 
     def enabled_dict(self) -> dict:
         """Leave out the disabled cases (LLFR-00398).
@@ -173,17 +176,20 @@ def combine(filter_set_tuple: tuple, analysis_set_tuple: tuple) -> tuple:
                  for choice in dict.fromkeys(choice_list))
 
 
-def missing_for_execution(session: Session, has_matlab_b: bool) -> list:
+def missing_for_execution(session: Session, needs_folder_b: bool,
+                          has_matlab_b: bool) -> list:
     """List what the execution still needs to start (LLFR-00296).
 
     Inputs:
         session: the current session.
+        needs_folder_b: False when the output folder can be missing.
         has_matlab_b: True while a MATLAB is chosen.
     Outputs: a sentence for each missing thing; empty when it can start.
     """
     return [text_str for is_ready_b, text_str in (
         (has_matlab_b, "Choose a MATLAB with the button of the top panel."),
-        (bool(session.output_folder_path_str), "Choose the output folder."),
+        (bool(session.output_folder_path_str) or not needs_folder_b,
+         "Choose the output folder."),
         (bool(session.case_tuple),
          "Add at least one case to the execution batch."),
         (not session.case_tuple

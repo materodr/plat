@@ -36,8 +36,8 @@ class FilteringPanelTest(unittest.TestCase):
         self.filter_str = write_sample_filter(
             os.path.join(folder.name, "EnvFilter_a.mat"), [0.0, 10.0, 20.0])
         self.application = get_qt_application()
-        import main
-        self.app = main.App()
+        import app
+        self.app = app.App()
         self.window = self.app.main_window
         self.panel = self.window.filtering_panel
         self.view = self.app.filtering_controller.view

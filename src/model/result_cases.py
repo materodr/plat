@@ -8,6 +8,7 @@ import io
 import os
 import re
 
+import scipy.io
 from PIL import Image
 
 from model.analysis import ANALYSIS_NAME_TUPLE, AnalysisDefinition
@@ -156,6 +157,24 @@ def find_missing_kpis(folder_path_str: str, kpi_path_list: list) -> dict:
                     missing_dict[kpi_str] = os.path.join(folder_str,
                                                          name_str)
     return missing_dict
+
+
+def count_kpi_models(kpi_path_str: str) -> int:
+    """Count the linear models of a partial KPI matrix (LLFR-00711).
+
+    Inputs:
+        kpi_path_str: the path of its file. Only the size of the matrix is
+            read, which is fast.
+    Outputs: the number, or 0 when the file can't be read.
+    """
+    try:
+        with open(kpi_path_str, "rb") as mat_file:
+            size_dict = {name_str: size_tuple for name_str, size_tuple, _
+                         in scipy.io.whosmat(mat_file)}
+    except Exception:
+        # The case itself says later what is wrong (LLFR-00476).
+        return 0
+    return max(size_dict.get(KPI_MATRIX_NAME_STR, (1,))[0] - 1, 0)
 
 
 def folder_prefixes(folder_path_str: str, path_list: list) -> dict:

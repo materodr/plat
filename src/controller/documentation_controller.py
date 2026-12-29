@@ -45,6 +45,11 @@ class DocumentationController:
     Attributes:
         run: the DocumentationRun, or None when none runs.
         created_tuple: the paths of the files of the last generation.
+        documentation_listener_list: functions without inputs, called
+            after the view was told how the generation goes.
+        when_ended: what the full run does when the generation ends, a
+            function of the title and the text about what is missing, or
+            None outside a full run (HLFR-00220).
         run_i: the number of the current run. What an earlier run still
             gives is ignored.
     """
@@ -63,6 +68,8 @@ class DocumentationController:
         self.run = None
         self.step_iterator = None
         self.created_tuple = ()
+        self.documentation_listener_list = []
+        self.when_ended = None
         self.run_i = 0
         self.shown_folder_str = ""
         session_controller.session_listener_list.append(self.show)
@@ -110,14 +117,26 @@ class DocumentationController:
             # The files of another folder say nothing about this one.
             self.shown_folder_str = choice.results_folder_path_str
             self.created_tuple = ()
-        done_i, name_list = 0, []
+        self.view.show_documentation(choice, self.state())
+        for listener in self.documentation_listener_list:
+            listener()
+
+    def state(self) -> DocumentationState:
+        """Gather what the views show (LLFR-00480, LLFR-00710).
+
+        Inputs: none.
+        Outputs: the DocumentationState.
+        """
+        done_i, name_list, count_list = 0, [], []
         if self.run is not None:
             done_i, name_list = self.run.done_i, self.run.name_list
-        self.view.show_documentation(choice, DocumentationState(
+            count_list = self.run.model_count_list
+        return DocumentationState(
             not self.missing_list(), self.run is not None, done_i,
             len(name_list),
             name_list[done_i] if done_i < len(name_list) else "",
-            self.created_tuple))
+            self.created_tuple, sum(count_list[:done_i]), sum(count_list),
+            self.when_ended is not None)
 
     def show_all(self) -> None:
         """Show also whether the execution can start (LLFR-00479).
@@ -244,9 +263,8 @@ class DocumentationController:
             # LLFR-00474: the user cancelled it.
             return
         if error is not None:
-            self.cancel_generation()
-            self.view.show_problem("The documentation wasn't created",
-                                   reason_of(error))
+            self.leave_generation("The documentation wasn't created",
+                                  reason_of(error))
         elif has_step_b is None:
             self.end_generation()
         else:
@@ -293,12 +311,25 @@ class DocumentationController:
                     f"{name_str}: {variable_str}"
                     for name_str, variable_str in run.missing_list))))
         self.created_tuple = tuple(created_list)
+        self.leave_generation(
+            "Parts of the documentation are missing" if created_list
+            else "The documentation wasn't created",
+            "\n\n".join(problem_list))
+
+    def leave_generation(self, title_str: str, text_str: str) -> None:
+        """End the generation and tell what is missing (LLFR-00477).
+
+        Inputs:
+            title_str, text_str: the message; without a text there is
+                none.
+        Outputs: none. A full run tells it itself (LLFR-00701).
+        """
+        when_ended, self.when_ended = self.when_ended, None
         self.cancel_generation()
-        if problem_list:
-            self.view.show_problem(
-                "Parts of the documentation are missing" if created_list
-                else "The documentation wasn't created",
-                "\n\n".join(problem_list))
+        if when_ended is not None:
+            when_ended(title_str, text_str)
+        elif text_str:
+            self.view.show_problem(title_str, text_str)
 
     def may_close(self) -> bool:
         """Ask before closing the app ends the generation (LLFR-00482).

@@ -364,17 +364,22 @@ class ExecuteView(FileDialogs):
         """
         self.panel.show_execution(session, state)
         self.parent_widget.lock_choices(state.is_running_b)
-        if state.is_running_b and self.progress_window is None:
+        # LLFR-00710: the full run has a window of its own.
+        is_shown_b = state.is_running_b and not state.is_part_b
+        is_start_b = is_shown_b and not self.was_running_b
+        self.was_running_b = is_shown_b
+        if is_shown_b and self.progress_window is None:
             self.progress_window = ProgressWindow(
                 self.parent_widget, (self.panel.play_button.click,
                                      self.panel.pause_button.click,
                                      self.panel.cancel_button.click))
         if self.progress_window is None:
             return
-        if state.is_running_b or state.is_paused_b:
+        if not state.is_part_b and (state.is_running_b
+                                    or state.is_paused_b):
             # LLFR-00343: a window that the user closed stays closed until
             # the next click on play.
-            if state.is_running_b and not self.was_running_b:
+            if is_start_b:
                 self.progress_window.show()
             self.progress_window.show_progress(state)
         else:
@@ -382,7 +387,6 @@ class ExecuteView(FileDialogs):
             self.progress_window.close()
             self.progress_window.deleteLater()
             self.progress_window = None
-        self.was_running_b = state.is_running_b
 
     def ask_old_files(self, clear_count_i: int, reused_count_i) -> str:
         """Ask what to do with the old files (HLFR-00136, LLFR-00415).

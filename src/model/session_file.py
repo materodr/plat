@@ -310,14 +310,16 @@ def options_from_dict(content_dict: dict) -> ExecutionOptions:
 
     Inputs:
         content_dict: the content of the file.
-    Outputs: the options, unticked when the file has none (LLFR-00276).
+    Outputs: the options, as in a new session when the file has none
+        (LLFR-00276).
         Raises FileProblem when they are damaged.
     """
     options_dict = content_dict.get(OPTIONS_KEY_STR, {})
     if not isinstance(options_dict, dict):
         raise FileProblem("Its options are damaged.")
+    empty = ExecutionOptions()
     options = ExecutionOptions(**{
-        field_str: options_dict.get(key_str, False)
+        field_str: options_dict.get(key_str, getattr(empty, field_str))
         for field_str, key_str in OPTION_KEY_DICT.items()})
     if not all(isinstance(value, bool)
                for value in dataclasses.astuple(options)):

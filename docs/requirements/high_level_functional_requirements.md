@@ -10,7 +10,13 @@ The low-level requirements that refine these are in [low_level_functional_requir
 The main window must show the top panel across its full width, with the filtering panel, the analysis panel, the execute panel and the documentation panel below it, from left to right.
 
 ### HLFR-00002 Top panel groups
-The top panel must show its buttons in three groups: new, save and open in the first, index, envelope filter, summary table definition and custom analysis and criteria definition in the second, and the MATLAB choice in the third.
+The top panel must show its buttons in four groups: new, save and open in the first, index, envelope filter, summary table definition and custom analysis and criteria definition in the second, the play, pause and cancel of the full run and the MATLAB choice in the third, and the information in the fourth.
+
+### HLFR-00225 Author and version
+The top panel must show at its right end the text "Designed by Mateus Rodrigues" with the version number of the app below it.
+
+### HLFR-00226 Information
+The top panel must have an information button that opens a window with the contact of the author, the terms of use and the use of the command line.
 
 ## MATLAB
 
@@ -495,7 +501,7 @@ The execution must save the PNG files and the analysis data only when their opti
 The app must show a progress window while the execution runs.
 
 ### HLFR-00208 Percentage of the execution
-The progress window must show the percentage of the whole execution, in which the SISO matrices and the analyses count for half each.
+The progress window must show the percentage of the whole execution, in which the SISO matrices and the analyses count for half each, except as in HLFR-00228.
 
 ## SISO matrix
 
@@ -653,7 +659,7 @@ The documentation panel must let the user choose the definition file of the summ
 The documentation panel must let the user start and cancel the generation of the documentation.
 
 ### HLFR-00146 Generation progress
-The app must show a progress window with the number of cases already documented while it generates the documentation.
+The app must show a progress window with the number of cases already documented while it generates the documentation, except as in HLFR-00224.
 
 ### HLFR-00147 Buttons of the generation progress
 The progress window of the documentation must let the user cancel the generation.
@@ -703,6 +709,26 @@ A click on the name of a file that the generation created must open that file.
 ### HLFR-00211 Folder of a created document
 A click with the right mouse button on the name of a file that the generation created must open a menu with an option that opens its folder.
 
+## Full run
+
+### HLFR-00220 Full run
+The play button of the top panel must run the execution and, after it, the generation of the documentation.
+
+### HLFR-00221 Pause of the full run
+The pause button of the top panel must do the same as that of the execute panel.
+
+### HLFR-00222 Cancel of the full run
+The cancel button of the top panel must cancel the step of the full run that is running and the steps after it.
+
+### HLFR-00223 Folder of the full run
+When neither the output folder nor the results folder is chosen, the full run must use for both a new folder on the desktop, with the name of the session, the date and the time.
+
+### HLFR-00224 Progress of the full run
+The progress window of the full run must show one bar for the SISO matrices, one for the analyses and one for the documentation, each by number of linear models.
+
+### HLFR-00228 Percentage of the full run
+The percentage at the top of the progress window of the full run must be the mean of those of its three bars.
+
 ## Window in use
 
 ### HLFR-00209 Window in use
@@ -712,6 +738,21 @@ After the user saves or opens a file in a creation or definition window, the app
 
 ### HLFR-00069 Last folders
 The app must start each file or folder dialog in the last folder used in the same operation, also after the app is closed and opened again.
+
+## Speed of the dialogs
+
+### HLFR-00227 Speed of the dialogs
+Each file or folder dialog must open at most 0.65 seconds after the click, also the first time.
+
+Note: As in pitangas_plot, the very first start after an installation doesn't count.
+
+## Icon and splash screen
+
+### HLFR-00229 Icon
+The app must have an icon of its own in its windows, in its file and in the Dock or the taskbar.
+
+### HLFR-00230 Splash screen
+While the app starts, it must show a splash screen.
 
 ## Errors
 

@@ -18,8 +18,8 @@ class MainWindowTest(unittest.TestCase):
         Outputs: none.
         """
         self.application = get_qt_application()
-        import main
-        self.app = main.App()
+        import app
+        self.app = app.App()
         self.window = self.app.main_window
         self.controller = self.app.session_controller
         self.controller.view = mock.Mock()
@@ -179,8 +179,8 @@ class MainWindowTest(unittest.TestCase):
                          + panel.layout().contentsMargins().top())
 
     @covers("LLFR-00004", "LLFR-00005", "LLFR-00138", "LLFR-00139",
-            "LLFR-00140", "LLFR-00239")
-    def test_the_buttons_are_in_three_ordered_groups(self) -> None:
+            "LLFR-00140", "LLFR-00239", "LLFR-00718")
+    def test_the_buttons_are_in_four_ordered_groups(self) -> None:
         """The buttons follow their order, with a gap between the groups.
 
         Inputs: none.
@@ -191,12 +191,14 @@ class MainWindowTest(unittest.TestCase):
             self.window.top_panel.findChildren(QPushButton),
             key=lambda button: button.x())
         self.assertEqual([button.accessibleName() for button in button_list],
-                         ["New", "Save", "Open", "Index", "Envelope filter",
+                         ["New session", "Save session",
+                          "Open saved session", "Index", "Envelope filter",
                           "Summary table definition",
-                          "Custom analysis and criteria", "MATLAB"])
+                          "Custom analysis and criteria", "Play", "Pause",
+                          "Cancel", "MATLAB", "Information"])
         gap_list = [right.x() - left.geometry().right() - 1
                     for left, right in zip(button_list, button_list[1:])]
-        self.assertEqual(gap_list, [0, 0, 16, 0, 0, 0, 16])
+        self.assertEqual(gap_list, [0, 0, 16, 0, 0, 0, 16, 0, 0, 0, 16])
         for button in button_list:
             self.assertEqual(button.text(), "")
             self.assertFalse(button.icon().isNull())
@@ -218,7 +220,8 @@ class MainWindowTest(unittest.TestCase):
                 (top_panel.save_button, 0, 0),
                 (top_panel.open_button, 0, radius_i),
                 (top_panel.index_button, radius_i, 0),
-                (top_panel.matlab_button, radius_i, radius_i)):
+                (top_panel.matlab_button, 0, radius_i),
+                (top_panel.information_button, radius_i, radius_i)):
             with self.subTest(button=button.accessibleName()):
                 self.assertEqual(corner_width(button), left_i)
                 self.assertEqual(corner_width(button, True), right_i)
@@ -398,14 +401,14 @@ class MainWindowTest(unittest.TestCase):
         Inputs: none.
         Outputs: none.
         """
-        import main
+        import app
         from model.session import Session
         session = Session(output_folder_path_str=os.path.dirname(
             os.path.abspath(__file__)))
         self.controller.change_session(session)
         self.assertTrue(self.window.close())
         self.controller.view.ask_unsaved_changes.assert_not_called()
-        controller = main.App().session_controller
+        controller = app.App().session_controller
         controller.view = mock.Mock()
         controller.view.ask_last_session.return_value = True
         controller.reopen_last_session()

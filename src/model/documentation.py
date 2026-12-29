@@ -18,8 +18,8 @@ from model.files import FileProblem, reason_of
 from model.mat_cells import cell_rows
 from model.numbers import number_text
 from model.result_cases import (
-    ResultCase, case_name, dict_of, find_kpi_files, find_missing_kpis,
-    folder_prefixes, read_case, read_plot)
+    ResultCase, case_name, count_kpi_models, dict_of, find_kpi_files,
+    find_missing_kpis, folder_prefixes, read_case, read_plot)
 from model.result_files import MONTH_TUPLE, date_of
 from model.session import PDF_FORMAT_STR, DocumentationChoice
 from model.siso_matrix import (
@@ -59,6 +59,10 @@ class DocumentationState:
         done_i, total_i: the cases already documented and all of them.
         case_str: the name of the running case, or "".
         created_tuple: the paths of the files of the last generation.
+        done_model_i, total_model_i: the linear models of the cases of
+            done_i and of total_i (LLFR-00711).
+        is_part_b: True in a full run, which has a progress window of its
+            own (LLFR-00710).
     """
 
     can_start_b: bool
@@ -67,6 +71,9 @@ class DocumentationState:
     total_i: int = 0
     case_str: str = ""
     created_tuple: tuple = ()
+    done_model_i: int = 0
+    total_model_i: int = 0
+    is_part_b: bool = False
 
 
 class DocumentationRun:
@@ -78,6 +85,8 @@ class DocumentationRun:
 
     Attributes:
         name_list: the names of the cases, known after the first step.
+        model_count_list: how many linear models each of them has, or 0
+            when its file is damaged (LLFR-00711).
         done_i: how many of them are ready.
         file_dict: the content of each file to write, by its path. It is
             complete after the last step (LLFR-00474).
@@ -101,6 +110,7 @@ class DocumentationRun:
         self.choice = choice
         self.date_str = date_str
         self.name_list = []
+        self.model_count_list = []
         # What comes before the name of each case (LLFR-00517).
         self.prefix_dict = {}
         self.done_i = 0
@@ -152,6 +162,8 @@ class DocumentationRun:
         self.leave_out(missing_dict)
         self.name_list = [self.prefix_dict[path_str] + case_name(path_str)
                           for path_str in path_list]
+        self.model_count_list = [count_kpi_models(path_str)
+                                 for path_str in path_list]
         yield True
         for path_str in path_list:
             try:

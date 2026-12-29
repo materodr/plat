@@ -31,8 +31,8 @@ class ExecutePanelTest(unittest.TestCase):
         Outputs: none.
         """
         self.application = get_qt_application()
-        import main
-        self.app = main.App()
+        import app
+        self.app = app.App()
         self.window = self.app.main_window
         self.panel = self.window.execute_panel
         self.session_controller = self.app.session_controller
@@ -129,7 +129,7 @@ class ExecutePanelTest(unittest.TestCase):
         self.assertEqual(y_list, sorted(y_list))
         for box, word_str in zip(box_list, ("PNG", "data", "Reuse")):
             self.assertIn(word_str, box.text())
-            self.assertFalse(box.isChecked())
+            self.assertEqual(box.isChecked(), word_str == "PNG")
         self.assertEqual(len(box_list), 3)
         left_i = panel.title_label.x()
         for widget in (panel.folder_button, *box_list):
@@ -157,10 +157,11 @@ class ExecutePanelTest(unittest.TestCase):
         for box in self.panel.option_box_dict.values():
             box.click()
         self.assertEqual(self.session_controller.session.options,
-                         ExecutionOptions(True, True))
+                         ExecutionOptions(False, True))
         self.session_controller.change_session(Session())
-        self.assertFalse(any(box.isChecked() for box
-                             in self.panel.option_box_dict.values()))
+        self.assertEqual([box.isChecked() for box
+                          in self.panel.option_box_dict.values()],
+                         [True, False])
 
     @covers("LLFR-00510", "LLFR-00512", "LLFR-00265", "LLFR-00269",
             "LLFR-00270", "LLFR-00684", "LLFR-00685")
@@ -724,7 +725,8 @@ class ExecutePanelTest(unittest.TestCase):
         return controller.view.progress_window
 
     @covers("LLFR-00336", "LLFR-00337", "LLFR-00338", "LLFR-00340",
-            "LLFR-00341", "LLFR-00423", "LLFR-00653", "LLFR-00654")
+            "LLFR-00341", "LLFR-00423", "LLFR-00653", "LLFR-00654",
+            "LLFR-00714", "LLFR-00715")
     def test_the_progress_window(self) -> None:
         """The models of a case count at its end, once for each manager.
 
@@ -743,8 +745,11 @@ class ExecutePanelTest(unittest.TestCase):
         self.assertEqual((window.matrix_bar.value(),
                           window.matrix_bar.maximum()), (20, 60))
         self.assertEqual(window.case_label.full_text_str,
-                         "Case 2 of 3, 10 linear models: "
+                         "Case 2 of 3, 10 linear models")
+        self.assertEqual(window.name_label.full_text_str,
                          "a+b, EnvFilter_b, flap10")
+        # LLFR-00714: a third of the main window at its start.
+        self.assertEqual(window.width(), theme.WINDOW_WIDTH_I // 3)
         self.assertLess(window.matrix_bar.y(), window.analysis_bar.y())
         # LLFR-00654: 20 of 60 in both stages.
         self.assertEqual(window.percentage_label.text(), "33%")
@@ -899,6 +904,25 @@ class ExecutePanelTest(unittest.TestCase):
         self.assertIs(self.controller.view.progress_window, window)
         self.assertEqual(window.time_label.text(), "Time: 1:15")
         self.assertFalse(window.continue_button.isEnabled())
+
+    @covers("LLFR-00343", "LLFR-00710")
+    def test_the_progress_window_after_a_full_run(self) -> None:
+        """It comes back for the next execution of the panel.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.running_window().pause_button.click()
+        view, session = self.controller.view, self.controller.session()
+        running_state = dataclasses.replace(
+            self.controller.state(), is_running_b=True, is_paused_b=False)
+        view.show_execution(session, dataclasses.replace(
+            running_state, is_part_b=True))
+        self.assertIsNone(view.progress_window)
+        view.show_execution(session, dataclasses.replace(
+            running_state, is_running_b=False))
+        view.show_execution(session, running_state)
+        self.assertTrue(view.progress_window.isVisible())
 
     @covers("LLFR-00342", "LLFR-00343", "LLFR-00344")
     def test_the_end_of_the_progress_window(self) -> None:

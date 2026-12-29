@@ -32,6 +32,7 @@ class IconButton(QPushButton):
         super().__init__(QIcon(IconEngine(icon_name_str)), "")
         self.icon_name_str = icon_name_str
         self.window_shown = None
+        self.is_busy_b = False
         self.setObjectName("icon_button")
         self.setAccessibleName(name_str)
         self.show_detail(detail_str)
@@ -57,12 +58,15 @@ class IconButton(QPushButton):
         """Set the tip: the name and a text below it (LLFR-00139).
 
         Inputs:
-            detail_str: what the button does, or why it is disabled.
+            detail_str: what the button does, why it is disabled, or ""
+                when the name already says it.
         Outputs: none.
         """
-        self.setToolTip(
-            f"<p style='white-space: pre'>{self.accessibleName()}<br><span "
-            f"style='color: {theme.HINT_COLOR_STR}'>{detail_str}</span></p>")
+        if detail_str:
+            detail_str = (f"<br><span style='color: {theme.HINT_COLOR_STR}'>"
+                          f"{detail_str}</span>")
+        self.setToolTip("<p style='white-space: pre'>"
+                        f"{self.accessibleName()}{detail_str}</p>")
 
     def set_look(self, property_str: str, is_on_b: bool) -> None:
         """Turn on or off a look of the style sheet.
@@ -135,14 +139,25 @@ class IconButton(QPushButton):
             self.setChecked(event.type() == QEvent.Type.Show)
         return False
 
-    def show_state(self) -> None:
-        """Stay active only while the window is open (LLFR-00141).
+    def show_busy(self, is_busy_b: bool) -> None:
+        """Be active while a long function runs (LLFR-00141).
 
-        Inputs: none.
+        Inputs:
+            is_busy_b: True while it runs.
         Outputs: none.
         """
-        self.setChecked(self.window_shown is not None
-                        and self.window_shown.isVisible())
+        if is_busy_b != self.is_busy_b:
+            self.is_busy_b = is_busy_b
+            self.show_state()
+
+    def show_state(self) -> None:
+        """Stay active while the function runs or the window is open.
+
+        Inputs: none.
+        Outputs: none (LLFR-00141).
+        """
+        self.setChecked(self.is_busy_b or (
+            self.window_shown is not None and self.window_shown.isVisible()))
 
 
 def add_joined_buttons(layout: QHBoxLayout, button_list: list) -> None:

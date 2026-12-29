@@ -25,8 +25,8 @@ class CreationWindowTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root_str = folder.name
         self.application = get_qt_application()
-        import main
-        self.app = main.App()
+        import app
+        self.app = app.App()
         self.app.main_window.show()
         self.addCleanup(self.close_window)
 

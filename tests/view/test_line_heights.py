@@ -26,7 +26,7 @@ class LineHeightTest(unittest.TestCase):
         Outputs: none.
         """
         self.application = get_qt_application()
-        from main import App
+        from app import App
         from view.custom_analysis_window import CustomAnalysisWindow
         from view.definition_window import DefinitionWindow
         from view.envelope_window import EnvelopeWindow
