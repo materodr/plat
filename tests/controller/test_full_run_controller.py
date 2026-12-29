@@ -274,6 +274,39 @@ class FullRunTest(unittest.TestCase):
         self.assertIn(case_text(self.controller.session().case_tuple[0]),
                       text_str)
 
+    @covers("LLFR-00733")
+    def test_another_output_folder_without_a_pause(self) -> None:
+        """An enabled case that was done before is named, without a pause.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        first, second = self.controller.session().case_tuple
+        other_str = os.path.join(self.root_str, "other")
+        os.makedirs(other_str)
+        for disabled_tuple, count_i in (((), 1), ((first,), 0)):
+            self.full_view.show_problem.reset_mock()
+            self.controller.change_cases(())
+            self.controller.change_cases((first,))
+            self.set_folders(self.output_str, "")
+            self.view.ask_old_files.return_value = "keep"
+            self.controller.start_execution()
+            self.finish()
+            self.set_folders(other_str, other_str)
+            self.controller.change_cases((first, second))
+            self.session_controller.change_session(dataclasses.replace(
+                self.controller.session(),
+                disabled_case_tuple=disabled_tuple))
+            self.assertEqual(self.states(), [DONE_STR, WAITING_STR])
+            self.full_run.start()
+            self.finish()
+            self.assertEqual(self.full_view.show_problem.call_count, count_i)
+            if count_i:
+                text_str = self.full_view.show_problem.call_args[0][1]
+                self.assertIn(case_text(first), text_str)
+                self.assertNotIn(case_text(second), text_str)
+                self.assertNotIn("pause", text_str)
+
     @covers("LLFR-00698")
     def test_the_question_about_the_png_files(self) -> None:
         """Cancel starts nothing, and the other two answers start.

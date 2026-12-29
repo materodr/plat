@@ -3831,8 +3831,10 @@ Note: The documentation then shows what the execution created.
 
 *Parent: HLFR-00220*
 
-### LLFR-00733 Output folder changed during a pause
-When the output folder changes during a pause of the full run, the app must name at its end the cases whose results are in another folder.
+### LLFR-00733 Results in another folder
+At the end of the full run, the app must name the enabled cases whose results are in another folder than the output folder.
+
+Note: For example, when the user changes the output folder during a pause.
 
 *Parent: HLFR-00220*
 

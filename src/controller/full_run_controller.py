@@ -196,17 +196,18 @@ class FullRunController:
         """
         folder_str = os.path.abspath(
             self.session_controller.session.output_folder_path_str)
+        execution = self.execution_controller
         name_list = [
-            case_text(case) for case, progress
-            in self.execution_controller.progress_dict.items()
-            if progress.state_str == DONE_STR and any(
+            case_text(case) for case in execution.enabled_list()
+            if execution.progress_dict[case].state_str == DONE_STR and any(
                 os.path.dirname(os.path.dirname(os.path.abspath(path_str)))
-                != folder_str for path_str in progress.matrix_path_tuple)]
+                != folder_str for path_str
+                in execution.progress_dict[case].matrix_path_tuple)]
         if not name_list:
             return "", ""
-        return ("Results in another folder", "The output folder changed "
-                "during the pause. The documentation has only the results "
-                "of the new one, without those of these cases:\n"
+        return ("Results in another folder", "The documentation has only "
+                "the results of the output folder. Those of these cases are "
+                "in another folder:\n"
                 + "\n".join(name_list))
 
     def documentation_ended(self, title_str: str, text_str: str) -> None:
