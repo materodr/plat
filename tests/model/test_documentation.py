@@ -212,7 +212,7 @@ class DocumentationTest(unittest.TestCase):
             [f"Documentation_{end_str}.pdf" for end_str in end_list]
             + [f"SummaryTable_{end_str}.xlsx" for end_str in end_list]))
         self.assertEqual(self.table(run).sheetnames, [
-            "Introduction", "a_Index_1", "a_Index_2"])
+            "Introduction", "Index_1", "Index_2"])
         self.assertEqual(self.names(self.generate(
             format_str=WORD_FORMAT_STR)), sorted(
                 f"Documentation_{end_str}.docx" for end_str in end_list))
@@ -230,7 +230,7 @@ class DocumentationTest(unittest.TestCase):
         # Each plot has its own page, and the first one opens its case.
         outline_list = written_outline(content_bytes)
         self.assertEqual(outline_list, [
-            (0, "Introduction", 1), (0, "a_Index_i", 2), (1, "BL, Bode", 2),
+            (0, "Introduction", 1), (0, "Index_i", 2), (1, "BL, Bode", 2),
             (1, "BL, Nichols", 3), (1, "cmd, Step input", 4)])
         # The reader shows the navigation panel when it opens the file.
         self.assertIn(b"/PageMode /UseOutlines", content_bytes)
@@ -255,7 +255,7 @@ class DocumentationTest(unittest.TestCase):
             [(paragraph.style.name, paragraph.text)
              for paragraph in document.paragraphs
              if paragraph.style.name.startswith("Heading")], [
-                ("Heading 1", "Introduction"), ("Heading 1", "a_Index_i"),
+                ("Heading 1", "Introduction"), ("Heading 1", "Index_i"),
                 ("Heading 2", "BL, Bode"), ("Heading 2", "BL, Nichols"),
                 ("Heading 2", "cmd, Step input")])
         self.assertEqual(len(document.inline_shapes), 3)
@@ -292,11 +292,11 @@ class DocumentationTest(unittest.TestCase):
         write_definition(definition_str, ["Alt", "flap"])
         run = self.generate(creates_tables_b=True,
                             definition_path_str=definition_str)
-        title_tuple, *row_list = self.table(run)["a_Index_i"].values
+        title_tuple, *row_list = self.table(run)["Index_i"].values
         self.assertEqual(title_tuple[:5], (
             "linear model", "Alt", "flap", "BL, gain margin (dB)",
             "BL, gain margin frequency (rad/s)"))
-        self.assertEqual(len(title_tuple), 3 + 5 + 4 + 4)
+        self.assertEqual(len(title_tuple), 3 + 5 + 3 + 4)
         self.assertEqual(len(set(title_tuple)), len(title_tuple))
         self.assertTrue(title_tuple[-1].startswith("cmd, "))
         self.assertEqual([row_tuple[:5] for row_tuple in row_list], [
@@ -318,7 +318,7 @@ class DocumentationTest(unittest.TestCase):
         run = self.generate(creates_tables_b=True,
                             sub_filter_path_str=filter_str)
         self.assertEqual([row_tuple[0] for row_tuple in
-                          self.table(run)["a_Index_i"].values],
+                          self.table(run)["Index_i"].values],
                          ["linear model", "plm_b"])
         self.assertEqual(run.missing_list, [])
         definition_str = os.path.join(self.root_str, "definition.mat")
@@ -366,8 +366,10 @@ class DocumentationTest(unittest.TestCase):
         run = self.generate()
         self.assertEqual(run.name_list, name_list)
         section_list, = run.section_dict.values()
+        # HLFR-00241: only the messages have the manager.
         self.assertEqual([section.title_str for section in section_list],
-                         name_list)
+                         [name_str.replace("a_Index", "Index")
+                          for name_str in name_list])
         self.assertEqual(run.left_out_list, [])
 
     @covers("LLFR-00451")
@@ -423,7 +425,7 @@ class DocumentationTest(unittest.TestCase):
                          ["a_Index_2", "bad"])
         self.assertIn("wasn't found", run.left_out_list[0][1])
         self.assertEqual(self.table(run).sheetnames, [
-            "Introduction", "a_Index_1"])
+            "Introduction", "Index_1"])
 
     @covers("LLFR-00476", "LLFR-00477")
     def test_a_case_with_damaged_contents(self) -> None:
@@ -466,7 +468,7 @@ class DocumentationTest(unittest.TestCase):
                     [name_str for name_str, _ in run.left_out_list],
                     ["a_Index_2"])
                 self.assertEqual(self.table(run).sheetnames,
-                                 ["Introduction", "a_Index_1"])
+                                 ["Introduction", "Index_1"])
                 with open(damaged_str, "wb") as damaged_file:
                     damaged_file.write(good_bytes)
 

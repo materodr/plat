@@ -36,10 +36,18 @@ GROUP_DICT = {"Bode": MARGIN_GROUP_STR, "Nichols": MARGIN_GROUP_STR,
               "Pole-zero map": MAP_GROUP_STR}
 MARGIN_TUPLE = ("gain margin (dB)", "phase margin (deg)")
 DAMPING_STR = "lowest damping"
+OVERSHOOT_STR = "overshoot (%)"
+UNDERSHOOT_STR = "undershoot (%)"
+# HLFR-00238, LLFR-00746: the KPI of the diamonds, and what it says.
+DIAMOND_KPI_STR = "diamond crossing"
+NO_DIAMOND_STR = "none"
+DIAMOND_RESULT_DICT = {NO_DIAMOND_STR: SATISFACTORY_STR,
+                       "acceptable diamond": ACCEPTABLE_STR,
+                       "unacceptable diamond": UNACCEPTABLE_STR}
 # HLFR-00188: the KPIs of each one.
 GROUP_KPI_DICT = {
     MARGIN_GROUP_STR: MARGIN_TUPLE,
-    STEP_GROUP_STR: ("overshoot (%)", "undershoot (%)", "rise time (s)"),
+    STEP_GROUP_STR: (OVERSHOOT_STR, UNDERSHOOT_STR, "rise time (s)"),
     MAP_GROUP_STR: (DAMPING_STR,)}
 # HLFR-00189: those of the "Greater is better" table.
 GREATER_TUPLE = (*MARGIN_TUPLE, DAMPING_STR)
@@ -148,6 +156,22 @@ def analysis_criteria(criterion_tuple: tuple,
             and not criterion.is_skipped_b}
 
 
+def diamond_sizes(criterion_dict: dict) -> tuple:
+    """Give the two diamonds of the criteria (HLFR-00233, LLFR-00737).
+
+    Inputs:
+        criterion_dict: what analysis_criteria gave.
+    Outputs: tuples (gain margin, phase margin) of the orange and of the
+        red one, or () without the criteria of both margins (LLFR-00377).
+    """
+    criterion_list = [criterion_dict.get(kpi_str)
+                      for kpi_str in MARGIN_TUPLE]
+    if None in criterion_list:
+        return ()
+    return (tuple(criterion.satisfactory_f for criterion in criterion_list),
+            tuple(criterion.unacceptable_f for criterion in criterion_list))
+
+
 def classify_kpis(criterion_dict: dict, kpi_list: list,
                   is_unstable_b: bool) -> dict:
     """Find the results of a linear model in an analysis (HLFR-00193).
@@ -159,9 +183,15 @@ def classify_kpis(criterion_dict: dict, kpi_list: list,
     Outputs: the result of each KPI with criteria, by its name. A KPI
         that the list lacks has none (LLFR-00631).
     """
-    return {row[0]: criterion_dict[row[0]].classify(
+    result_dict = {row[0]: criterion_dict[row[0]].classify(
         float(row[1]), is_unstable_b)
         for row in kpi_list if row[0] in criterion_dict}
+    if diamond_sizes(criterion_dict):
+        # HLFR-00239: its text already says the result.
+        result_dict.update(
+            (row[0], DIAMOND_RESULT_DICT[row[1]]) for row in kpi_list
+            if row[0] == DIAMOND_KPI_STR and row[1] in DIAMOND_RESULT_DICT)
+    return result_dict
 
 
 def worst_result(result_list: list) -> str:

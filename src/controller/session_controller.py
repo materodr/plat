@@ -11,7 +11,7 @@ import os
 from model.files import FileProblem, reason_of
 from model.filtering import FilterData, load_choice
 from model.session import (
-    Session, missing_paths, with_new_paths, with_one_manager)
+    Session, files_in_use, missing_paths, with_new_paths, with_one_manager)
 from model.session_file import (
     has_removed_analysis, read_last_session, read_session,
     write_last_session, write_session)
@@ -32,6 +32,8 @@ class SessionController:
             ask_session_to_open() -> the path chosen, or "";
             ask_moved_path(path_str, kind_str) -> the new path, or "";
             ask_last_session(path_str) -> True to reopen the last session;
+            ask_file_in_use(kind_str, file_list) -> the path chosen, or "";
+            remember_session(path_str) -> none;
             show_file_problem(path_str, reason_str) and
             show_problem(title_str, text_str) -> none.
         last_path_str: the path of the file of the automatic save, or ""
@@ -78,6 +80,27 @@ class SessionController:
         self.saved_batch_tuple = ((), ())
         self.session_listener_list = []
         self.replaced_count_i = 0
+
+    def open_file_in_use(self, kind_str: str, open_window,
+                         open_path) -> None:
+        """Open a window with the file that the panels use (HLFR-00242).
+
+        Inputs:
+            kind_str: see files_in_use.
+            open_window: a function without inputs that opens it empty.
+            open_path: a function that opens it with the file of a path.
+        Outputs: none. A cancelled question opens nothing (LLFR-00757).
+        """
+        file_list = files_in_use(self.session, kind_str)
+        if not file_list:
+            open_window()
+            return
+        path_str = file_list[0][1]
+        if len(file_list) > 1:
+            # HLFR-00243: only the user knows which one.
+            path_str = self.view.ask_file_in_use(kind_str, file_list)
+        if path_str:
+            open_path(path_str)
 
     def change_session(self, session: Session,
                        filter_data: FilterData = None) -> None:
@@ -148,8 +171,26 @@ class SessionController:
         if not self.may_leave_session():
             return
         path_str = self.view.ask_session_to_open()
-        if not path_str:
-            return
+        if path_str:
+            self.read_session_file(path_str)
+
+    def open_path(self, path_str: str) -> None:
+        """Open one of the recent sessions (LLFR-00767).
+
+        Inputs:
+            path_str: the path of its file.
+        Outputs: none. Nothing changes in the cases of open_session.
+        """
+        if self.may_leave_session():
+            self.read_session_file(path_str)
+
+    def read_session_file(self, path_str: str) -> None:
+        """Use the session of a file (LLFR-00008, LLFR-00231).
+
+        Inputs:
+            path_str: the path of the file.
+        Outputs: none. A file that can't be read changes nothing.
+        """
         try:
             saved_session = read_session(path_str)
         except (OSError, FileProblem) as error:
@@ -295,6 +336,9 @@ class SessionController:
         """
         self.reference_session = reference_session
         self.session_path_str = path_str
+        if path_str:
+            # LLFR-00761: it was opened, reopened or saved.
+            self.view.remember_session(path_str)
         # LLFR-00012, LLFR-00226, LLFR-00591: a session file also saves the
         # sets and the execution batch.
         self.saved_set_tuple = reference_session.filter_set_tuple

@@ -30,7 +30,8 @@ class SessionControllerTest(unittest.TestCase):
         self.view = mock.Mock(spec=[
             "ask_unsaved_changes", "ask_session_to_save",
             "ask_session_to_open", "ask_moved_path", "show_file_problem",
-            "show_problem", "ask_last_session"])
+            "show_problem", "ask_last_session",
+            "remember_session"])
         self.controller = SessionController(self.view)
         self.last_path_str = os.path.join(folder.name, "data", "last.json")
         choice = FilterChoice(folder_path_str=folder.name)

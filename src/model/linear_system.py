@@ -620,6 +620,9 @@ def enters_diamond(response: FrequencyResponse, gain_db: float,
             corners of the diamond.
     Outputs: True when a point is strictly inside.
     """
+    if gain_db <= 0 or phase_deg <= 0:
+        # A margin of zero leaves no inside.
+        return False
     distance_array = (
         np.abs(response.gain_array) / gain_db
         + np.abs(phase_distance(response.phase_array)) / phase_deg)

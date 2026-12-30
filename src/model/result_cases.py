@@ -12,17 +12,20 @@ import scipy
 
 from model.analysis import ANALYSIS_NAME_TUPLE, AnalysisDefinition
 from model.analysis_manager import (
-    CUSTOM_COLUMNS_STR, CUSTOM_TITLE_TUPLE, KPI_MATRIX_NAME_STR,
-    PLOT_FILES_STR, column_title, information_matrices, plot_name)
+    CUSTOM_COLUMNS_STR, CUSTOM_TITLE_TUPLE, DIAMOND_MATRIX_STR,
+    KPI_MATRIX_NAME_STR, PLOT_FILES_STR, column_title,
+    information_matrices, plot_name)
 from model.custom_analysis import definition_of_row
 from model.files import FileProblem
 from model.mat_cells import cell_rows, read_mat_file
 from model.model_index import SUBINDEX_NAME_STR
 from model.result_files import (
     KPI_PREFIX_STR, MATRIX_PREFIX_STR, date_of, without_date)
+from model.session import FilterChoice
 from model.siso_matrix import (
-    INFORMATION_NAME_STR, MANAGER_INFORMATION_STR, MANAGER_ROW_STR,
-    MATRIX_ROW_STR, base_name)
+    CONFIGURATION_ROW_STR, FOLDER_ROW_STR, INFORMATION_NAME_STR,
+    MANAGER_INFORMATION_STR, MANAGER_ROW_STR, MATRIX_ROW_STR, base_name,
+    choice_names)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -42,6 +45,9 @@ class ResultCase:
             custom analyses, by the titles of their columns.
         plot_dict: the names of its PNG files, by the titles of their
             columns, or None in a file that doesn't say (LLFR-00686).
+        section_str: the title of its section and of its tab (HLFR-00241).
+        diamond_tuple: the titles of the columns with the diamonds of the
+            criteria (LLFR-00749).
     """
 
     name_str: str
@@ -54,6 +60,8 @@ class ResultCase:
     subindex_list: list
     custom_dict: dict = dataclasses.field(default_factory=dict)
     plot_dict: dict = None
+    section_str: str = ""
+    diamond_tuple: tuple = ()
 
     def split_title(self, title) -> tuple:
         """Find what a column of KPIs is about (LLFR-00558).
@@ -247,6 +255,25 @@ def case_name(kpi_path_str: str, manager_path_str: str = "") -> str:
     return name_str
 
 
+def section_name(name_str: str, information_dict: dict) -> str:
+    """Name a case without its manager (HLFR-00241, LLFR-00458).
+
+    Inputs:
+        name_str: the whole name of the case.
+        information_dict: the information of its SISO matrix.
+    Outputs: the names of its envelope filter and of its configuration,
+        with the number of the subfolder, or those of LLFR-00750. A name
+        that doesn't have them stays whole.
+    """
+    text_list = [value if isinstance(value, str) else "" for value in map(
+        information_dict.get, (FOLDER_ROW_STR, "index", "envelope filter",
+                               CONFIGURATION_ROW_STR))]
+    end_str = "_".join(choice_names(FilterChoice(
+        *text_list[:3], tuple(filter(None, text_list[3].split(", "))))))
+    place_i = name_str.rfind(f"_{end_str}")
+    return name_str[place_i + 1:]
+
+
 def read_case(kpi_path_str: str, prefix_str: str = "") -> ResultCase:
     """Read the results of a case (HLFR-00149).
 
@@ -258,7 +285,8 @@ def read_case(kpi_path_str: str, prefix_str: str = "") -> ResultCase:
     """
     content_dict = read_mat_file(kpi_path_str, [
         KPI_MATRIX_NAME_STR, SUBINDEX_NAME_STR, INFORMATION_NAME_STR,
-        MANAGER_INFORMATION_STR, CUSTOM_COLUMNS_STR, PLOT_FILES_STR])
+        MANAGER_INFORMATION_STR, CUSTOM_COLUMNS_STR, PLOT_FILES_STR,
+        DIAMOND_MATRIX_STR])
     kpi_array = content_dict.get(KPI_MATRIX_NAME_STR)
     kpi_list = cell_rows(kpi_array)
     if len(kpi_list) < 2 or len(kpi_list[0]) < 2:
@@ -287,8 +315,9 @@ def read_case(kpi_path_str: str, prefix_str: str = "") -> ResultCase:
             for row in manager_list):
         raise FileProblem("The information of its analysis model manager "
                           "is damaged.")
+    name_str = case_name(kpi_path_str, manager_path_str)
     return ResultCase(
-        prefix_str + case_name(kpi_path_str, manager_path_str), kpi_path_str,
+        prefix_str + name_str, kpi_path_str,
         matrix_path_str, manager_path_str,
         tuple(map(tuple, information_list)),
         tuple(map(tuple, manager_list)), kpi_array,
@@ -296,7 +325,10 @@ def read_case(kpi_path_str: str, prefix_str: str = "") -> ResultCase:
         read_custom_columns(content_dict.get(CUSTOM_COLUMNS_STR)),
         # The first row has the titles.
         dict_of(cell_rows(content_dict[PLOT_FILES_STR])[1:])
-        if PLOT_FILES_STR in content_dict else None)
+        if PLOT_FILES_STR in content_dict else None,
+        prefix_str + section_name(name_str, dict_of(information_list)),
+        tuple(row[0] for row in cell_rows(
+            content_dict.get(DIAMOND_MATRIX_STR))[1:]))
 
 
 def read_plot(case: ResultCase, title_str: str) -> bytes:

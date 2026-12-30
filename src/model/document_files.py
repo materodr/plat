@@ -13,10 +13,12 @@ import xml.sax.saxutils
 import docx
 import matplotlib
 from docx.enum.section import WD_ORIENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Mm, Pt
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
@@ -30,11 +32,19 @@ FONT_FILE_DICT = {"PlatSans": "DejaVuSans.ttf",
                   "PlatSans-Bold": "DejaVuSans-Bold.ttf"}
 # Sizes in points: the page, the width of the names and the plots.
 MARGIN_PT_F = 36.0
+# LLFR-00752: small, so that the plots can be high. The text of the footer
+# is below the second one.
+TOP_MARGIN_PT_F = 18.0
+BOTTOM_MARGIN_PT_F = 27.0
+FOOTER_PT_F = 18.0
+TITLE_SPACE_PT_F = 10.0
 NAME_WIDTH_PT_F = 190.0
-PLOT_HEIGHT_PT_F = 430.0
-PLOT_RATIO_F = 4 / 3
-WORD_PLOT_HEIGHT_MM_F = 140.0
-WORD_MARGIN_MM_F = 15.0
+# HLFR-00231, LLFR-00744: the width and the height of a plot, as shares of
+# the width of the page.
+PLOT_SHARE_TUPLE = (0.9, 0.9 / 1.54)
+WORD_PAGE_TUPLE = (297.0, 210.0)
+WORD_MARGIN_MM_F = 14.0
+WORD_HEIGHT_MARGIN_MM_F = 8.0
 # The columns of names and of texts, in millimeters.
 WORD_WIDTH_TUPLE = (65, 200)
 
@@ -66,6 +76,22 @@ def register_fonts() -> None:
     for name_str, file_str in FONT_FILE_DICT.items():
         pdfmetrics.registerFont(TTFont(name_str, os.path.join(
             matplotlib.get_data_path(), "fonts", "ttf", file_str)))
+
+
+def plot_size(content_bytes: bytes, page_width_f: float) -> tuple:
+    """Find the size of a plot in a page (HLFR-00231, LLFR-00745).
+
+    Inputs:
+        content_bytes: the content of its PNG file.
+        page_width_f: the width of the page, in any unit.
+    Outputs: its width and its height, in the same unit. A file with
+        another shape is made smaller to fit in the same space.
+    """
+    width_f, height_f = (share_f * page_width_f
+                         for share_f in PLOT_SHARE_TUPLE)
+    pixel_tuple = ImageReader(io.BytesIO(content_bytes)).getSize()
+    scale_f = min(width_f / pixel_tuple[0], height_f / pixel_tuple[1])
+    return pixel_tuple[0] * scale_f, pixel_tuple[1] * scale_f
 
 
 def pdf_bytes(content: DocumentContent) -> bytes:
@@ -136,13 +162,13 @@ def pdf_bytes(content: DocumentContent) -> bytes:
         outline_list = [(0, section.title_str)]
         for plot in section.plot_tuple:
             outline_list.append((1, plot.title_str))
-            image = Image(io.BytesIO(plot.content_bytes),
-                          PLOT_HEIGHT_PT_F * PLOT_RATIO_F, PLOT_HEIGHT_PT_F)
+            image = Image(io.BytesIO(plot.content_bytes), *plot_size(
+                plot.content_bytes, landscape(A4)[0]))
             story_list += [
                 PageBreak(),
                 paragraph(section.title_str, section_style, *outline_list),
                 paragraph(plot.title_str, ParagraphStyle(
-                    "plot", name_style, spaceAfter=6)),
+                    "plot", name_style, spaceAfter=TITLE_SPACE_PT_F)),
                 image]
             outline_list = []
 
@@ -156,16 +182,16 @@ def pdf_bytes(content: DocumentContent) -> bytes:
         """
         canvas.setFont(regular_str, 7)
         canvas.setFillColor(colors.grey)
-        canvas.drawString(MARGIN_PT_F, MARGIN_PT_F / 2, content.title_str)
-        canvas.drawRightString(landscape(A4)[0] - MARGIN_PT_F,
-                               MARGIN_PT_F / 2, str(document.page))
+        canvas.drawString(MARGIN_PT_F, FOOTER_PT_F, content.title_str)
+        canvas.drawRightString(landscape(A4)[0] - MARGIN_PT_F, FOOTER_PT_F,
+                               str(document.page))
 
     buffer = io.BytesIO()
     document = OutlinedDocument(
         buffer, pagesize=landscape(A4), leftMargin=MARGIN_PT_F,
-        rightMargin=MARGIN_PT_F, topMargin=MARGIN_PT_F,
-        bottomMargin=MARGIN_PT_F, title=content.title_str, author="plat",
-        pageCompression=1)
+        rightMargin=MARGIN_PT_F, topMargin=TOP_MARGIN_PT_F,
+        bottomMargin=BOTTOM_MARGIN_PT_F, title=content.title_str,
+        author="plat", pageCompression=1)
     document.build(story_list, onFirstPage=lambda canvas, page: (
         canvas.showOutline(), draw_footer(canvas, page)),
         onLaterPages=draw_footer)
@@ -185,10 +211,15 @@ def word_bytes(content: DocumentContent) -> bytes:
     document.core_properties.author = "plat"
     page = document.sections[0]
     page.orientation = WD_ORIENT.LANDSCAPE
-    page.page_width, page.page_height = Mm(297), Mm(210)
-    for side_str in ("left_margin", "right_margin", "top_margin",
-                     "bottom_margin"):
-        setattr(page, side_str, Mm(WORD_MARGIN_MM_F))
+    page.page_width, page.page_height = map(Mm, WORD_PAGE_TUPLE)
+    page.left_margin = page.right_margin = Mm(WORD_MARGIN_MM_F)
+    page.top_margin = page.bottom_margin = Mm(WORD_HEIGHT_MARGIN_MM_F)
+    for level_i, before_i, after_i in ((1, 0, 2), (2, 2, 8)):
+        # LLFR-00752: the two titles and the plot share a page.
+        title_format = document.styles[f"Heading {level_i}"].paragraph_format
+        title_format.space_before = Pt(before_i)
+        title_format.space_after = Pt(after_i)
+        title_format.line_spacing = 1.0
     document.styles["Normal"].font.size = Pt(10)
 
     def add_details(detail_tuple: tuple) -> None:
@@ -243,8 +274,14 @@ def word_bytes(content: DocumentContent) -> bytes:
         heading.paragraph_format.page_break_before = True
         for plot in section.plot_tuple:
             document.add_heading(plot.title_str, 2)
-            document.add_picture(io.BytesIO(plot.content_bytes),
-                                 height=Mm(WORD_PLOT_HEIGHT_MM_F))
+            document.add_picture(
+                io.BytesIO(plot.content_bytes),
+                *map(Mm, plot_size(plot.content_bytes, WORD_PAGE_TUPLE[0])))
+            # The plot and its titles fill almost the whole page.
+            plot_format = document.paragraphs[-1].paragraph_format
+            plot_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            plot_format.line_spacing = 1.0
+            plot_format.space_after = Pt(0)
     buffer = io.BytesIO()
     document.save(buffer)
     return buffer.getvalue()
