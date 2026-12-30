@@ -184,7 +184,7 @@ class CaseImagesTest(unittest.TestCase):
                          [0, 1, 2])
 
     @covers("HLFR-00265", "LLFR-00858", "LLFR-00859", "LLFR-00860",
-            "LLFR-00861", "LLFR-00862")
+            "LLFR-00861", "LLFR-00862", "LLFR-00865")
     def test_the_tab_of_the_images(self) -> None:
         """The name of the case is above its images, side by side.
 

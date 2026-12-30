@@ -209,7 +209,7 @@ def write_images(sheet, content: DocumentContent) -> None:
     section_list = [section for section in content.section_tuple
                     if section.image_tuple]
     if not section_list:
-        # LLFR-00860: the tab isn't left empty.
+        # LLFR-00865: the tab isn't left empty.
         write_text(sheet["A1"], NO_IMAGES_STR)
     for section_i, section in enumerate(section_list):
         row_i = 1 + 4 * section_i

@@ -193,6 +193,101 @@ class FigureFileTest(unittest.TestCase):
         self.assertEqual(plain_math(r"\nothing"), r"\nothing")
 
 
+def figure_with(node_dict: dict, legend_str: str = "") -> bytes:
+    """Make a figure of the earlier format with one object.
+
+    Inputs:
+        node_dict: the object.
+        legend_str: the name in its legend, or "" for no legend.
+    Outputs: the content of its file.
+    """
+    axes_dict = old_node("axes", {
+        "XLim": [[0.0, 10.0]], "YLim": [[0.0, 10.0]]}, [node_dict],
+        [0, 0, 0, 0])
+    child_list = [axes_dict]
+    if legend_str:
+        child_list.insert(0, old_node(
+            "axes", {"Tag": "legend", "String": legend_str}, [],
+            [0, 0, 0, 0]))
+    buffer = io.BytesIO()
+    scipy.io.savemat(buffer, {"hgS_070000": old_node(
+        "figure", {"Position": [[0.0, 0.0, 560.0, 420.0]]}, child_list,
+        [])})
+    return buffer.getvalue()
+
+
+def contour_node(**property_dict) -> dict:
+    """Make a filled contour of the earlier format.
+
+    Inputs:
+        property_dict: the properties that change.
+    Outputs: the object.
+    """
+    return old_node("specgraph.contourgroup", {
+        "XData": [[1.0, 2.0, 3.0, 4.0]], "YData": [[1.0, 2.0, 3.0]],
+        "ZData": np.arange(12.0).reshape(3, 4), "LevelList": [[2.0, 5.0]],
+        "Fill": "on", **property_dict}, [], [])
+
+
+class OddFigureTest(unittest.TestCase):
+    """Draw the objects that matplotlib treats in another way."""
+
+    @covers("LLFR-00831")
+    def test_a_scatter_plot_in_the_legend(self) -> None:
+        """The legend takes the points, with one or several colors.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for color_dict in ({}, {"CData": [[1.0], [2.0]]}):
+            with self.subTest(color_dict):
+                figure = read_figure(figure_with(old_node(
+                    "specgraph.scattergroup", {
+                        "XData": [[1.0, 2.0]], "YData": [[1.0, 2.0]],
+                        "DisplayName": "pts", **color_dict}, [], []), "pts"))
+                self.assertIsNotNone(figure.legend)
+                self.assertEqual(draw_figure(figure, [])[1], [])
+
+    @covers("LLFR-00831")
+    def test_a_filled_contour_without_lines(self) -> None:
+        """Its areas are drawn, also with numbers and a legend.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for property_dict in (
+                {"LineStyle": "none"}, {"LineColor": "none"},
+                {"LineStyle": "none", "ShowText": "on"},
+                {"LineStyle": "none", "DisplayName": "level"},
+                {"LevelList": [[50.0]], "DisplayName": "level"}):
+            with self.subTest(property_dict):
+                figure = read_figure(figure_with(
+                    contour_node(**property_dict), "level"))
+                self.assertEqual(draw_figure(figure, [])[1], [])
+
+    @covers("LLFR-00832")
+    def test_an_object_with_values_that_do_not_fit(self) -> None:
+        """It is named as not drawn, and the rest is drawn.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        figure = read_figure(figure_with(contour_node(XData=[[1.0, 2.0]])))
+        self.assertEqual(draw_figure(figure, [])[1], ["contourgroup"])
+
+    @covers("LLFR-00840")
+    def test_a_figure_that_can_not_be_drawn(self) -> None:
+        """An error of matplotlib becomes the reason of a message.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        with mock.patch("model.figure_drawing.FigureDrawing.draw_axes",
+                        side_effect=ValueError("odd")), \
+                self.assertRaisesRegex(FileProblem, "can't draw.*odd"):
+            read_image(figure_path("env_eas_alt"))
+
+
 class EnvelopeImageTest(unittest.TestCase):
     """Preview images and keep them in the filter file."""
 

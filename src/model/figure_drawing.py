@@ -11,6 +11,7 @@ import numpy as np
 
 from model.analysis_plots import STYLE_DICT, STYLE_LOCK
 from model.figure_file import EnvelopeFigure, FigureNode, texts_of
+from model.files import FileProblem
 
 WIDTH_IN_F = 8.0
 RESOLUTION_I = 160
@@ -70,7 +71,22 @@ def draw_figure(figure: EnvelopeFigure, point_list: list,
         shape_f: the height of the picture as a share of its width, or
             None for that of the figure.
     Outputs: a tuple (the bytes of a PNG file, the names of the kinds of
-        objects that it couldn't draw, LLFR-00832).
+        objects that it couldn't draw, LLFR-00832). Raises FileProblem
+        when the figure can't be drawn (LLFR-00840).
+    """
+    try:
+        return picture_of(figure, point_list, shape_f)
+    except Exception as error:  # matplotlib refuses odd values in many ways
+        raise FileProblem(f"plat can't draw this figure: {error}") from error
+
+
+def picture_of(figure: EnvelopeFigure, point_list: list,
+               shape_f: float) -> tuple:
+    """Draw a figure, with the errors of matplotlib (LLFR-00831).
+
+    Inputs:
+        figure, point_list, shape_f: see draw_figure.
+    Outputs: that of draw_figure.
     """
     import matplotlib
     from matplotlib.backends.backend_agg import FigureCanvasAgg
@@ -177,7 +193,10 @@ class FigureDrawing:
             return
         drawn = None
         if node.kind_str in draw_dict:
-            drawn = draw_dict[node.kind_str](node)
+            try:
+                drawn = draw_dict[node.kind_str](node)
+            except Exception:  # its values don't fit together
+                drawn = None
         if drawn is None:
             self.missing_set.add(node.kind_str)
         elif node.text("DisplayName"):
@@ -372,25 +391,29 @@ class FigureDrawing:
         if x_array.shape != z_array.shape:
             x_array, y_array = x_array.ravel(), y_array.ravel()
         value_tuple = (x_array, y_array, z_array)
-        if node.is_on("Fill", False):
+        is_filled_b = node.is_on("Fill", False)
+        if is_filled_b:
             top_f = max(float(np.nanmax(z_array)), float(level_array[-1])) + 1
-            self.axes.contourf(
+            areas = self.axes.contourf(
                 *value_tuple, levels=[*level_array, top_f],
                 colors=self.color_map(self.color_scale(level_array)),
                 zorder=self.order_i)
         color = self.color_of(
             node, "LineColor", None, None) or self.color_of(
                 node, "EdgeColor", None, None)
+        has_lines_b = (node.text("LineStyle", "-") != "none"
+                       and color != "none")
+        # Lines without a width still give the places of the numbers.
         lines = self.axes.contour(
             *value_tuple, levels=level_array, zorder=self.order_i,
             colors=(self.color_map(self.color_scale(level_array))
                     if color is None else [color]),
-            linewidths=node.number("LineWidth", LINE_WIDTH_F),
-            linestyles=LINE_STYLE_DICT.get(node.text("LineStyle", "-"),
-                                           "none"))
+            linewidths=(node.number("LineWidth", LINE_WIDTH_F)
+                        if has_lines_b else 0.0),
+            linestyles=LINE_STYLE_DICT.get(node.text("LineStyle", "-"), "-"))
         if node.is_on("ShowText", False):
             self.axes.clabel(lines, colors=TEXT_COLOR_STR, fontsize=9)
-        return lines
+        return areas if is_filled_b and not has_lines_b else lines
 
     def draw_text(self, node: FigureNode):
         """Write a text at its place (LLFR-00831).
@@ -619,13 +642,28 @@ class FigureDrawing:
         if place_str.endswith("outside"):
             outside_dict = {"bbox_to_anchor": (1.01, 1)}
         self.axes.legend(
-            [drawn if not hasattr(drawn, "legend_elements")
-             else drawn.legend_elements()[0][0] for _, drawn in named_list],
+            [legend_mark(drawn) for _, drawn in named_list],
             [plain_math(name_str) for name_str, _ in named_list],
             loc=("upper left" if outside_dict
                  else LEGEND_PLACE_DICT.get(place_str, "best")),
             fontsize=9, fancybox=False, framealpha=1.0,
             edgecolor=TEXT_COLOR_STR, **outside_dict).set_zorder(900)
+
+
+def legend_mark(drawn):
+    """Return what the legend shows for an object (LLFR-00831).
+
+    Inputs:
+        drawn: what was drawn.
+    Outputs: the same or, for a contour, its first line or area.
+    """
+    from matplotlib.contour import ContourSet
+    from matplotlib.lines import Line2D
+
+    if not isinstance(drawn, ContourSet):
+        return drawn
+    mark_list = drawn.legend_elements()[0]
+    return mark_list[0] if mark_list else Line2D([], [])
 
 
 def shown_text(node: FigureNode, name_str: str = "String") -> str:

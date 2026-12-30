@@ -1077,7 +1077,7 @@ Note: The limits of the filter don't matter. The owner decided this on 2026-12-3
 *Parent: HLFR-00261*
 
 ### LLFR-00838 Linear models outside the axes
-The preview must say below each image how many linear models are outside its axes.
+The preview must say below each image how many linear models are outside its axes, when there are any.
 
 Note: They have no point.
 
@@ -4130,7 +4130,7 @@ Note: The preview of the envelope filter window keeps the shape of the figure. T
 *Parent: HLFR-00264, HLFR-00231*
 
 ### LLFR-00846 Title of an envelope image
-The title above an envelope image in a document must have its number, how many linear models it shows, how many are outside its axes and the kinds of objects of LLFR-00832.
+The title above an envelope image in a document must have its number, how many linear models it shows, how many are outside its axes, when there are any, and the kinds of objects of LLFR-00832.
 
 Note: For example, `Envelope image 1: 48 of 48 linear models shown`. The navigation panel has the same title.
 
@@ -4307,12 +4307,12 @@ The tables of the introduction must have a blue header with white bold letters, 
 
 Note: This is the look of the blue table style of Excel that the owner chose on 2026-12-30, with the lines between the columns that they added on the same day.
 
-*Parent: HLFR-00151*
+*Parent: HLFR-00151, HLFR-00266*
 
 ### LLFR-00778 Titles of the columns of the introduction
 The header of the tables of LLFR-00777 must have the titles "Information" and "Value", except as in LLFR-00780.
 
-*Parent: HLFR-00151*
+*Parent: HLFR-00151, HLFR-00266*
 
 ### LLFR-00779 Header on each page
 When a table of LLFR-00777 goes on to another page, its header must be repeated there.
@@ -4324,24 +4324,24 @@ The introduction must show the criteria in the tables "Greater is better" and "L
 
 Note: They look like those of the criteria definition tab, with the name of each analysis above its KPIs. A table without criteria is left out. The owner asked for this on 2026-12-30.
 
-*Parent: HLFR-00200, HLFR-00189*
+*Parent: HLFR-00200, HLFR-00189, HLFR-00266*
 
 ### LLFR-00781 Colors of the tables of the criteria
 The cells of the tables of LLFR-00780 with the values, the NaN and the infinite value must have the light green, yellow or red background of their result.
 
 Note: An acceptable cell without values, because the two values of the KPI are equal, has no color.
 
-*Parent: HLFR-00200, HLFR-00194*
+*Parent: HLFR-00200, HLFR-00194, HLFR-00266*
 
 ### LLFR-00782 Skipped criteria in the tables
 The row of skipped criteria in the tables of LLFR-00780 must have, in place of its values, a text that says that they are skipped.
 
-*Parent: HLFR-00200, HLFR-00204*
+*Parent: HLFR-00200, HLFR-00204, HLFR-00266*
 
 ### LLFR-00786 Note below the tables of the criteria
 Below the last table of LLFR-00780, the introduction must show the note "* No criteria: blue curves on the plots, white background on the summary table."
 
-*Parent: HLFR-00200, HLFR-00232*
+*Parent: HLFR-00200, HLFR-00232, HLFR-00266*
 
 ### LLFR-00787 Header with its first row
 The header of a table of LLFR-00777 must be on the same page as the row below it.
@@ -4451,7 +4451,7 @@ The tab `envelope_images` must come right after that of the introduction.
 *Parent: HLFR-00265*
 
 ### LLFR-00858 Text below an image in the tab
-The tab `envelope_images` must show below each image how many linear models it shows, how many are outside its axes and the kinds of objects of LLFR-00832.
+The tab `envelope_images` must show below each image how many linear models it shows, how many are outside its axes, when there are any, and the kinds of objects of LLFR-00832.
 
 *Parent: HLFR-00265*
 
@@ -4461,7 +4461,12 @@ The tab `envelope_images` must show each image without deforming it, in a space 
 *Parent: HLFR-00265*
 
 ### LLFR-00860 Cases without envelope images
-The tab `envelope_images` must leave out the cases without images, with the text "No case has envelope images." when none has one.
+The tab `envelope_images` must leave out the cases without images.
+
+*Parent: HLFR-00265*
+
+### LLFR-00865 No envelope images
+When no case has envelope images, the tab `envelope_images` must show the text "No case has envelope images."
 
 *Parent: HLFR-00265*
 
