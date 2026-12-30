@@ -23,9 +23,6 @@ ACCEPTABLE_STR = "acceptable"
 UNACCEPTABLE_STR = "unacceptable"
 # HLFR-00195: from the best to the worst.
 RESULT_TUPLE = (SATISFACTORY_STR, ACCEPTABLE_STR, UNACCEPTABLE_STR)
-# HLFR-00194: the words of the introduction.
-COLOR_NAME_DICT = {SATISFACTORY_STR: "green", ACCEPTABLE_STR: "yellow",
-                   UNACCEPTABLE_STR: "red"}
 # HLFR-00192: the analyses that share their criteria have one name here.
 MARGIN_GROUP_STR = "Bode, Nichols"
 STEP_GROUP_STR = "Step input"
@@ -352,28 +349,3 @@ def result_ranges(criterion: Criterion) -> dict:
     if good_str == bad_str:
         range_dict[ACCEPTABLE_STR] = ""
     return range_dict
-
-
-def criterion_text(criterion: Criterion) -> str:
-    """Explain the colors of a KPI (LLFR-00634).
-
-    Inputs:
-        criterion: its criteria.
-    Outputs: a text such as "green: 6 or more; yellow: from 3 to 6; red:
-        less than 3; NaN: red; Inf: green". Skipped criteria only say so
-        (LLFR-00642).
-    """
-    if criterion.is_skipped_b:
-        return "skipped, so it has no color"
-    good_str, bad_str = (limit_text(value_f) for value_f in (
-        criterion.satisfactory_f, criterion.unacceptable_f))
-    if criterion.is_greater_better():
-        text_str = (f"green: {good_str} or more; yellow: from {bad_str} up "
-                    f"to {good_str}; red: less than {bad_str}")
-    else:
-        text_str = (f"green: {good_str} or less; yellow: above {good_str} "
-                    f"up to {bad_str}; red: more than {bad_str}")
-    if good_str == bad_str:
-        text_str = re.sub(" yellow: [^;]*;", "", text_str)
-    return (f"{text_str}; NaN: {COLOR_NAME_DICT[criterion.nan_result_str]}; "
-            f"Inf: {COLOR_NAME_DICT[criterion.infinite_result_str]}")

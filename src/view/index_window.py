@@ -11,7 +11,8 @@ from PyQt6.QtWidgets import (
 
 from model.model_index import INDEX_PREFIX_STR, IndexCreation
 from view import theme
-from view.file_dialogs import MAT_FILTER_STR, FileDialogs
+from view.file_dialogs import (
+    CREATION_FLAGS, MAT_FILTER_STR, FileDialogs)
 from view.last_folders import own_last_folder
 from view.widgets import (
     NOTHING_CHOSEN_STR, ElidedLabel, action_button, titled_label)
@@ -169,7 +170,7 @@ class IndexWindow(QWidget, FileDialogs):
             parent_widget: see the class.
         Outputs: none.
         """
-        QWidget.__init__(self, parent_widget, Qt.WindowType.Window)
+        QWidget.__init__(self, parent_widget, CREATION_FLAGS)
         self.parent_widget = self
         self.controller = None
         self.setObjectName("creation_window")

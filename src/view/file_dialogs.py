@@ -2,7 +2,7 @@
 
 import os
 
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFileDialog, QLabel,
     QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget)
@@ -21,6 +21,7 @@ from view.last_folders import (
 
 MAT_FILTER_STR = "MATLAB data (*.mat)"
 # LLFR-00182, LLFR-00183: only the files that the app names this way.
+FIGURE_FILTER_STR = "MATLAB figures (*.fig)"
 INDEX_FILTER_STR = f"Indexes ({INDEX_PREFIX_STR}*.mat)"
 ENVELOPE_FILTER_STR = f"Envelope filters ({ENVELOPE_PREFIX_STR}*.mat)"
 # LLFR-00193: only MATLAB code can be an analysis model manager.
@@ -44,6 +45,16 @@ MOVED_OPERATION_STR = "Moved files"
 MESSAGE_LINES_I = 12
 # LLFR-00655: when the dialog of the system is surely gone.
 FOCUS_TIME_MS_I = 250
+# LLFR-00850: when its fading has surely ended too.
+FRONT_TIME_MS_I = 700
+# LLFR-00849: without the full screen button, macOS shows the window over a
+# main window in full screen. With it, the window gets a space of its own,
+# which macOS leaves when a dialog closes.
+CREATION_FLAGS = (
+    Qt.WindowType.Window | Qt.WindowType.CustomizeWindowHint
+    | Qt.WindowType.WindowTitleHint | Qt.WindowType.WindowSystemMenuHint
+    | Qt.WindowType.WindowMinMaxButtonsHint
+    | Qt.WindowType.WindowCloseButtonHint)
 
 
 class FileDialogs:
@@ -75,6 +86,7 @@ class FileDialogs:
             self.take_focus()
             # macOS may choose another window until the dialog is gone.
             QTimer.singleShot(FOCUS_TIME_MS_I, self.take_focus)
+            QTimer.singleShot(FRONT_TIME_MS_I, self.come_to_front)
 
     def take_focus(self) -> None:
         """Give the focus to the window while it is open (LLFR-00655).
@@ -82,11 +94,24 @@ class FileDialogs:
         Inputs: none.
         Outputs: none. The window isn't raised: macOS fades its dialogs
             out, and a window that comes over one of them flickers
-            (LLFR-00661). It is over the main window anyway.
+            (LLFR-00661). come_to_front raises it later.
         """
         if (self.isVisible() and not self.isActiveWindow()
                 and QApplication.activeModalWidget() is None):
             self.activateWindow()
+
+    def come_to_front(self) -> None:
+        """Show the window over the main window (LLFR-00850).
+
+        Inputs: none.
+        Outputs: none. A window that is closed, or that has another dialog,
+            stays as it is.
+        """
+        if self.isVisible() and QApplication.activeModalWidget() is None:
+            if self.isMinimized():
+                self.showNormal()
+            self.raise_()
+            self.take_focus()
 
     def ask_unsaved(self, subject_str: str) -> str:
         """Ask what to do with unsaved changes.

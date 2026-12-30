@@ -39,7 +39,8 @@ def write_results(folder_str: str, manager_str: str = "/x/a.m",
                   index_name_str: str = "Index_i.mat",
                   analysis_list: list = None, date_str: str = DATE_STR,
                   manager_row_list: list = None,
-                  saves_plots_b: bool = True) -> str:
+                  saves_plots_b: bool = True,
+                  filter_tuple: tuple = ()) -> str:
     """Write the results of a case as an execution does.
 
     Inputs:
@@ -53,13 +54,17 @@ def write_results(folder_str: str, manager_str: str = "/x/a.m",
         manager_row_list: the information of the manager, or None for
             MANAGER_ROW_LIST; an empty one is left out of the file.
         saves_plots_b: the option of the PNG files.
+        filter_tuple: a tuple (path of the envelope filter, name of the
+            configuration), or () for a case without a filter.
     Outputs: the path of the SISO matrix file.
     """
     os.makedirs(folder_str, exist_ok=True)
     index_str = write_sample_index(
         os.path.join(folder_str, index_name_str),
         {"plm_a.mat": [0.0, 100.0], "plm_b.mat": [10.0, 200.0]})
-    case = Case(FilterChoice("/models", index_str), tuple(
+    case = Case(FilterChoice(
+        "/models", index_str, *(filter_tuple and (
+            filter_tuple[0], (filter_tuple[1],)))), tuple(
         AnalysisElement(manager_str, siso_str, analysis_str)
         for siso_str, analysis_str in analysis_list or (
             ("BL", "Bode"), ("BL", "Nichols"), ("cmd", "Step input"))))

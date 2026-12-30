@@ -9,7 +9,7 @@ from tests.support import covers, get_qt_application, requires_qt
 
 @requires_qt
 class LimitsTableLookTest(unittest.TestCase):
-    """Show one row of limits in the envelope filter creation window."""
+    """Show one row of limits in the envelope filter window."""
 
     def setUp(self) -> None:
         """Open the window with one configuration and one variable.

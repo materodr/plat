@@ -189,7 +189,7 @@ class App:
         show_window(self.index_window)
 
     def open_envelope_window(self) -> None:
-        """Open the envelope filter creation, or bring it to the front.
+        """Open the envelope filter window, or bring it to the front.
 
         Inputs: none.
         Outputs: none (LLFR-00041).

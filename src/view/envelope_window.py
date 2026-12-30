@@ -1,4 +1,4 @@
-"""The envelope filter creation window."""
+"""The envelope filter window."""
 
 import os
 
@@ -15,8 +15,10 @@ from model.numbers import number_text
 from view import theme
 from view.creation_window import (
     CreationWindow, selected_texts, show_texts)
-from view.file_dialogs import ENVELOPE_FILTER_STR, MAT_FILTER_STR
+from view.file_dialogs import (
+    ENVELOPE_FILTER_STR, FIGURE_FILTER_STR, MAT_FILTER_STR)
 from view.icon_button import add_button, small_icon_button
+from view.images_tab import ImagesTab, PreviewDialog
 from view.side_panels import SidePanel
 from view.widgets import action_button, titled_label
 
@@ -25,6 +27,8 @@ ROUNDING_TEXT_STR = ("Values are rounded to three decimals. A limit can be a "
 LIMIT_COLUMN_TUPLE = ("Variable", "Greater than\nor equal to",
                       "Less than\nor equal to", "Filter")
 FILTER_COLUMN_I = 3
+# LLFR-00822: the titles of the tabs, in their order.
+TAB_TITLE_TUPLE = ("Filter creation", "Envelope images")
 
 
 class LimitBox(QLineEdit):
@@ -86,7 +90,7 @@ class CopyDialog(QDialog):
     Inputs:
         target_str: the configuration that receives the limits.
         text_list: the other configurations.
-        parent_widget: the envelope filter creation window.
+        parent_widget: the envelope filter window.
     """
 
     def __init__(self, target_str: str, text_list: list,
@@ -131,6 +135,7 @@ class EnvelopeWindow(CreationWindow):
             selected in configuration_list, and a new one.
         configuration_menu: the drop-down menu of the configurations.
         limits_table: the limits of the configuration of the menu.
+        images_tab: the images of the configurations (HLFR-00257).
     """
 
     def __init__(self, parent_widget: QWidget) -> None:
@@ -141,7 +146,7 @@ class EnvelopeWindow(CreationWindow):
         Outputs: none.
         """
         # LLFR-00041: the title of the window.
-        super().__init__(parent_widget, "Envelope filter creation",
+        super().__init__(parent_widget, "Envelope filter",
                          "envelope filter")
         self.shown_configuration_list = []
         self.resize(theme.ENVELOPE_WINDOW_WIDTH_I,
@@ -152,14 +157,21 @@ class EnvelopeWindow(CreationWindow):
                 selected_texts(self.available_list)))
         self.add_envelope_button = add_button(
             "Add to flight envelope", lambda: self.act(self.add_envelope))
+        creation_page = QWidget()
+        page_layout = QHBoxLayout(creation_page)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.setSpacing(theme.PANEL_SPACING_I)
+        page_layout.addWidget(self.create_variables_panel(
+            [self.add_configuration_button, self.add_envelope_button]), 1)
+        page_layout.addWidget(self.create_configuration_panel(), 1)
+        page_layout.addWidget(self.create_limits_panel(), 2)
+        self.images_tab = ImagesTab(self)
         self.place_parts(
             (lambda: self.controller.new_filter(),
              lambda: self.controller.save_filter(),
              lambda: self.controller.open_filter()),
-            [(self.create_variables_panel([self.add_configuration_button,
-                                           self.add_envelope_button]), 1),
-             (self.create_configuration_panel(), 1),
-             (self.create_limits_panel(), 2)])
+            [(self.create_tabs(list(zip(
+                TAB_TITLE_TUPLE, (creation_page, self.images_tab)))), 1)])
 
     # The parts of the window
 
@@ -385,6 +397,7 @@ class EnvelopeWindow(CreationWindow):
         self.show_breakpoints()
         self.show_menu(controller)
         self.show_limits(controller)
+        self.images_tab.show_images(controller)
 
     def show_breakpoints(self) -> None:
         """Show the breakpoints of the selected variable (LLFR-00051).
@@ -530,6 +543,26 @@ class EnvelopeWindow(CreationWindow):
         """
         return self.ask_open_path("Open envelope filter",
                                   ENVELOPE_FILTER_STR)
+
+    def ask_image(self) -> str:
+        """Ask for the figure of an envelope (LLFR-00828).
+
+        Inputs: none.
+        Outputs: its path, or "" when the user cancels.
+        """
+        return self.ask_open_path("Choose the envelope image",
+                                  FIGURE_FILTER_STR)
+
+    def show_preview(self, title_str: str, preview_list: list) -> None:
+        """Show the images with the linear models (LLFR-00839).
+
+        Inputs:
+            title_str: the title of the window.
+            preview_list: the ImagePreview objects.
+        Outputs: none.
+        """
+        PreviewDialog(title_str, preview_list, self).exec()
+        self.return_focus()
 
     def ask_filter_to_save(self, path_str: str) -> str:
         """Ask for the file in which the filter is saved (LLFR-00080).

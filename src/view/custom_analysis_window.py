@@ -2,8 +2,7 @@
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QHBoxLayout, QStackedWidget, QTabBar, QTableWidgetItem, QVBoxLayout,
-    QWidget)
+    QHBoxLayout, QTableWidgetItem, QWidget)
 
 from model.analysis import CUSTOMIZABLE_TUPLE
 from model.custom_analysis import (
@@ -69,11 +68,11 @@ class CustomAnalysisWindow(CreationWindow):
             (lambda: self.controller.new_file(),
              lambda: self.controller.save_file(),
              lambda: self.controller.open_file()),
-            [(self.create_tabs(), 1)])
+            [(self.create_pages(), 1)])
 
     # The parts of the window
 
-    def create_tabs(self) -> QWidget:
+    def create_pages(self) -> QWidget:
         """Create the two tabs (HLFR-00185, LLFR-00599).
 
         Inputs: none.
@@ -86,24 +85,8 @@ class CustomAnalysisWindow(CreationWindow):
         page_layout.addWidget(self.create_analyses_panel(), 1)
         page_layout.addWidget(self.create_table_panel(), 3)
         self.criteria_tab = CriteriaTab(self)
-        self.tab_bar = QTabBar()
-        self.tab_bar.setExpanding(False)
-        self.tab_bar.setDrawBase(False)
-        self.page_stack = QStackedWidget()
-        for title_str, page in zip(TAB_TITLE_TUPLE,
-                                   (analyses_page, self.criteria_tab)):
-            self.tab_bar.addTab(title_str)
-            self.page_stack.addWidget(page)
-        self.tab_bar.currentChanged.connect(
-            lambda place_i: self.act(self.page_stack.setCurrentIndex,
-                                     place_i))
-        tabs_widget = QWidget()
-        tabs_layout = QVBoxLayout(tabs_widget)
-        tabs_layout.setContentsMargins(0, 0, 0, 0)
-        tabs_layout.setSpacing(theme.PANEL_SPACING_I)
-        tabs_layout.addWidget(self.tab_bar)
-        tabs_layout.addWidget(self.page_stack, 1)
-        return tabs_widget
+        return self.create_tabs(list(zip(
+            TAB_TITLE_TUPLE, (analyses_page, self.criteria_tab))))
 
     def create_analyses_panel(self) -> QWidget:
         """Create the list of the original analyses (LLFR-00534).

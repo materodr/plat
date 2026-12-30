@@ -395,11 +395,12 @@ class CustomFileTest(unittest.TestCase):
         self.assertIn("BL, Poles map up to 0.5, lowest damping", title_list)
         self.assertIn("BL, Bode mid, gain margin (dB)", title_list)
         # The documents have the PNG files of these results.
-        self.assertEqual([plot.title_str for plot in case_plots(result)[0]], [
+        self.assertEqual([plot.title_str for plot in case_plots(result)], [
             "BL, " + name_str for name_str in (
                 "Poles map", "Bode mid", "Poles map up to 0.5",
                 "Pole-zero map all")])
-        self.assertEqual(case_plots(result)[1], 0)
+        self.assertTrue(all(plot.content_bytes
+                            for plot in case_plots(result)))
         # Without the file, the case fails and says why.
         with self.assertRaisesRegex(FileProblem, "AndCriteria_a.mat"):
             element_definitions(case.analysis_tuple)

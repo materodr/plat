@@ -383,6 +383,9 @@ def missing_result_texts(run: DocumentationRun) -> list:
     if run.no_plot_list:
         text_list.append("\n".join([
             "The documents of the managers of these cases weren't created, "
+            "because PNG files are missing:" if run.choice.format_tuple
+            # LLFR-00861: the tab says where each image is missing.
+            else "The summary tables lack envelope images of these cases, "
             "because PNG files are missing:",
             *(f"{name_str}: {missing_i} of {total_i} missing"
               for name_str, missing_i, total_i in run.no_plot_list),
