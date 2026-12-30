@@ -47,7 +47,7 @@ DOCUMENTATION_KEY_STR = "documentation"
 # LLFR-00443: the key of each field of DocumentationChoice.
 DOCUMENTATION_KEY_DICT = {
     "results_folder_path_str": "results_folder",
-    "format_str": "format",
+    "format_tuple": "format",
     "creates_tables_b": "create_summary_tables",
     "sub_filter_path_str": "sub_filter_file",
     "definition_path_str": "summary_table_definition_file",
@@ -342,7 +342,17 @@ def documentation_from_dict(content_dict: dict) -> DocumentationChoice:
     choice = DocumentationChoice(**{
         field_str: value_dict.get(key_str, getattr(empty, field_str))
         for field_str, key_str in DOCUMENTATION_KEY_DICT.items()})
-    if (choice.format_str not in FORMAT_TUPLE or not all(
+    # LLFR-00816: an earlier version saved only one format, as a text.
+    format_list = ([choice.format_tuple]
+                   if isinstance(choice.format_tuple, str)
+                   else choice.format_tuple)
+    if not isinstance(format_list, (list, tuple)) or any(
+            format_str not in FORMAT_TUPLE for format_str in format_list):
+        raise FileProblem("Its choices of the documentation are damaged.")
+    choice = dataclasses.replace(choice, format_tuple=tuple(
+        format_str for format_str in FORMAT_TUPLE
+        if format_str in format_list))
+    if (not all(
             isinstance(value, type(empty_value)) for value, empty_value
             in zip(dataclasses.astuple(choice),
                    dataclasses.astuple(empty)))):

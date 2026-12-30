@@ -396,7 +396,7 @@ class MainWindowTest(unittest.TestCase):
 
     @covers("LLFR-00518", "LLFR-00522")
     def test_closing_saves_the_session(self) -> None:
-        """The next start offers the same session, without a question.
+        """The next start has the same session, without a question.
 
         Inputs: none.
         Outputs: none.
@@ -410,7 +410,6 @@ class MainWindowTest(unittest.TestCase):
         self.controller.view.ask_unsaved_changes.assert_not_called()
         controller = app.App().session_controller
         controller.view = mock.Mock()
-        controller.view.ask_last_session.return_value = True
         controller.reopen_last_session()
         self.assertEqual(controller.session, session)
 
@@ -428,37 +427,6 @@ class SessionDialogsTest(unittest.TestCase):
         self.application = get_qt_application()
         from view.session_dialogs import SessionDialogs
         self.dialogs = SessionDialogs(None)
-
-    @covers("LLFR-00521", "LLFR-00522")
-    def test_the_question_about_the_last_session(self) -> None:
-        """Reopen is the default, and Esc starts an empty session.
-
-        Inputs: none.
-        Outputs: none.
-        """
-        from PyQt6.QtCore import QTimer
-        from PyQt6.QtWidgets import QApplication
-        text_list = []
-
-        def answer(button_i: int) -> None:
-            """Answer the question that is open.
-
-            Inputs:
-                button_i: 0 for the default button, 1 for the Esc key.
-            Outputs: none.
-            """
-            message_box = QApplication.activeModalWidget()
-            text_list.append(message_box.informativeText())
-            if button_i:
-                message_box.reject()
-            else:
-                message_box.defaultButton().click()
-
-        for button_i, path_str in enumerate(("/x/vs.plat", "")):
-            QTimer.singleShot(0, lambda number_i=button_i: answer(number_i))
-            self.assertIs(self.dialogs.ask_last_session(path_str),
-                          button_i == 0)
-        self.assertIn('"vs.plat"', text_list[0])
 
     @covers("LLFR-00011")
     def test_the_answers_to_the_unsaved_changes(self) -> None:

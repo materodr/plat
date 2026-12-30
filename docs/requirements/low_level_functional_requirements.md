@@ -145,6 +145,32 @@ The information window must let the user select and copy its texts.
 
 *Parent: HLFR-00226*
 
+### LLFR-00773 Place of the title
+The app must leave the place of the title of the main window to the operating system.
+
+Note: macOS 26 puts the titles of the windows to the right of the window buttons, and Windows puts them at the left end. The system also cuts a title that is too long at its end.
+
+*Parent: HLFR-00249*
+
+### LLFR-00774 Name of the session
+The name of the session must be that of its file without the extension `.plat`.
+
+*Parent: HLFR-00250*
+
+### LLFR-00775 Title of a session without a file
+While the session has no file, the title of the main window must be "Plat".
+
+Note: For example, after a click on "New session".
+
+*Parent: HLFR-00249, HLFR-00250*
+
+### LLFR-00776 Title updated
+Each time a session is saved, opened, reopened or replaced by a new one, the app must update the title of the main window.
+
+Note: Unsaved changes leave the title as it is.
+
+*Parent: HLFR-00250*
+
 ## MATLAB
 
 ### LLFR-00241 Files accepted as MATLAB
@@ -241,21 +267,24 @@ When the automatic save can't be written, the app must ask about the unsaved cha
 *Parent: HLFR-00166, HLFR-00006*
 
 ### LLFR-00521 No session to reopen
-When there is no last session or the last session was empty, the app must open without the question of HLFR-00167.
+When there is no last session or the last session was empty, the app must open in its empty initial state.
 
 *Parent: HLFR-00167*
 
 ### LLFR-00522 Reopened session
-When the user reopens the last session, the app must restore it as an opened session file (LLFR-00008 to LLFR-00010), with the path of its session file and its unsaved changes.
+When the app reopens the last session, it must restore it as an opened session file (LLFR-00008), with the path of its session file and its unsaved changes.
 
 Note: The cases wait for the execution, as in LLFR-00271.
 
 *Parent: HLFR-00167*
 
-### LLFR-00523 Last session not reopened
-When the user doesn't reopen the last session, the app must start in its empty initial state.
+### LLFR-00523 DELETED
+DELETED
 
-Note: The next automatic save then replaces the last session.
+### LLFR-00813 Missing file of the last session
+When a file or folder of the last session doesn't exist, the app must open in its empty initial state, without a message.
+
+Note: The session file itself is the exception (LLFR-00524). The owner decided this on 2026-12-30. The user can still open the session file, and the app then asks where the missing file is (LLFR-00009).
 
 *Parent: HLFR-00167*
 
@@ -270,16 +299,14 @@ When the last session can't be read, the app must say why in a message.
 *Parent: HLFR-00167, HLFR-00067*
 
 ### LLFR-00532 Last session that couldn't be restored
-When the last session can't be read or the user doesn't say where one of its missing files is, the app must keep it while the current session is empty.
+When the last session can't be read or one of its files is missing (LLFR-00813), the app must keep it while the current session is empty.
 
-Note: For example, a session whose files are on a disk that isn't connected. The app then offers it again at the next start.
-
-*Parent: HLFR-00167*
-
-### LLFR-00526 Closing during the question
-When the app closes while the question of HLFR-00167 is open, it must keep the last session as it was.
+Note: For example, a session whose files are on a disk that isn't connected. The app then tries it again at the next start.
 
 *Parent: HLFR-00167*
+
+### LLFR-00526 DELETED
+DELETED
 
 ### LLFR-00758 Arrow of the open button
 The open button of the top panel must have a small arrow to the right of its folder, which makes it 14 pixels wider.
@@ -301,7 +328,7 @@ While the list of recent sessions is open, the open button must have the dark ba
 ### LLFR-00761 Sessions remembered
 When a session file is opened or saved, the app must put its path first among the 20 paths that it remembers.
 
-Note: Each path is there once. A session that can't be opened doesn't count, and the last session that the user reopens does (HLFR-00167). There are 20, so that the list still shows 10 when some files are missing.
+Note: Each path is there once. A session that can't be opened doesn't count, and the last session that the app reopens does (HLFR-00167). There are 20, so that the list still shows 10 when some files are missing.
 
 *Parent: HLFR-00244, HLFR-00245*
 
@@ -2698,6 +2725,34 @@ Note: The files and the folder are there with their full paths.
 
 *Parent: HLFR-00115*
 
+### LLFR-00790 Versions of the files of a case
+The information of a case must also hold the version control, the link and the revision of its model folder, index file and envelope filter file.
+
+Note: They are written as those of LLFR-00503. The version of the model folder is that of its linear models, so it is marked as modified when one of them isn't committed. When a version can't be known, for example without the program of Git or SVN, the information has none.
+
+*Parent: HLFR-00115, HLFR-00154*
+
+### LLFR-00791 Version of the linear models
+The app must read the version of the model folder when it creates the SISO matrix.
+
+Note: A reused SISO matrix keeps the version of the linear models that it was created with.
+
+*Parent: HLFR-00115*
+
+### LLFR-00795 Linear models without a saved version
+When a reused SISO matrix has no version of its model folder, the app must read that version when the analyses run.
+
+Note: For example, a SISO matrix saved before the versions were added. The app already asks about linear models that were written after the SISO matrix (HLFR-00214).
+
+*Parent: HLFR-00154*
+
+### LLFR-00794 Versions of the index and of the envelope filter
+The versions of the index and of the envelope filter in the file of the partial KPI matrix must be those that the files have when the analyses run.
+
+Note: The analyses read these two files again, also when they reuse a SISO matrix.
+
+*Parent: HLFR-00154*
+
 ### LLFR-00327 Rest of the SISO matrix file name
 After its prefix, the name of a SISO matrix file must have the name of its subfolder, followed by the name of the manager when the case has several.
 
@@ -3085,6 +3140,11 @@ Note: The documentation then knows which diamonds the execution used, also when 
 
 *Parent: HLFR-00238, HLFR-00239*
 
+### LLFR-00796 Name of the matrix of the used criteria
+The criteria of HLFR-00255 must be in a cell matrix named `criteria`, in the format of LLFR-00603, with only those of the analyses of the case.
+
+*Parent: HLFR-00255*
+
 ### LLFR-00367 Overshoot
 The overshoot must be how much the highest value of the response exceeds the step input, in percent of the step input.
 
@@ -3166,10 +3226,8 @@ The axes of a map without a largest frequency must fit its poles and zeros.
 
 *Parent: HLFR-00178, HLFR-00127*
 
-### LLFR-00550 Title of a custom plot
-The title of the plot of a custom analysis must be its name.
-
-*Parent: HLFR-00178*
+### LLFR-00550 DELETED
+DELETED
 
 ### LLFR-00553 Lowest damping
 The pole of the KPIs must be the one with the lowest damping among those away from the origin.
@@ -3299,6 +3357,42 @@ The name of the PNG file of a plot must be the title of its column of KPIs (LLFR
 The Bode plot must show the gain in dB above the phase in degrees, over a logarithmic axis of the frequency in rad/s.
 
 *Parent: HLFR-00127*
+
+### LLFR-00797 Place of the criteria in a plot
+The PNG file of a plot must show the values of HLFR-00254 in one line centered above the plot, separated by a comma between the KPIs.
+
+*Parent: HLFR-00254*
+
+### LLFR-00811 Names of a plot
+The names of the analysis and of the SISO system of a plot must be only in the title of the plot on the page of the document (LLFR-00458) and in the name of the PNG file (LLFR-00374).
+
+Note: The image itself doesn't repeat them. The owner decided this on 2026-12-30.
+
+*Parent: HLFR-00128, HLFR-00149*
+
+### LLFR-00814 Name of the damping above a map
+The line of LLFR-00797 must name the lowest damping of the maps "damping".
+
+Note: The colors behind the map are those of any damping, not only of the lowest one. The KPI keeps its name everywhere else. The owner asked for this on 2026-12-30.
+
+*Parent: HLFR-00254*
+
+### LLFR-00812 Long line of criteria
+When the line of LLFR-00797 is wider than the plot, the PNG file must show the line with smaller letters.
+
+*Parent: HLFR-00254*
+
+### LLFR-00798 Backgrounds of the criteria in a plot
+Each value of HLFR-00254 must have the light green, yellow or red background of its result.
+
+*Parent: HLFR-00254*
+
+### LLFR-00799 Skipped criteria above a plot
+The line of LLFR-00797 must leave out the skipped criteria.
+
+Note: A plot without criteria has nothing above it.
+
+*Parent: HLFR-00254, HLFR-00204*
 
 ### LLFR-00376 Limits of the Nichols plot
 The Nichols plot must show the gains from -40 dB to 40 dB.
@@ -3515,14 +3609,28 @@ A click on the name of the custom analysis and criteria file of the documentatio
 *Parent: HLFR-00196*
 
 ### LLFR-00434 Format at the start
-The format of the documents must be PDF at the start, in a new session and in an opened session file that holds none.
+PDF must be the only ticked format at the start, in a new session and in an opened session file that doesn't hold the formats.
 
 *Parent: HLFR-00141, HLFR-00003, HLFR-00005*
 
-### LLFR-00435 Choice of the format
-The formats must be two choices on one line, "PDF" and "Word", of which exactly one is marked.
+### LLFR-00435 Choice of the formats
+The formats must be two tick boxes on one line, "PDF" and "Word".
 
 *Parent: HLFR-00141*
+
+### LLFR-00816 Session file with only one format
+When an opened session file of an earlier version holds one format, the app must tick only that format.
+
+Note: Before version 0.037, the user could only choose one of the two.
+
+*Parent: HLFR-00141, HLFR-00005*
+
+### LLFR-00817 Generation without a format
+While no format is ticked, the generation must create only the summary tables.
+
+Note: The PNG files are then not needed.
+
+*Parent: HLFR-00141, HLFR-00148*
 
 ### LLFR-00436 Summary table tick box
 The tick box of the summary tables must have the text "Create the summary tables", below the choice of the format.
@@ -3594,7 +3702,7 @@ The documentation panel must show the play and cancel buttons as icons on the li
 *Parent: HLFR-00145*
 
 ### LLFR-00470 What the generation needs
-The generation must be unable to start while no results folder is chosen or the execution runs.
+The generation must be unable to start while no results folder is chosen, neither a format nor the summary tables are ticked, or the execution runs.
 
 *Parent: HLFR-00145*
 
@@ -3744,8 +3852,8 @@ The documents must be `.pdf` or `.docx` files, and the summary tables `.xlsx` fi
 
 *Parent: HLFR-00148, HLFR-00152*
 
-### LLFR-00457 Pages of a PDF document
-A PDF document must show each plot on a page of its own.
+### LLFR-00457 Pages of a document
+A document must show each plot on a page of its own.
 
 *Parent: HLFR-00149*
 
@@ -3766,9 +3874,26 @@ Note: For example, those created before this version, which are narrower.
 ### LLFR-00752 Space around the plots
 A plot in a document must leave an empty space of at least 8 points below its title and above the footer.
 
-Note: Only the PDF has a footer.
-
 *Parent: HLFR-00231*
+
+### LLFR-00818 Footer of the documents
+Each page of a document must have in its footer the title of the document at the left and the number of the page at the right.
+
+Note: The owner asked for the same footer in both formats on 2026-12-30.
+
+*Parent: HLFR-00256*
+
+### LLFR-00819 Fonts of the PDF documents
+A PDF document must use the fonts of the Word document, Calibri and Cambria, except as in LLFR-00820.
+
+*Parent: HLFR-00256*
+
+### LLFR-00820 Computer without the fonts of Word
+When the computer lacks the fonts of LLFR-00819 or they lack a character of the document, the PDF must use the font DejaVu Sans.
+
+Note: The fonts come with Word and with Windows.
+
+*Parent: HLFR-00256*
 
 ### LLFR-00771 Long titles above a plot
 Each title above a plot in a document must fit in one line, with smaller letters when it is long.
@@ -3826,17 +3951,180 @@ Note: It neither runs an analysis nor creates a missing file.
 DELETED
 
 ### LLFR-00459 Levels of the navigation
-The navigation panel must list the introduction and the cases, with the plots of each case below it.
+The navigation panel must list the introduction, the cases with the plots of each one below it, and the sections of HLFR-00253.
 
 *Parent: HLFR-00150*
 
+### LLFR-00800 Page of the lists of linear models
+The two lists of a plot must start on the page after it.
+
+Note: The plot and its titles fill their page.
+
+*Parent: HLFR-00251*
+
+### LLFR-00801 Titles of the lists of linear models
+The two lists of a plot must have the titles "Acceptable" and "Unacceptable", in this order, each with its number of linear models.
+
+*Parent: HLFR-00251*
+
+### LLFR-00802 List of a linear model
+A linear model must be only in the list of its worst result in the plot.
+
+Note: This is the color of its curve (HLFR-00195). The diamond crossing counts too (HLFR-00240).
+
+*Parent: HLFR-00251*
+
+### LLFR-00803 Empty list of linear models
+A list without linear models must show the text "none".
+
+*Parent: HLFR-00251*
+
+### LLFR-00804 Names in the lists of linear models
+The lists of HLFR-00251 and the sections of HLFR-00253 must show the name of each linear model without its folder and its extension.
+
+*Parent: HLFR-00251, HLFR-00253*
+
+### LLFR-00805 Criteria of the lists
+The lists of a plot must use the criteria of HLFR-00255.
+
+Note: They then match the colors of the curves. The results saved before this matrix was added have no lists.
+
+*Parent: HLFR-00251, HLFR-00255*
+
+### LLFR-00806 Text of a criterion that was not met
+Each criterion of HLFR-00252 must have the KPI and its value with the light background of its result.
+
+Note: For example, `phase margin (deg) = 21`. The limits are above the plot (HLFR-00254). The unacceptable linear models also show their acceptable KPIs.
+
+*Parent: HLFR-00252*
+
+### LLFR-00815 Line of a linear model in the lists
+Each linear model in the lists of HLFR-00251 must have its criteria on the line of its name, in brackets after the name in bold.
+
+Note: For example, `plm_a [lowest damping = 0.3778]`. A comma separates several criteria. The text goes on below when the page is too narrow. The owner asked for this on 2026-12-30.
+
+*Parent: HLFR-00252*
+
+### LLFR-00807 Reason of an unstable closed loop
+When a margin is only unacceptable because of HLFR-00201, the text `(unstable closed loop)` must follow its value.
+
+*Parent: HLFR-00252*
+
+### LLFR-00808 Digits of the values in the lists
+The values of HLFR-00252 must have four significant digits, or more when the rounded value would have another result.
+
+Note: For example, 4.49996 with a limit of 4.5.
+
+*Parent: HLFR-00252*
+
+### LLFR-00809 Title of a section of linear models
+The title of a section of HLFR-00253 must be that of the section of its case followed by ", linear models".
+
+*Parent: HLFR-00253*
+
+### LLFR-00810 Contents of a section of linear models
+Each section of HLFR-00253 must start on a new page with the number of linear models that the execution analysed, above their names.
+
+Note: The sub-filter of the summary tables doesn't change them.
+
+*Parent: HLFR-00253*
+
 ### LLFR-00460 Contents of the introduction
-The introduction must have the version of plat, the date, the results folder, the manager with its information (LLFR-00500) and the list of the cases.
+The introduction must have the version of plat, the date, the manager with its information (LLFR-00500) and the list of the cases.
+
+*Parent: HLFR-00151*
+
+### LLFR-00783 Path of the manager in the introduction
+The line "Analysis model manager" of the introduction must have the path of the file of the manager, as LLFR-00785 says.
+
+*Parent: HLFR-00151*
+
+### LLFR-00784 Path of the analysis model in the introduction
+The line "Analysis model" of the introduction must have the path of the file of the analysis model, as LLFR-00785 says.
+
+Note: The results only have the name of the file, so the app looks for it in the folder of the manager. When it isn't there, the line has only the name.
+
+*Parent: HLFR-00151*
+
+### LLFR-00785 Path from the version control folder
+The path of a file or folder under version control in the introduction must start with the name of the folder in which its Git or SVN working copy starts.
+
+Note: For example, `plat/models/nasa_gtm/a.m`. The path of one that isn't versioned (LLFR-00789), or whose working copy isn't on this computer, is the full one. The owner asked for this on 2026-12-30.
+
+*Parent: HLFR-00151*
+
+### LLFR-00788 Version in one line
+The introduction must show the version of the manager and that of the analysis model each in one line, with the link of the repository and the revision separated by a hyphen between spaces.
+
+Note: The lines are "Analysis model manager version" and "Analysis model version", below those of the files. Without a link, the line has only the revision. When the manager gives nothing about the version, there is no line.
+
+*Parent: HLFR-00151*
+
+### LLFR-00789 File that isn't versioned
+When a file is in neither Git nor SVN, its line of LLFR-00788 must have the text "Not versioned".
 
 *Parent: HLFR-00151*
 
 ### LLFR-00461 Cases in the introduction
 The introduction must give for each case its model folder, index, envelope filter, configuration, number of linear models and date.
+
+*Parent: HLFR-00151*
+
+### LLFR-00792 Paths of the files of a case
+The introduction must show the paths of the model folder, of the index and of the envelope filter of each case as LLFR-00785 says.
+
+*Parent: HLFR-00151*
+
+### LLFR-00793 Versions of the files of a case in the introduction
+The introduction must show, below the path of each file of LLFR-00792, its version as LLFR-00788 and LLFR-00789 say.
+
+Note: The results saved before this version of plat don't have it, so they have no such lines, and their paths are the full ones.
+
+*Parent: HLFR-00151*
+
+### LLFR-00777 Look of the tables of the introduction
+The tables of the introduction of a document must have a blue header with white bold letters, rows that alternate between light blue and white, and thin blue lines on all the borders of its cells, except as in LLFR-00781.
+
+Note: This is the look of the blue table style of Excel that the owner chose on 2026-12-30, with the lines between the columns that they added on the same day.
+
+*Parent: HLFR-00151*
+
+### LLFR-00778 Titles of the columns of the introduction
+The header of the tables of LLFR-00777 must have the titles "Information" and "Value", except as in LLFR-00780.
+
+*Parent: HLFR-00151*
+
+### LLFR-00779 Header on each page
+When a table of LLFR-00777 goes on to another page, its header must be repeated there.
+
+*Parent: HLFR-00151*
+
+### LLFR-00780 Tables of the criteria
+The introduction of a document must show the criteria in the tables "Greater is better" and "Lower is better", with the columns "KPI", "Satisfactory", "Acceptable", "Unacceptable", "NaN" and "Inf".
+
+Note: They look like those of the criteria definition tab, with the name of each analysis above its KPIs. A table without criteria is left out. The summary table file explains the criteria in texts. The owner asked for this on 2026-12-30.
+
+*Parent: HLFR-00200, HLFR-00189*
+
+### LLFR-00781 Colors of the tables of the criteria
+The cells of the tables of LLFR-00780 with the values, the NaN and the infinite value must have the light green, yellow or red background of their result.
+
+Note: An acceptable cell without values, because the two values of the KPI are equal, has no color.
+
+*Parent: HLFR-00200, HLFR-00194*
+
+### LLFR-00782 Skipped criteria in the tables
+The row of skipped criteria in the tables of LLFR-00780 must have, in place of its values, a text that says that they are skipped.
+
+*Parent: HLFR-00200, HLFR-00204*
+
+### LLFR-00786 Note below the tables of the criteria
+Below the last table of LLFR-00780, the introduction must show the note "* No criteria: blue curves on the plots, white background on the summary table."
+
+*Parent: HLFR-00200, HLFR-00232*
+
+### LLFR-00787 Header with its first row
+The header of a table of LLFR-00777 must be on the same page as the row below it.
 
 *Parent: HLFR-00151*
 
@@ -3848,14 +4136,14 @@ Note: These include the NaN and the infinite value.
 *Parent: HLFR-00200*
 
 ### LLFR-00635 Rules of the colors in the introduction
-The introduction must say how the colors of a curve, of a KPI and of the name of a linear model are chosen.
+The introduction of a summary table file must say how the colors of a curve, of a KPI and of the name of a linear model are chosen.
 
-Note: This includes the unstable closed loops (HLFR-00201).
+Note: This includes the unstable closed loops (HLFR-00201). In the documents, the colors of the tables of LLFR-00780 explain the criteria. The owner decided this on 2026-12-30.
 
 *Parent: HLFR-00200*
 
 ### LLFR-00693 Colors of the plots in the introduction
-The introduction must say that the plots have the colors of the criteria that the execution used.
+The introduction of a summary table file must say that the plots have the colors of the criteria that the execution used.
 
 *Parent: HLFR-00200*
 
@@ -3975,7 +4263,7 @@ The message about missing PNG files must ask the user to tick the option of the 
 ## Full run
 
 ### LLFR-00695 What the full run needs
-The full run must be unable to start while no MATLAB is chosen, the execution batch has no enabled case or a generation of the documentation runs.
+The full run must be unable to start while no MATLAB is chosen, the execution batch has no enabled case, neither a format nor the summary tables are ticked, or a generation of the documentation runs.
 
 *Parent: HLFR-00220*
 
@@ -3990,7 +4278,7 @@ While the full run can't start (LLFR-00695), the play button of the top panel mu
 *Parent: HLFR-00220*
 
 ### LLFR-00698 Full run without the PNG files
-When the user starts a full run while the option of the PNG files is unticked, the app must ask whether to tick it.
+When the user starts a full run while a format is ticked and the option of the PNG files is unticked, the app must ask whether to tick it.
 
 Note: The documents need these files (HLFR-00217). The answers are to tick it and start, to start without it and to cancel. The question doesn't come again after a pause.
 

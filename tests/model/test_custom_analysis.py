@@ -182,9 +182,9 @@ class RangeTest(unittest.TestCase):
                 analysis.get_response(unstable))[0][1]
             self.assertEqual(math.isfinite(margin_db), is_there_b)
 
-    @covers("LLFR-00550", "LLFR-00557")
+    @covers("LLFR-00557", "LLFR-00811")
     def test_the_custom_plots(self) -> None:
-        """They have the name, only the poles of the range, or a text.
+        """They have only the poles of the range, or a text, and no name.
 
         Inputs: none.
         Outputs: none.
@@ -194,16 +194,14 @@ class RangeTest(unittest.TestCase):
             for range_tuple, is_empty_b in (((0.1, 5.0), False),
                                             ((10.0, 20.0), True)):
                 with self.subTest(original=original_str, range=range_tuple):
-                    # A dollar sign isn't the start of a formula.
-                    name_str = original_str + " $a_b"
+                    name_str = original_str + " a"
                     analysis = create_analysis(AnalysisDefinition(
                         name_str, original_str, *range_tuple))
                     figure = Figure()
-                    analysis.plot(figure, [analysis.get_response(system)],
-                                  "BL")
+                    analysis.plot(figure, [analysis.get_response(system)])
                     figure.canvas.draw()
                     axes = figure.axes[0]
-                    self.assertEqual(axes.get_title(), name_str)
+                    self.assertEqual(axes.get_title(), "")
                     text_list = [text.get_text() for text in axes.texts]
                     if original_str == "Bode":
                         self.assertLessEqual(axes.get_xlim()[1],

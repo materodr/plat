@@ -31,7 +31,6 @@ class SessionController:
             ask_session_to_save(path_str) -> the path chosen, or "";
             ask_session_to_open() -> the path chosen, or "";
             ask_moved_path(path_str, kind_str) -> the new path, or "";
-            ask_last_session(path_str) -> True to reopen the last session;
             ask_file_in_use(kind_str, file_list) -> the path chosen, or "";
             remember_session(path_str) -> none;
             show_file_problem(path_str, reason_str) and
@@ -55,7 +54,6 @@ class SessionController:
         reference_session: the session that was last saved or opened, or
             the empty one.
         session_path_str: the path of the file of that session, or "".
-        is_asking_b: True while the user is asked about the last session.
         keeps_last_b: True when the last session couldn't be restored
             (LLFR-00532).
     """
@@ -69,7 +67,6 @@ class SessionController:
         """
         self.view = view
         self.last_path_str = last_path_str
-        self.is_asking_b = False
         self.keeps_last_b = False
         self.session = Session()
         self.reference_session = Session()
@@ -232,11 +229,11 @@ class SessionController:
         return True
 
     def reopen_last_session(self) -> None:
-        """Offer the session with which the app closed (LLFR-00521).
+        """Reopen the session with which the app closed (LLFR-00521).
 
         Inputs: none.
-        Outputs: none. The session stays empty when the user doesn't want
-            it (LLFR-00523).
+        Outputs: none. The session stays empty when there is none or one
+            of its files is missing (LLFR-00813).
         """
         if not os.path.isfile(self.last_path_str):
             return
@@ -245,7 +242,7 @@ class SessionController:
                 self.last_path_str)
         except (OSError, FileProblem) as error:
             self.keeps_last_b = True
-            # LLFR-00525: the user knows why there is no question.
+            # LLFR-00525: the user knows why the app is empty.
             self.view.show_problem("The last session can't be reopened",
                                    reason_of(error))
             return
@@ -254,14 +251,11 @@ class SessionController:
         if path_str and not os.path.isfile(path_str):
             # LLFR-00524: nothing holds these choices any more.
             reference_session, path_str = Session(), ""
-        self.is_asking_b = True
-        try:
-            if self.view.ask_last_session(path_str):
-                # LLFR-00532: its files may be on a disk that is missing.
-                self.keeps_last_b = not self.restore_session(
-                    session, reference_session, path_str)
-        finally:
-            self.is_asking_b = False
+        if missing_paths(session):
+            # LLFR-00532: its files may be on a disk that is missing.
+            self.keeps_last_b = True
+            return
+        self.restore_session(session, reference_session, path_str)
 
     def save_last_session(self) -> bool:
         """Save the session before the app closes (LLFR-00518).
@@ -269,9 +263,6 @@ class SessionController:
         Inputs: none.
         Outputs: True when the app can close.
         """
-        if self.is_asking_b:
-            # LLFR-00526: the user didn't choose yet.
-            return True
         if self.keeps_last_b and self.session == Session():
             # LLFR-00532: an empty session doesn't replace it.
             return True

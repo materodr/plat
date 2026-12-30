@@ -14,7 +14,8 @@ from model.analyses import create_analysis
 from model.analysis import TYPE_ANALYSIS_DICT
 from model.analysis_plots import plot_bytes
 from model.criteria import (
-    analysis_criteria, classify_kpis, diamond_sizes, worst_result)
+    CRITERIA_MATRIX_STR, GROUP_DICT, GROUP_KPI_DICT, analysis_criteria,
+    classify_kpis, criteria_name, criteria_rows, diamond_sizes, worst_result)
 from model.custom_analysis import (
     TITLE_TUPLE, definition_rows, element_definitions, read_criteria)
 from model.execution import Case
@@ -28,10 +29,11 @@ from model.result_files import (
     without_date)
 from model.session import ExecutionOptions
 from model.siso_matrix import (
-    INFORMATION_NAME_STR, MANAGER_INFORMATION_STR, MANAGER_ROW_STR,
-    MATRIX_ROW_STR, NUMBERS_NAME_STR, TYPES_NAME_STR, base_name,
-    case_models, file_names, index_of, matching_places, parts_of,
-    read_information)
+    FILTER_ROW_STR, FOLDER_ROW_STR, INDEX_ROW_STR, INFORMATION_NAME_STR,
+    MANAGER_INFORMATION_STR, MANAGER_ROW_STR, MATRIX_ROW_STR,
+    NUMBERS_NAME_STR, TYPES_NAME_STR, base_name, case_models, file_names,
+    index_of, matching_places, parts_of, read_information, with_versions,
+    without_versions)
 
 KPI_MATRIX_NAME_STR = "partial_kpi_matrix"
 NO_KPIS_STR = "no KPIs"
@@ -197,7 +199,6 @@ class AnalysisManager:
                 if options.saves_plots_b:
                     plot_dict[title_str] = plot_bytes(functools.partial(
                         analysis.plot, response_list=response_list,
-                        siso_name_str=siso_name_str,
                         result_list=result_list,
                         criterion_dict=criterion_dict))
             except (ArithmeticError, ValueError,
@@ -294,6 +295,22 @@ class AnalysisManager:
             for definition in definition_list if definition.is_custom()]
         return ({CUSTOM_COLUMNS_STR: [list(CUSTOM_TITLE_TUPLE), *row_list]}
                 if row_list else {})
+
+    def used_criteria(self) -> list:
+        """List the criteria of the analyses (LLFR-00796).
+
+        Inputs: none.
+        Outputs: the Criterion objects, the skipped ones too, that have
+            the name and the KPIs of one of the analyses.
+        """
+        pair_set = {
+            (criteria_name(definition), kpi_str)
+            for definition_list in self.analysis_dict.values()
+            for definition in definition_list
+            for kpi_str in GROUP_KPI_DICT.get(
+                GROUP_DICT.get(definition.original_name_str), ())}
+        return [criterion for criterion in self.criterion_tuple if (
+            criterion.analysis_name_str, criterion.kpi_str) in pair_set]
 
     def diamond_rows(self) -> list:
         """Say which diamonds the KPIs are about (LLFR-00749).
@@ -401,7 +418,14 @@ def information_matrices(matrix_path_str: str) -> dict:
     Outputs: the rows of the two cell matrices, by their names. A file of
         an earlier version only has the path of its manager.
     """
-    row_list = [list(row) for row in read_information(matrix_path_str)]
+    # LLFR-00791, LLFR-00794: the linear models are those of the SISO
+    # matrix, but the index and the envelope filter are read again.
+    row_tuple = read_information(matrix_path_str)
+    name_tuple = (INDEX_ROW_STR, FILTER_ROW_STR)
+    if without_versions(row_tuple, (FOLDER_ROW_STR,)) == row_tuple:
+        # LLFR-00795: a file of an earlier version of plat.
+        name_tuple += (FOLDER_ROW_STR,)
+    row_list = [list(row) for row in with_versions(row_tuple, name_tuple)]
     manager_list = [
         list(row) for row in read_information(matrix_path_str,
                                               MANAGER_INFORMATION_STR)] or [
@@ -448,6 +472,8 @@ def run_analyses(case: Case, matrix_path_tuple: tuple,
     # HLFR-00121: a reused matrix may have other linear models too.
     model_name_list = [os.path.basename(path_str) for path_str
                        in case_models(case.choice)]
+    information_list = [information_matrices(path_str)
+                        for path_str in matrix_path_tuple]
     analysed_i = 0
     manager_list = []
     for part, path_str, end_str in zip(part_list, matrix_path_tuple,
@@ -475,7 +501,8 @@ def run_analyses(case: Case, matrix_path_tuple: tuple,
                                       os.path.basename(plot_path_str)])
             analysed_i += 1
             yield analysed_i
-    for manager, path_str, plot_row_list in manager_list:
+    for (manager, path_str, plot_row_list), information_dict in zip(
+            manager_list, information_list):
         kpi_path_str, data_path_str = result_paths(path_str, date_str,
                                                    case, written_dict)
         write_file(kpi_path_str,
@@ -483,8 +510,10 @@ def run_analyses(case: Case, matrix_path_tuple: tuple,
                        KPI_MATRIX_NAME_STR: manager.partial_kpi_matrix(),
                        PLOT_FILES_STR: plot_row_list,
                        DIAMOND_MATRIX_STR: manager.diamond_rows(),
+                       CRITERIA_MATRIX_STR: criteria_rows(
+                           manager.used_criteria()),
                        **manager.custom_matrices(),
-                       **information_matrices(path_str),
+                       **information_dict,
                        **subindex_matrices(
                            index, manager.siso_matrix.model_name_tuple)}))
         if manager.signal_dict:

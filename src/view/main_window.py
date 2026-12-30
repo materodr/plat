@@ -1,5 +1,7 @@
 """The main window, with its five panels."""
 
+import os
+
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QCloseEvent
 from PyQt6.QtWidgets import QMainWindow, QVBoxLayout, QWidget
@@ -11,6 +13,9 @@ from view.execute_panel import ExecutePanel
 from view.filtering_panel import FilteringPanel
 from view.panel_splitter import PanelSplitter
 from view.top_panel import TopPanel
+
+TOOL_NAME_STR = "Plat"
+SESSION_EXTENSION_STR = ".plat"
 
 
 class MainWindow(QMainWindow):
@@ -34,7 +39,8 @@ class MainWindow(QMainWindow):
         self.may_close = None
         self.is_executing_b = False
         self.is_documenting_b = False
-        self.setWindowTitle("plat")
+        # LLFR-00773: the system chooses the place of the title.
+        self.show_session("")
         self.setStyleSheet(theme.style_sheet())
         self.resize(theme.WINDOW_WIDTH_I, theme.WINDOW_HEIGHT_I)
         # LLFR-00137: the least height is what the panels need, so their
@@ -68,6 +74,15 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central_widget)
         # LLFR-00190: without this, Qt gives the focus to the first button.
         self.setFocus()
+
+    def show_session(self, path_str: str) -> None:
+        """Show the name of the session in the title bar (LLFR-00776).
+
+        Inputs:
+            path_str: the path of the file of the session, or "".
+        Outputs: none.
+        """
+        self.setWindowTitle(window_title(path_str))
 
     def lock_choices(self, is_locked_b: bool) -> None:
         """Keep the choices from being changed (LLFR-00299).
@@ -115,3 +130,21 @@ class MainWindow(QMainWindow):
             event.accept()
         else:
             event.ignore()
+
+
+def window_title(path_str: str) -> str:
+    """Return the title of the main window (HLFR-00249, HLFR-00250).
+
+    Inputs:
+        path_str: the path of the file of the session, or "".
+    Outputs: the name of the tool and, with a file, that of the session
+        (LLFR-00774, LLFR-00775).
+    """
+    if not path_str:
+        return TOOL_NAME_STR
+    name_str, extension_str = os.path.splitext(os.path.basename(path_str))
+    if extension_str.lower() != SESSION_EXTENSION_STR:
+        name_str += extension_str
+    # Qt hides a single "[*]", its sign of the unsaved changes.
+    name_str = name_str.replace("[*]", "[*][*]")
+    return f"{TOOL_NAME_STR} - {name_str}"

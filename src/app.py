@@ -97,6 +97,9 @@ class App:
         # LLFR-00629: the same window as from the analysis panel.
         documentation_panel.criteria_label.open_path = self.open_custom_file
         analysis_panel.custom_label.open_path = self.open_custom_file
+        # LLFR-00776: the listeners also run after New, Open and Save.
+        self.session_controller.session_listener_list.append(
+            self.show_session)
         # LLFR-00767: a session of the list of recent ones.
         top_panel.open_button.open_path = self.session_controller.open_path
         # LLFR-00004, LLFR-00005, LLFR-00239: what each button does.
@@ -118,6 +121,15 @@ class App:
             button.connect_action(action)
         # LLFR-00013, LLFR-00518: what happens before the app closes.
         self.main_window.may_close = self.may_close
+
+    def show_session(self) -> None:
+        """Show the current session in the title bar (LLFR-00776).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.main_window.show_session(
+            self.session_controller.session_path_str)
 
     def edit_envelope_filter(self) -> None:
         """Open the window with the filter in use (LLFR-00753).

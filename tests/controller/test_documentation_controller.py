@@ -248,6 +248,24 @@ class GenerationTest(unittest.TestCase):
                           self.view.show_problem.call_args[0][1])
             self.assertFalse(self.state().is_running_b)
 
+    @covers("LLFR-00135")
+    def test_a_file_that_stops_the_generation(self) -> None:
+        """The message names the file and the reason.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.choose_folder()
+        with mock.patch("model.document_files.pdf_bytes",
+                        side_effect=FileNotFoundError(
+                            2, "No such file or directory", "/x/a.xml")):
+            self.controller.start_generation()
+            self.run_all()
+        self.assertEqual(self.view.show_problem.call_args[0], (
+            "The documentation wasn't created",
+            "/x/a.xml: No such file or directory."))
+        self.assertFalse(self.state().is_running_b)
+
     @covers("LLFR-00440", "LLFR-00495", "LLFR-00439", "LLFR-00446",
             "LLFR-00445")
     def test_the_choices(self) -> None:

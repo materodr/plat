@@ -23,7 +23,8 @@ from model.analyses import ANALYSIS_CLASS_DICT
 from model.analysis import AnalysisDefinition
 from model.analysis_manager import AnalysisManager, SisoMatrix
 from model.analysis_plots import (
-    CURVE_COLOR_STR, REGION_COLOR_DICT, plot_bytes, wrapped_curve)
+    CURVE_COLOR_STR, REGION_COLOR_DICT, VALUE_COLOR_DICT, plot_bytes,
+    wrapped_curve)
 from model.criteria import (
     ACCEPTABLE_STR, SATISFACTORY_STR, UNACCEPTABLE_STR, Criterion)
 from model.documents import DocumentContent, DocumentPlot, DocumentSection
@@ -50,6 +51,19 @@ def criteria_of(**limit_dict) -> dict:
             for word_str, limits in limit_dict.items()}
 
 
+def region_patches(axes) -> list:
+    """List the painted regions of a plot.
+
+    Inputs:
+        axes: the matplotlib Axes.
+    Outputs: its patches, without those of the criteria above it.
+    """
+    title_set = {to_hex(color_str)
+                 for color_str in VALUE_COLOR_DICT.values()}
+    return [patch for patch in axes.patches
+            if to_hex(patch.get_facecolor()) not in title_set]
+
+
 def region_at(axes, point_tuple: tuple) -> str:
     """Find the result whose color is behind a point.
 
@@ -62,7 +76,8 @@ def region_at(axes, point_tuple: tuple) -> str:
                   for result_str, color_str in REGION_COLOR_DICT.items()}
     pixel_tuple = axes.transData.transform(point_tuple)
     found_list = [
-        color_dict[to_hex(patch.get_facecolor())] for patch in axes.patches
+        color_dict[to_hex(patch.get_facecolor())]
+        for patch in region_patches(axes)
         if patch.get_path().contains_point(
             pixel_tuple, patch.get_transform())]
     assert len(found_list) < 2, found_list
@@ -84,10 +99,10 @@ class RegionsTest(unittest.TestCase):
             range_tuple: the frequencies of a custom analysis.
         Outputs: the matplotlib Axes.
         """
-        analysis = ANALYSIS_CLASS_DICT[name_str]("", *range_tuple)
+        analysis = ANALYSIS_CLASS_DICT[name_str](*range_tuple)
         figure = Figure()
         system = LinearSystem(*map(np.array, system_of(*system_tuple)))
-        analysis.plot(figure, [analysis.get_response(system)], "a",
+        analysis.plot(figure, [analysis.get_response(system)],
                       criterion_dict=criterion_dict)
         return figure.axes[0]
 
@@ -116,12 +131,13 @@ class RegionsTest(unittest.TestCase):
                                           "#d62728": (20, 3)})
         # The red one is over the orange one, and white is outside.
         self.assertEqual([to_hex(patch.get_facecolor())
-                          for patch in axes.patches], ["#ffe9c7", "#fbe0de"])
+                          for patch in region_patches(axes)],
+                         ["#ffe9c7", "#fbe0de"])
         for criterion_dict in ({}, criteria_of(gain=(7, 3)),
                                criteria_of(phase=(50, 20))):
             axes = self.axes_of("Nichols", criterion_dict)
             self.assertEqual(diamonds(axes), {"#c00000": (45, 6)})
-            self.assertEqual(len(axes.patches), 0)
+            self.assertEqual(len(region_patches(axes)), 0)
 
     @covers("HLFR-00234", "LLFR-00738")
     def test_the_wrapped_phase(self) -> None:
@@ -201,7 +217,7 @@ class RegionsTest(unittest.TestCase):
         self.assertEqual(region_at(axes, (0.1, 1.0)), ACCEPTABLE_STR)
         self.assertEqual(region_at(axes, (0.9, 0.0)), UNACCEPTABLE_STR)
         self.assertTrue(all(isinstance(patch, Wedge)
-                            for patch in axes.patches))
+                            for patch in region_patches(axes)))
 
     @covers("HLFR-00236", "LLFR-00741", "LLFR-00742", "LLFR-00743")
     def test_the_step_input(self) -> None:
@@ -232,7 +248,7 @@ class RegionsTest(unittest.TestCase):
                         axes, (0.5, level_f)), result_str)
         for criterion_dict in ({}, criteria_of(rise=(1, 2))):
             axes = self.axes_of("Step input", criterion_dict, system_tuple)
-            self.assertEqual(len(axes.patches), 0)
+            self.assertEqual(len(region_patches(axes)), 0)
         # A far limit doesn't make the curves small.
         axes = self.axes_of("Step input", criteria_of(
             overshoot=(10, 1000)), system_tuple)
@@ -253,8 +269,7 @@ class RegionsTest(unittest.TestCase):
             [size_f], [1.0, 2.0, 4.0]))) for size_f in (1.0, 2.0, 3.0)]
         analysis = ANALYSIS_CLASS_DICT["Bode"]()
         figure = Figure()
-        analysis.plot(figure, list(map(analysis.get_response, system_list)),
-                      "a")
+        analysis.plot(figure, list(map(analysis.get_response, system_list)))
         for axes in figure.axes:
             self.assertEqual([line.get_color() for line in axes.lines],
                              [CURVE_COLOR_STR] * 3)
@@ -330,8 +345,8 @@ class PlotSizeTest(unittest.TestCase):
 
         with mock.patch.object(document_files, "Image", keep_image):
             pdf_bytes = document_files.pdf_bytes(content)
-        self.assertEqual(pdf_bytes.count(b"/Type /Page\n"), 3)
-        page_width_f = document_files.landscape(document_files.A4)[0]
+        self.assertEqual(pdf_bytes.count(b"/Type /Page\n"), 4)
+        page_width_f = Mm(document_files.PAGE_TUPLE[0]).pt
         self.assertAlmostEqual(size_list[0][0] / page_width_f, 0.9)
         # The footer has letters of 7 points.
         self.assertEqual(len(bottom_list), 2)
@@ -359,14 +374,15 @@ class PlotSizeTest(unittest.TestCase):
                                     plot_tuple=plot_tuple),))
             with self.subTest(count=count_i):
                 self.assertEqual(document_files.pdf_bytes(content).count(
-                    b"/Type /Page\n"), 3)
+                    b"/Type /Page\n"), 4)
                 document = docx.Document(io.BytesIO(
                     document_files.word_bytes(content)))
                 heading_list = [
                     paragraph for paragraph in document.paragraphs
                     if paragraph.style.name.startswith("Heading")][1:]
                 self.assertEqual([heading.text for heading in heading_list],
-                                 [title_str] * 3)
+                                 [title_str] * 3
+                                 + [title_str + ", linear models"])
                 for heading in heading_list:
                     size = heading.runs[0].font.size
                     if count_i == 10:
@@ -374,7 +390,8 @@ class PlotSizeTest(unittest.TestCase):
                         continue
                     # The line of the page of Word has 762 points.
                     self.assertLessEqual(pdfmetrics.stringWidth(
-                        title_str, "PlatSans-Bold", size.pt), 762.5)
+                        heading.text, document_files.document_fonts(
+                            title_str).title_bold_str, size.pt), 762.5)
 
 
 class ManagerPlotsTest(unittest.TestCase):
