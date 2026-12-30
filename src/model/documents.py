@@ -20,7 +20,7 @@ NO_CRITERIA_STR = "No KPI has criteria, so the summary tables have no colors."
 # LLFR-00786: the note below the tables of the criteria.
 CRITERIA_NOTE_STR = ("* No criteria: blue curves on the plots, white "
                      "background on the summary table.")
-# LLFR-00800, LLFR-00809: what comes after the title of a plot and of a
+# LLFR-00821, LLFR-00809: what comes after the title of a plot and of a
 # case.
 FAILED_END_STR = ", linear models that did not pass"
 MODELS_END_STR = ", linear models"

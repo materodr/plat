@@ -131,4 +131,7 @@ def value_text(value_f: float, criterion: Criterion) -> str:
         text_str = f"{value_f:.{digits_i}g}"
         if criterion.classify(float(text_str)) == result_str:
             break
+    if "e+" in text_str and abs(value_f) < 1e15:
+        # Easier to read than 1.235e+04.
+        return f"{float(text_str):.0f}"
     return text_str

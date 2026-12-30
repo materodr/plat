@@ -90,7 +90,7 @@ def file_version(path_str: str) -> tuple:
     if is_modified_b:
         revision_str = f"{revision_str} (modified)".strip()
     # A link may hold a user name and a password.
-    return (control_str, re.sub(r"^(\w+://)[^/@]*@", r"\1", link_str),
+    return (control_str, re.sub(r"^(\w+://)[^/]*@", r"\1", link_str),
             revision_str)
 
 
@@ -172,8 +172,13 @@ def svn_version(path_str: str) -> tuple:
         return ()
     revision_str = ask(folder_str, "svn", "info", "--show-item",
                        "last-changed-revision", name_str)
-    line_list = ask(folder_str, "svn", "status", "--no-ignore",
-                    name_str).splitlines()
+    # The first two columns say what changed. The others are for example
+    # those of a locked file, and a changelist has a line for its name.
+    line_list = [
+        line_str for line_str in ask(
+            folder_str, "svn", "status", "--no-ignore",
+            name_str).splitlines()
+        if line_str[:2].strip() and not line_str.startswith("---")]
     if is_folder_b:
         # The name comes after 8 columns with the state.
         line_list = [

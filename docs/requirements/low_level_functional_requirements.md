@@ -3364,9 +3364,9 @@ The PNG file of a plot must show the values of HLFR-00254 in one line centered a
 *Parent: HLFR-00254*
 
 ### LLFR-00811 Names of a plot
-The names of the analysis and of the SISO system of a plot must be only in the title of the plot on the page of the document (LLFR-00458) and in the name of the PNG file (LLFR-00374).
+The image of a plot must leave out the names of its analysis and of its SISO system.
 
-Note: The image itself doesn't repeat them. The owner decided this on 2026-12-30.
+Note: They are in the title of the plot on the page of the document (LLFR-00458) and in the name of the PNG file (LLFR-00374). The owner decided this on 2026-12-30.
 
 *Parent: HLFR-00128, HLFR-00149*
 
@@ -3962,6 +3962,11 @@ Note: The plot and its titles fill their page.
 
 *Parent: HLFR-00251*
 
+### LLFR-00821 Title of the page of the lists
+The page of the two lists of a plot must start with the title of the plot followed by ", linear models that did not pass".
+
+*Parent: HLFR-00251*
+
 ### LLFR-00801 Titles of the lists of linear models
 The two lists of a plot must have the titles "Acceptable" and "Unacceptable", in this order, each with its number of linear models.
 
@@ -3992,7 +3997,7 @@ Note: They then match the colors of the curves. The results saved before this ma
 *Parent: HLFR-00251, HLFR-00255*
 
 ### LLFR-00806 Text of a criterion that was not met
-Each criterion of HLFR-00252 must have the KPI and its value with the light background of its result.
+Each criterion of HLFR-00252 must have the name of the KPI followed by its value, which has the light background of its result.
 
 Note: For example, `phase margin (deg) = 21`. The limits are above the plot (HLFR-00254). The unacceptable linear models also show their acceptable KPIs.
 

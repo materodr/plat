@@ -43,7 +43,7 @@ class GitVersionTest(unittest.TestCase):
         self.model_str = self.write(os.path.join("sub", "PLM_a.mat"))
         self.git("init", "--quiet")
         self.git("remote", "add", "origin",
-                 "https://user:secret@x.org/nasa.git")
+                 "https://user:sec@ret@x.org/nasa.git")
         self.commit()
 
     def write(self, name_str: str, text_str: str = "1") -> str:
@@ -188,7 +188,15 @@ class SvnVersionTest(unittest.TestCase):
                     (" M      .", "7 (modified)", "7"),
                     ("?       new", "7 (modified)", "7 (modified)"),
                     ("M       sub/plm_a.mat", "7 (modified)",
-                     "7 (modified)")):
+                     "7 (modified)"),
+                    # Changelists have empty lines and lines of names.
+                    ("M       a.txt\n\n--- Changelist 'x':\n"
+                     "M       b.txt", "7 (modified)", "7"),
+                    ("--- Changelist 'x':\n        Index_a.mat", "7", "7"),
+                    ("\n--- Changelist 'x':\nM       plm_a.mat",
+                     "7 (modified)", "7 (modified)"),
+                    # A locked file isn't a modified one.
+                    ("     K  plm_a.mat", "7", "7")):
                 answer_dict["status"] = status_str
                 self.assertEqual(file_version(path_str),
                                  ("SVN", "svn://x/a", file_str))

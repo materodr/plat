@@ -87,7 +87,8 @@ class MissedCriterionTest(unittest.TestCase):
         Outputs: none.
         """
         for value_f, text_str in ((5.99999, "5.99999"), (5.123456, "5.123"),
-                                  (6.00001, "6"), (0.0, "0")):
+                                  (6.00001, "6"), (0.0, "0"),
+                                  (12345.6, "12350"), (99999.0, "100000")):
             self.assertEqual(value_text(value_f, GAIN), text_str)
 
 
@@ -185,7 +186,7 @@ class FailedListTest(unittest.TestCase):
 
     @covers("HLFR-00251", "HLFR-00252", "LLFR-00800", "LLFR-00801",
             "LLFR-00802", "LLFR-00803", "LLFR-00804", "LLFR-00805",
-            "LLFR-00806", "LLFR-00815")
+            "LLFR-00806", "LLFR-00815", "LLFR-00821")
     def test_the_lists_in_word(self) -> None:
         """They come after each plot with criteria, on a new page.
 
