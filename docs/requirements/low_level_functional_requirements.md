@@ -76,7 +76,7 @@ The pencil of the "Custom analysis and criteria" button must be farther to the r
 *Parent: HLFR-00002*
 
 ### LLFR-00189 Size of the top panel buttons
-Each button of the top panel must have sides 6 pixels longer, and an icon 4 pixels larger, than those of the icon buttons of the filtering panel.
+Each button of the top panel must have sides 6 pixels longer, and an icon 4 pixels larger, than those of the icon buttons of the filtering panel, except as in LLFR-00758.
 
 *Parent: HLFR-00002*
 
@@ -280,6 +280,83 @@ Note: For example, a session whose files are on a disk that isn't connected. The
 When the app closes while the question of HLFR-00167 is open, it must keep the last session as it was.
 
 *Parent: HLFR-00167*
+
+### LLFR-00758 Arrow of the open button
+The open button of the top panel must have a small arrow to the right of its folder, which makes it 14 pixels wider.
+
+Note: The two parts look like one button, as in pitangas_plot. A click on the folder opens the file dialog.
+
+*Parent: HLFR-00244*
+
+### LLFR-00759 Click on the arrow
+A click on the arrow of the open button must show the list of recent sessions below the button.
+
+*Parent: HLFR-00244*
+
+### LLFR-00760 Active open button
+While the list of recent sessions is open, the open button must have the dark background of LLFR-00141.
+
+*Parent: HLFR-00244*
+
+### LLFR-00761 Sessions remembered
+When a session file is opened or saved, the app must put its path first among the 20 paths that it remembers.
+
+Note: Each path is there once. A session that can't be opened doesn't count, and the last session that the user reopens does (HLFR-00167). There are 20, so that the list still shows 10 when some files are missing.
+
+*Parent: HLFR-00244, HLFR-00245*
+
+### LLFR-00762 Sessions shown
+The list of recent sessions must show the first 10 remembered paths whose files exist when it opens.
+
+Note: The others stay remembered, so a session comes back with its file, for example on a disk that is connected again.
+
+*Parent: HLFR-00245, HLFR-00247*
+
+### LLFR-00763 Place of the recent sessions
+The app must keep the remembered paths in its settings, beside the last folders (LLFR-00148).
+
+*Parent: HLFR-00246*
+
+### LLFR-00764 Parts of the list of recent sessions
+The list must show "Browse…", the recent sessions and "Clear recent sessions", in this order, with a line between them.
+
+Note: "Browse…" does the same as a click on the folder. "Clear recent sessions" asks nothing and deletes no file.
+
+*Parent: HLFR-00244, HLFR-00248*
+
+### LLFR-00765 Line of a recent session
+The line of a recent session must have the name of its file in bold and its folder in a paler color.
+
+Note: The middle of a long folder is cut.
+
+*Parent: HLFR-00244*
+
+### LLFR-00772 Highlighted recent session
+The list must highlight the recent session that is under the mouse or that the arrow keys reached.
+
+*Parent: HLFR-00244*
+
+### LLFR-00766 Path of a recent session
+While the mouse is over a recent session, the app must show the path of its file in a tip.
+
+*Parent: HLFR-00244*
+
+### LLFR-00767 Recent session chosen
+When the user chooses a recent session, the app must open it as one chosen in the file dialog.
+
+Note: The unsaved changes are asked about first (LLFR-00011).
+
+*Parent: HLFR-00244, HLFR-00006*
+
+### LLFR-00768 No recent sessions
+When there is no session to show, the list must show the text "No recent sessions" in their place.
+
+*Parent: HLFR-00244, HLFR-00247*
+
+### LLFR-00769 Highlight of the open button
+While the mouse is over one part of the open button, the app must highlight only that part.
+
+*Parent: HLFR-00244*
 
 ### LLFR-00012 Unsaved filter set
 When the filter set has changes that are saved neither in a filter set file nor in a session file, the app must ask for confirmation before it opens a filter set file.
@@ -2977,10 +3054,36 @@ A margin that the curve never reaches must be `Inf`, with `NaN` as its frequency
 
 *Parent: HLFR-00124*
 
-### LLFR-00366 Curve inside the diamond
-The KPI of the diamond must be 1 when a point of the curve is strictly inside the diamond of -180 deg or of any other phase that differs from it by a multiple of 360 deg, and 0 otherwise.
+### LLFR-00366 Curve that crosses a diamond
+A curve must count as crossing a diamond when one of its points is strictly inside the diamond around -180 deg or around any other phase that differs from it by a multiple of 360 deg.
 
-*Parent: HLFR-00124, HLFR-00126*
+*Parent: HLFR-00124, HLFR-00238*
+
+### LLFR-00746 Texts of the diamond crossing
+The diamond crossing must be one of the texts `none`, `acceptable diamond` and `unacceptable diamond`, except as in LLFR-00747.
+
+*Parent: HLFR-00238*
+
+### LLFR-00747 Diamond crossing without criteria
+When the gain or the phase margin has no criteria, the diamond crossing must use the safe margins diamond (HLFR-00126), with the text `none` or `6 dB, 45 deg diamond`.
+
+Note: The Nichols plot then shows the same diamond (LLFR-00377).
+
+*Parent: HLFR-00238, HLFR-00126*
+
+### LLFR-00748 Diamond crossing without a color
+The app must leave the diamond crossing of LLFR-00747 without a result.
+
+Note: It has then no color, and doesn't count for the other colors.
+
+*Parent: HLFR-00239, HLFR-00240*
+
+### LLFR-00749 Diamonds in the partial KPI matrix
+The file of a partial KPI matrix must also hold a cell matrix named `diamond_criteria`, with the title of each column of KPIs whose margins have criteria and the margins of its two diamonds.
+
+Note: The documentation then knows which diamonds the execution used, also when the criteria changed later. The criteria of the documentation panel only tell whether the diamond crossing has a color.
+
+*Parent: HLFR-00238, HLFR-00239*
 
 ### LLFR-00367 Overshoot
 The overshoot must be how much the highest value of the response exceeds the step input, in percent of the step input.
@@ -3004,14 +3107,14 @@ Note: A response that reaches the step input has 0, so a response never has both
 *Parent: HLFR-00125*
 
 ### LLFR-00369 Time to double
-The time to double must be the natural logarithm of 2 divided by the largest positive real part of the poles.
+The time to double must be the natural logarithm of 2 divided by the positive real part of the pole.
 
-*Parent: HLFR-00125*
+*Parent: HLFR-00180*
 
 ### LLFR-00370 Step KPI that doesn't exist
 A KPI of the step input that doesn't exist must be `NaN`.
 
-Note: For example, the time to double of a stable system, the overshoot, the undershoot and the rise time of a response without a final value, and the rise time of one whose final value is zero.
+Note: For example, the overshoot, the undershoot and the rise time of a response without a final value, and the rise time of one whose final value is zero.
 
 *Parent: HLFR-00125*
 
@@ -3111,13 +3214,13 @@ The yellow of the plots must be darker than that of the summary tables, so that 
 
 *Parent: HLFR-00194*
 
-### LLFR-00622 Plot without criteria
-The curves of an analysis without criteria must keep the colors that MATLAB gives them.
+### LLFR-00622 Blue of the curves
+The blue of the curves without criteria must be the first color of the curves of MATLAB.
 
-*Parent: HLFR-00195, HLFR-00127*
+*Parent: HLFR-00232*
 
 ### LLFR-00641 Analysis with all its criteria skipped
-The app must treat an analysis whose criteria are all skipped as one without criteria (LLFR-00622, LLFR-00632).
+The app must treat an analysis whose criteria are all skipped as one without criteria (HLFR-00232, LLFR-00632).
 
 Note: An unstable closed loop only makes red the margins that are not skipped (HLFR-00201).
 
@@ -3134,9 +3237,11 @@ The PNG files of a case must have the colors of the criteria that the file chose
 *Parent: HLFR-00195*
 
 ### LLFR-00624 Criteria that can't be used
-When the file of LLFR-00623 can't be used, a case with the option of the PNG files must fail.
+When the file of LLFR-00623 can't be used, the case must fail.
 
-*Parent: HLFR-00195, HLFR-00105*
+Note: Also without the option of the PNG files, because the diamond crossing uses the criteria (HLFR-00238).
+
+*Parent: HLFR-00195, HLFR-00238, HLFR-00105*
 
 ### LLFR-00554 Names of the pole KPIs
 The names of the pole KPIs must be `pole position`, `lowest damping`, `lowest damping frequency (rad/s)` and `lowest damping time to double (s)`, in this order.
@@ -3203,9 +3308,23 @@ Note: They are the limits of `example_vs_analysis.m`, in which the critical poin
 *Parent: HLFR-00127*
 
 ### LLFR-00377 Diamond of the Nichols plot
-The Nichols plot must show the safe margins diamond around each critical point.
+When the gain or the phase margin has no criteria, the Nichols plot must show the safe margins diamond (HLFR-00126) in place of the two diamonds of HLFR-00233.
 
-*Parent: HLFR-00126, HLFR-00127*
+Note: The background is then white. Skipped criteria count as none (LLFR-00641).
+
+*Parent: HLFR-00126, HLFR-00127, HLFR-00233, HLFR-00237*
+
+### LLFR-00737 Corners of the diamonds
+The corners of each diamond of HLFR-00233 must be at its gain margin above and below the critical point and at its phase margin to each side of it.
+
+Note: The margins are measured only on the two axes of the critical point. A curve that crosses a side of a diamond between them has the color of the diamond crossing (HLFR-00240).
+
+*Parent: HLFR-00233*
+
+### LLFR-00738 Curve that leaves the Nichols plot
+A curve that leaves the Nichols plot at one side must go on at the other side.
+
+*Parent: HLFR-00234*
 
 ### LLFR-00378 Grid of the Nichols plot
 The Nichols plot must show the lines of constant gain and constant phase of the closed loop.
@@ -3221,6 +3340,39 @@ The maps must show each pole as a cross and, on the pole-zero map, each zero as 
 The maps must show the lines of constant damping and of constant natural frequency.
 
 *Parent: HLFR-00127*
+
+### LLFR-00739 Unstable side of the maps
+The background of the maps must have on the unstable side the color of a negative damping.
+
+*Parent: HLFR-00235*
+
+### LLFR-00740 Limits of the background of the maps
+The maps must show the limits of a painted frequency range as grey circles.
+
+Note: Without a largest frequency, the background goes to the borders of the plot.
+
+*Parent: HLFR-00235*
+
+### LLFR-00741 Sides of the background of the step input
+The background of the step input plot must follow the criteria of the overshoot above the step input and those of the undershoot below it.
+
+Note: The undershoot is measured from the highest value of the response (LLFR-00617), so a curve that goes down after its highest value can cross a worse region than its result.
+
+*Parent: HLFR-00236*
+
+### LLFR-00742 Background without criteria
+The background must stay white where its KPI has no criteria.
+
+Note: For example, below the step input when the criteria of the undershoot are skipped.
+
+*Parent: HLFR-00235, HLFR-00236*
+
+### LLFR-00743 Height of the step input plot
+The step input plot must also show the start of the region of the unacceptable overshoot, up to an amplitude of 1.5.
+
+Note: A higher limit would make the curves too small.
+
+*Parent: HLFR-00236*
 
 ### LLFR-00381 Input of the ramp plot
 The plot of the ramp input must show the input as a grey line.
@@ -3544,7 +3696,7 @@ When a folder has several partial KPI matrix files whose names differ only in th
 ### LLFR-00517 Cases of the same name
 When cases of different subfolders have the same name, the documentation must show the path of its subfolder before the name of each one.
 
-Note: For example, `run_2/vs_analysis_model_manager_EnvFilter_new_FlapsLIB_pos15`. The path starts at the results folder and leaves out the subfolder that has the name of the case. A tab of a summary table may have no room for it (LLFR-00462); the tabs follow the order of the sections of the document.
+Note: For example, `run_2/EnvFilter_new_FlapsLIB_pos15`. The path starts at the results folder and leaves out the subfolder that has the name of the case. A tab of a summary table may have no room for it (LLFR-00462); the tabs follow the order of the sections of the document.
 
 *Parent: HLFR-00149, HLFR-00152*
 
@@ -3597,10 +3749,52 @@ A PDF document must show each plot on a page of its own.
 
 *Parent: HLFR-00149*
 
-### LLFR-00458 Titles in a document
-The title of a section must be the name of its case, and that of a plot the names of its SISO system and of its analysis.
+### LLFR-00744 Shape of the plots
+The PNG file of a plot must be 1.54 times as wide as it is high.
 
-*Parent: HLFR-00149*
+Note: With 90% of the width of the page, the plot then fills the height that the titles and the footer leave.
+
+*Parent: HLFR-00231*
+
+### LLFR-00745 PNG files with another shape
+A document must show a PNG file with another shape without deforming it, in the space of the other plots.
+
+Note: For example, those created before this version, which are narrower.
+
+*Parent: HLFR-00231*
+
+### LLFR-00752 Space around the plots
+A plot in a document must leave an empty space of at least 8 points below its title and above the footer.
+
+Note: Only the PDF has a footer.
+
+*Parent: HLFR-00231*
+
+### LLFR-00771 Long titles above a plot
+Each title above a plot in a document must fit in one line, with smaller letters when it is long.
+
+Note: A second line would move the plot to the next page. The navigation panel has the same text.
+
+*Parent: HLFR-00149, HLFR-00231*
+
+### LLFR-00458 Titles in a document
+The title of a section must be the names of HLFR-00241 joined with an underscore, and that of a plot the names of its SISO system and of its analysis, except as in LLFR-00750 and LLFR-00751.
+
+Note: For example, `EnvFilter_new_FlapsLIB_pos15`. The manager is in the name of the file and in the introduction. The number of a subfolder (LLFR-00309) stays. The messages have the whole name of the case.
+
+*Parent: HLFR-00149, HLFR-00241*
+
+### LLFR-00750 Section without an envelope filter
+The section and the tab of a case without an envelope filter must have the name of its index file or, without one, of its model folder.
+
+*Parent: HLFR-00241*
+
+### LLFR-00751 Sections of the same name
+When two cases of one manager would have the same section title, the second one must have the whole name of the case.
+
+Note: For example, results of a case with several managers (LLFR-00684) beside those of a case with one of them.
+
+*Parent: HLFR-00241*
 
 ### LLFR-00686 Names of the PNG files in the results
 The file of a partial KPI matrix must also hold a cell matrix named `png_files`, with the title of each column of KPIs and the name of its PNG file.
@@ -3681,11 +3875,11 @@ When the generation ends, the app must name in a message each case that it left 
 *Parent: HLFR-00149, HLFR-00067*
 
 ### LLFR-00462 Name of a tab
-The name of a tab must be that of its case, without its start when it has more than 31 characters.
+The name of a tab must be the title of the section of its case, without its start when it has more than 31 characters.
 
 Note: 31 characters is the limit of Excel. A number tells two equal names apart.
 
-*Parent: HLFR-00152*
+*Parent: HLFR-00152, HLFR-00241*
 
 ### LLFR-00465 Name of a linear model in the table
 A summary table must show the name of each linear model without its folder and its extension.
@@ -3943,6 +4137,27 @@ The splash screen must close when the main window appears.
 
 *Parent: HLFR-00230*
 
+### LLFR-00734 Libraries that the start doesn't need
+The app must open its main window without loading the libraries of the files, of the plots and of the documents.
+
+Note: They are SciPy, matplotlib, Pillow, reportlab, python-docx and openpyxl. Loading them takes longer than all the rest of the start.
+
+*Parent: HLFR-00230*
+
+### LLFR-00735 Libraries loaded in the background
+After its main window opens, the app must load the libraries of LLFR-00734 in the background.
+
+Note: The first file, plot or document then doesn't wait for them.
+
+*Parent: HLFR-00230*
+
+### LLFR-00736 List of fonts kept
+The executables must keep the list of fonts of matplotlib between launches, in the folder of the data of the app.
+
+Note: PyInstaller gives matplotlib a new folder at each launch, and matplotlib then searches all the fonts of the computer again, which took 12 seconds.
+
+*Parent: HLFR-00230*
+
 ### LLFR-00731 Missing image
 When an image of the icon or of the splash screen can't be read, the app must start without it.
 
@@ -3954,6 +4169,44 @@ When an image of the icon or of the splash screen can't be read, the app must st
 When a file causes a problem, the message of the app must hold the name of the file and the reason of the problem.
 
 *Parent: HLFR-00067*
+
+## Files in use
+
+### LLFR-00753 Panels of the files in use
+The files of HLFR-00242 must be those chosen in the filtering, analysis and documentation panels.
+
+Note: The envelope filter is that of the filtering panel or the sub-filter of the documentation panel. The custom analysis and criteria file is that of the analysis panel or of the documentation panel. Only the documentation panel has a summary table definition. The elements of the filter set and the cases don't count.
+
+*Parent: HLFR-00242*
+
+### LLFR-00754 Window that is already open
+When the window of a button of HLFR-00242 is already open, the button must only bring it to the front.
+
+Note: The window keeps its file and its changes.
+
+*Parent: HLFR-00242, HLFR-00243*
+
+### LLFR-00755 File in use that can't be opened
+When the file in use can't be opened, the app must say why in a message.
+
+*Parent: HLFR-00242, HLFR-00067*
+
+### LLFR-00770 Window without its file in use
+When the file in use can't be opened, the app must open the window empty.
+
+*Parent: HLFR-00242*
+
+### LLFR-00756 Contents of the question about two files
+The question of HLFR-00243 must show the name of each file with its panel.
+
+Note: When both files have the same name, it shows their paths.
+
+*Parent: HLFR-00243*
+
+### LLFR-00757 Cancel of the question about two files
+When the user cancels the question of HLFR-00243, the app must leave the window closed.
+
+*Parent: HLFR-00243*
 
 ## Window in use
 

@@ -7,22 +7,28 @@ interface, so nothing here imports Qt (COR-00010).
 import io
 import math
 import threading
+import types
 
-import matplotlib
 import numpy as np
-from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.figure import Figure
-from matplotlib.ticker import AutoMinorLocator, LogLocator, MultipleLocator
 
 from model.criteria import (
-    ACCEPTABLE_STR, RESULT_TUPLE, SATISFACTORY_STR, UNACCEPTABLE_STR)
+    ACCEPTABLE_STR, DAMPING_STR, OVERSHOOT_STR, RESULT_TUPLE,
+    SATISFACTORY_STR, UNACCEPTABLE_STR, UNDERSHOOT_STR, diamond_sizes)
 
-# The colors of the curves of MATLAB, in their order.
-CURVE_COLOR_TUPLE = ("#1171BE", "#DD5400", "#EDB120", "#8516D1", "#3BAA32",
-                     "#2FBEEF", "#D1048B")
+# HLFR-00232, LLFR-00622: the first color of the curves of MATLAB.
+CURVE_COLOR_STR = "#1171BE"
 # HLFR-00194, LLFR-00637: a yellow that is seen on white.
 RESULT_COLOR_DICT = {SATISFACTORY_STR: "#2E9E3F", ACCEPTABLE_STR: "#E0A800",
                      UNACCEPTABLE_STR: "#D62728"}
+# HLFR-00235, HLFR-00236: light, so that the curves are seen over them.
+REGION_COLOR_DICT = {SATISFACTORY_STR: "#E3F4E1", ACCEPTABLE_STR: "#FFF6CF",
+                     UNACCEPTABLE_STR: "#FBE0DE"}
+# HLFR-00233, HLFR-00237: the line and the inside of the two diamonds.
+OUTER_COLOR_TUPLE = ("#F28C00", "#FFE9C7")
+INNER_COLOR_TUPLE = ("#D62728", "#FBE0DE")
+# The regions are behind the lines of the charts.
+REGION_ORDER_F = 0.5
+RANGE_COLOR_STR = "#9A9A9A"
 GRID_COLOR_STR = "#D9D9D9"
 CHART_COLOR_STR = "#C8C8C8"
 CHART_TEXT_COLOR_STR = "#8C8C8C"
@@ -38,10 +44,17 @@ STYLE_DICT = {
     "axes.titleweight": "bold", "axes.unicode_minus": False,
     "lines.linewidth": 1.0, "xtick.direction": "in",
     "ytick.direction": "in", "xtick.top": True, "ytick.right": True}
-FIGURE_SIZE_TUPLE = (8.0, 6.0)
+# LLFR-00744: the width and the height, in inches.
+FIGURE_SIZE_TUPLE = (9.625, 6.25)
 RESOLUTION_I = 150
 # LLFR-00376: the gains that the Nichols plot shows, in dB.
 NICHOLS_GAIN_DB = 40.0
+# HLFR-00234: the phases that it shows, in degrees.
+NICHOLS_PHASE_TUPLE = (-360.0, 0.0)
+CRITICAL_PHASE_DEG = -180.0
+# LLFR-00743: the highest amplitude that a step input plot shows only
+# because of its regions.
+REGION_AMPLITUDE_F = 1.5
 CLOSED_GAIN_TUPLE = (6, 3, 1, 0.5, 0.25, 0, -1, -3, -6, -12, -20, -40)
 CLOSED_PHASE_TUPLE = (1, 5, 10, 20, 30, 60, 90, 120, 150, 180)
 
@@ -53,6 +66,10 @@ def plot_bytes(draw) -> bytes:
         draw: a function that receives the empty matplotlib Figure.
     Outputs: the content of the file.
     """
+    # LLFR-00734: not needed to open the app.
+    import matplotlib
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
     buffer = io.BytesIO()
     with STYLE_LOCK, matplotlib.rc_context(STYLE_DICT):
         figure = Figure(figsize=FIGURE_SIZE_TUPLE, dpi=RESOLUTION_I,
@@ -70,13 +87,12 @@ def curve_style(place_i: int, result_list: list, order_f: float) -> dict:
         place_i: its place among the curves.
         result_list: the result of each curve, or an empty list.
         order_f: the drawing order of the curves without a result.
-    Outputs: the options of matplotlib. Without a result, the color is
-        that of MATLAB (LLFR-00622).
+    Outputs: the options of matplotlib. Without a result, the curve is
+        blue (HLFR-00232).
     """
     result_str = result_list[place_i] if result_list else ""
     if not result_str:
-        return {"color": CURVE_COLOR_TUPLE[place_i % len(CURVE_COLOR_TUPLE)],
-                "zorder": order_f}
+        return {"color": CURVE_COLOR_STR, "zorder": order_f}
     # LLFR-00621: the worst curves are drawn over the others.
     return {"color": RESULT_COLOR_DICT[result_str],
             "zorder": order_f + 0.1 * (1 + RESULT_TUPLE.index(result_str))}
@@ -111,6 +127,7 @@ def draw_bode(figure, response_list: list, name_str: str,
         result_list: see curve_style.
     Outputs: none.
     """
+    from matplotlib.ticker import LogLocator, MultipleLocator
     gain_axes, phase_axes = figure.subplots(2, 1, sharex=True)
     for place_i, response in enumerate(response_list):
         for axes, value_array in ((gain_axes, response.gain_array),
@@ -150,8 +167,9 @@ def phase_step(span_deg: float) -> float:
 
 
 def draw_nichols(figure, response_list: list, name_str: str,
-                 diamond_tuple: tuple, result_list: list = ()) -> None:
-    """Draw the gain over the phase (LLFR-00376).
+                 diamond_tuple: tuple, result_list: list = (),
+                 criterion_dict: dict = types.MappingProxyType({})) -> None:
+    """Draw the gain over the phase (HLFR-00234, LLFR-00376).
 
     Inputs:
         figure: the empty matplotlib Figure.
@@ -160,39 +178,86 @@ def draw_nichols(figure, response_list: list, name_str: str,
         diamond_tuple: the height in dB and the width in degrees of the
             safe margins diamond, from its center.
         result_list: see curve_style.
+        criterion_dict: the Criterion of each KPI with criteria.
     Outputs: none.
     """
+    from matplotlib.ticker import MultipleLocator
     axes = figure.subplots()
-    shown_list = [np.array([-180.0])]
     for place_i, response in enumerate(response_list):
-        axes.plot(response.phase_array, response.gain_array,
+        axes.plot(*wrapped_curve(response.phase_array, response.gain_array),
                   **curve_style(place_i, result_list, 3.0))
-        shown_list.append(response.phase_array[
-            np.abs(response.gain_array) <= NICHOLS_GAIN_DB])
-    shown_array = np.concatenate(shown_list)
-    # The sides go 45 deg beyond the critical point at least.
-    low_deg = 90.0 * math.floor((shown_array.min() - 45.0) / 90.0)
-    high_deg = 90.0 * math.ceil((shown_array.max() + 45.0) / 90.0)
-    axes.set_xlim(low_deg, high_deg)
+    axes.set_xlim(*NICHOLS_PHASE_TUPLE)
     axes.set_ylim(-NICHOLS_GAIN_DB, NICHOLS_GAIN_DB)
-    axes.xaxis.set_major_locator(MultipleLocator(
-        max(45.0, phase_step(high_deg - low_deg))))
+    axes.xaxis.set_major_locator(MultipleLocator(45.0))
     axes.yaxis.set_major_locator(MultipleLocator(10.0))
-    first_i = math.floor((low_deg + 180.0) / 360.0)
-    last_i = math.ceil((high_deg + 180.0) / 360.0)
-    for turn_i in range(first_i, last_i + 1):
-        center_deg = -180.0 + 360.0 * turn_i
-        draw_nichols_grid(axes, center_deg)
-        axes.plot(center_deg, 0.0, "+", color=CRITICAL_COLOR_STR,
-                  markersize=9, markeredgewidth=1.4, zorder=5)
-        # LLFR-00377: its corners are on the axes of the point.
-        gain_db, phase_deg = diamond_tuple
-        axes.plot(center_deg + phase_deg * np.array([-1, 0, 1, 0, -1]),
-                  gain_db * np.array([0, 1, 0, -1, 0]),
-                  color=DIAMOND_COLOR_STR, linewidth=1.3, zorder=4)
+    draw_nichols_grid(axes, CRITICAL_PHASE_DEG)
+    axes.plot(CRITICAL_PHASE_DEG, 0.0, "+", color=CRITICAL_COLOR_STR,
+              markersize=9, markeredgewidth=1.4, zorder=5)
+    size_tuple = diamond_sizes(criterion_dict)
+    if size_tuple:
+        # LLFR-00737: the red diamond is over the orange one.
+        draw_diamond(axes, size_tuple[0], *OUTER_COLOR_TUPLE)
+        draw_diamond(axes, size_tuple[1], *INNER_COLOR_TUPLE)
+    else:
+        # LLFR-00377: without the criteria of both margins.
+        draw_diamond(axes, diamond_tuple, DIAMOND_COLOR_STR)
     axes.set_xlabel("Open-Loop Phase (deg)")
     axes.set_ylabel("Open-Loop Gain (dB)")
     write_titles(figure, "Nichols Chart", name_str)
+
+
+def wrapped_curve(phase_array, gain_array) -> tuple:
+    """Bring a curve into the phases of the Nichols plot (HLFR-00234).
+
+    Inputs:
+        phase_array: the phases in degrees, without jumps of 360.
+        gain_array: the gains in dB.
+    Outputs: the phases and the gains to draw. Where the curve leaves one
+        side, it has a gap and goes on at the other side (LLFR-00738).
+    """
+    turn_array = np.ceil(phase_array / 360.0)
+    place_array = np.flatnonzero(np.diff(turn_array)) + 1
+    before_array = turn_array[place_array - 1]
+    after_array = turn_array[place_array]
+    # The phase of the side, and the gain that the curve has there.
+    side_array = 360.0 * np.minimum(before_array, after_array)
+    start_array = phase_array[place_array - 1]
+    share_array = (side_array - start_array) / (
+        phase_array[place_array] - start_array)
+    side_gain_array = gain_array[place_array - 1] + share_array * (
+        gain_array[place_array] - gain_array[place_array - 1])
+    gap_array = np.full(place_array.size, np.nan)
+    triple_array = np.repeat(place_array, 3)
+    return (np.insert(phase_array - 360.0 * turn_array, triple_array,
+                      np.column_stack([
+                          side_array - 360.0 * before_array, gap_array,
+                          side_array - 360.0 * after_array]).ravel()),
+            np.insert(gain_array, triple_array, np.column_stack([
+                side_gain_array, gap_array, side_gain_array]).ravel()))
+
+
+def draw_diamond(axes, size_tuple: tuple, line_color_str: str,
+                 inside_color_str: str = "") -> None:
+    """Draw a diamond around the critical point (LLFR-00737).
+
+    Inputs:
+        axes: the matplotlib Axes.
+        size_tuple: its height in dB and its width in degrees, from its
+            center.
+        line_color_str: the color of its sides.
+        inside_color_str: the color of its inside, or "" for none.
+    Outputs: none.
+    """
+    gain_db, phase_deg = size_tuple
+    # LLFR-00377: its corners are on the axes of the point.
+    phase_array = CRITICAL_PHASE_DEG + phase_deg * np.array(
+        [-1, 0, 1, 0, -1])
+    corner_array = gain_db * np.array([0, 1, 0, -1, 0])
+    if inside_color_str:
+        axes.fill(phase_array, corner_array, color=inside_color_str,
+                  linewidth=0, zorder=REGION_ORDER_F)
+    axes.plot(phase_array, corner_array, color=line_color_str,
+              linewidth=1.5, zorder=4)
 
 
 def draw_nichols_grid(axes, center_deg: float) -> None:
@@ -269,7 +334,8 @@ def draw_closed_line(axes, closed_array, center_deg: float) -> None:
 
 
 def draw_time(figure, response_list: list, name_str: str,
-              is_ramp_b: bool, result_list: list = ()) -> None:
+              is_ramp_b: bool, result_list: list = (),
+              criterion_dict: dict = types.MappingProxyType({})) -> None:
     """Draw time responses (LLFR-00381).
 
     Inputs:
@@ -278,6 +344,7 @@ def draw_time(figure, response_list: list, name_str: str,
         name_str: the name of the SISO system.
         is_ramp_b: True for a ramp, whose input is shown.
         result_list: see curve_style.
+        criterion_dict: the Criterion of each KPI with criteria.
     Outputs: none.
     """
     axes = figure.subplots()
@@ -298,6 +365,7 @@ def draw_time(figure, response_list: list, name_str: str,
             axes.axhline(final_f, color="#404040", linewidth=0.6,
                          linestyle=(0, (6, 3, 1, 3)), zorder=2)
     axes.set_xlim(0.0, end_s)
+    draw_step_regions(axes, criterion_dict)
     axes.grid(True, color=GRID_COLOR_STR, linewidth=0.7)
     axes.set_axisbelow(True)
     axes.set_xlabel("Time (seconds)")
@@ -306,10 +374,43 @@ def draw_time(figure, response_list: list, name_str: str,
                  name_str)
 
 
+def draw_step_regions(axes, criterion_dict: dict) -> None:
+    """Paint where a step is good or bad (HLFR-00236, LLFR-00741).
+
+    Inputs:
+        axes: the matplotlib Axes, with its curves.
+        criterion_dict: the Criterion of each KPI with criteria.
+    Outputs: none. A side without criteria stays white (LLFR-00742).
+    """
+    low_f, high_f = axes.get_ylim()
+    if OVERSHOOT_STR in criterion_dict:
+        # LLFR-00743: with some space above the start of the red.
+        limit_f = criterion_dict[OVERSHOOT_STR].unacceptable_f / 100.0
+        high_f = max(high_f, min(1.0 + 1.4 * limit_f, REGION_AMPLITUDE_F))
+    axes.set_ylim(low_f, high_f)
+    for kpi_str, sign_i, end_f in ((OVERSHOOT_STR, 1, high_f),
+                                   (UNDERSHOOT_STR, -1, low_f)):
+        if kpi_str not in criterion_dict or sign_i * (end_f - 1.0) <= 0:
+            continue
+        criterion = criterion_dict[kpi_str]
+        # The input is 1, and the KPIs are in percent of it.
+        level_list = [1.0, *(
+            1.0 + sign_i * min(limit_f / 100.0, abs(end_f - 1.0))
+            for limit_f in (criterion.satisfactory_f,
+                            criterion.unacceptable_f)), end_f]
+        for result_str, start_f, stop_f in zip(
+                RESULT_TUPLE, level_list, level_list[1:]):
+            if start_f != stop_f:
+                axes.axhspan(start_f, stop_f, linewidth=0,
+                             color=REGION_COLOR_DICT[result_str],
+                             zorder=REGION_ORDER_F)
+
+
 def draw_map(figure, response_list: list, name_str: str,
              has_zeros_b: bool, title_str: str,
-             maximum_rads: float = math.inf,
-             result_list: list = ()) -> None:
+             range_tuple: tuple = (0.0, math.inf),
+             result_list: list = (),
+             criterion_dict: dict = types.MappingProxyType({})) -> None:
     """Draw the poles and the zeros (LLFR-00379).
 
     Inputs:
@@ -318,10 +419,14 @@ def draw_map(figure, response_list: list, name_str: str,
         name_str: the name of the SISO system.
         has_zeros_b: True to show the zeros too.
         title_str: the title (LLFR-00550).
-        maximum_rads: the largest frequency considered.
+        range_tuple: the smallest and the largest frequency considered,
+            in rad/s.
         result_list: see curve_style.
+        criterion_dict: the Criterion of each KPI with criteria.
     Outputs: none.
     """
+    from matplotlib.ticker import AutoMinorLocator
+    maximum_rads = range_tuple[1]
     axes = figure.subplots()
     point_list = [np.zeros(1, dtype=complex)]
     for place_i, response in enumerate(response_list):
@@ -357,6 +462,8 @@ def draw_map(figure, response_list: list, name_str: str,
                       point_array.real.max() + 0.12 * width_f)
         axes.set_ylim(-1.18 * height_f, 1.18 * height_f)
     axes.xaxis.set_minor_locator(AutoMinorLocator(1))
+    if DAMPING_STR in criterion_dict:
+        draw_damping_regions(axes, criterion_dict[DAMPING_STR], range_tuple)
     draw_map_grid(axes)
     for draw_line in (axes.axhline, axes.axvline):
         draw_line(0.0, color="#404040", linewidth=0.7,
@@ -364,6 +471,53 @@ def draw_map(figure, response_list: list, name_str: str,
     axes.set_xlabel("Real Axis (seconds$^{-1}$)")
     axes.set_ylabel("Imaginary Axis (seconds$^{-1}$)")
     write_titles(figure, title_str, name_str)
+
+
+def draw_damping_regions(axes, criterion, range_tuple: tuple) -> None:
+    """Paint where the damping is good or bad (HLFR-00235).
+
+    Inputs:
+        axes: the matplotlib Axes, with its limits.
+        criterion: the Criterion of the damping.
+        range_tuple: the smallest and the largest frequency, in rad/s.
+    Outputs: none.
+    """
+    from matplotlib.patches import Wedge
+    minimum_rads, maximum_rads = range_tuple
+    # LLFR-00740: without a largest frequency, beyond the corners.
+    radius_rads = min(maximum_rads, 1.1 * math.hypot(
+        max(map(abs, axes.get_xlim())), max(map(abs, axes.get_ylim()))))
+    if radius_rads <= minimum_rads:
+        return
+    # A pole has the damping cos(angle), from the negative real axis. It is
+    # negative on the unstable side (LLFR-00739).
+    angle_list = [0.0, *(
+        math.degrees(math.acos(min(max(limit_f, -1.0), 1.0)))
+        for limit_f in (criterion.satisfactory_f,
+                        criterion.unacceptable_f)), 180.0]
+    for result_str, start_deg, stop_deg in zip(
+            RESULT_TUPLE, angle_list, angle_list[1:]):
+        # The two halves of a region that reaches the axis are one wedge.
+        if start_deg == 0.0:
+            side_list = [(180.0 - stop_deg, 180.0 + stop_deg)]
+        elif stop_deg == 180.0:
+            side_list = [(start_deg - 180.0, 180.0 - start_deg)]
+        else:
+            side_list = [(180.0 - stop_deg, 180.0 - start_deg),
+                         (180.0 + start_deg, 180.0 + stop_deg)]
+        for side_tuple in side_list:
+            if start_deg != stop_deg:
+                axes.add_patch(Wedge(
+                    (0.0, 0.0), radius_rads, *side_tuple,
+                    width=radius_rads - minimum_rads, linewidth=0,
+                    facecolor=REGION_COLOR_DICT[result_str],
+                    zorder=REGION_ORDER_F))
+    turn_array = np.linspace(0.0, 2.0 * math.pi, 361)
+    for limit_rads in range_tuple:
+        if 0.0 < limit_rads < math.inf:
+            axes.plot(limit_rads * np.cos(turn_array),
+                      limit_rads * np.sin(turn_array),
+                      color=RANGE_COLOR_STR, linewidth=0.8, zorder=1.5)
 
 
 def draw_map_grid(axes) -> None:

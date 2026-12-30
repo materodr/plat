@@ -149,6 +149,33 @@ DOCUMENTATION_KIND_DICT = {
     "criteria_path_str": CUSTOM_KIND_STR}
 
 
+def files_in_use(session: Session, kind_str: str) -> list:
+    """List the files of a kind that the panels use (LLFR-00753).
+
+    Inputs:
+        session: the session.
+        kind_str: ENVELOPE_KIND_STR, CUSTOM_KIND_STR or
+            DEFINITION_KIND_STR.
+    Outputs: tuples (name of the panel, path), with each file only once.
+    """
+    documentation = session.documentation
+    path_dict = {
+        ENVELOPE_KIND_STR: (
+            ("Filtering", session.choice.envelope_filter_path_str),
+            ("Documentation", documentation.sub_filter_path_str)),
+        CUSTOM_KIND_STR: (
+            ("Analysis", session.custom_path_str),
+            ("Documentation", documentation.criteria_path_str)),
+        DEFINITION_KIND_STR: (
+            ("Documentation", documentation.definition_path_str),)}
+    file_dict = {}
+    for panel_str, path_str in path_dict[kind_str]:
+        if path_str:
+            file_dict.setdefault(os.path.realpath(path_str),
+                                 (panel_str, path_str))
+    return list(file_dict.values())
+
+
 def with_cases(session: Session, case_list: list) -> Session:
     """Replace the cases of a session, each once (LLFR-00267).
 

@@ -46,6 +46,21 @@ The app must save the session automatically when it closes.
 ### HLFR-00167 Last session
 When the app opens, it must ask the user whether to reopen the last session as it was.
 
+### HLFR-00244 Recent sessions
+The open button of the top panel must let the user open, from a drop-down list, one of the sessions that were last opened or saved.
+
+### HLFR-00245 Number of recent sessions
+The list of recent sessions must show at most 10 sessions, the most recent first.
+
+### HLFR-00246 Recent sessions kept
+The app must keep the list of recent sessions after it closes.
+
+### HLFR-00247 Missing recent sessions
+The list of recent sessions must leave out the sessions whose files the app can't find.
+
+### HLFR-00248 Clear the recent sessions
+The list of recent sessions must let the user empty it.
+
 ## Index creation
 
 ### HLFR-00007 Index window
@@ -577,10 +592,13 @@ The file of the partial KPI matrix must also hold a cell matrix named `subindex`
 The file of the partial KPI matrix must also hold the information of its SISO matrix file.
 
 ### HLFR-00124 Margin KPIs
-The KPIs of the Bode and Nichols analyses of a broken loop SISO system must be the lowest gain margin, the lowest phase margin, their frequencies and whether the curve enters the safe margins diamond.
+The KPIs of the Bode and Nichols analyses of a broken loop SISO system must be the lowest gain margin, the lowest phase margin, their frequencies and the diamond crossing.
+
+### HLFR-00238 Diamond crossing
+The diamond crossing must say whether the curve crosses no diamond, only the orange one or the red one of HLFR-00233.
 
 ### HLFR-00125 Step KPIs
-The KPIs of the step input analysis must be the overshoot and the undershoot in percent, the time to double and the rise time.
+The KPIs of the step input analysis must be the overshoot and the undershoot in percent and the rise time.
 
 ### HLFR-00180 Pole KPIs
 The KPIs of the poles map and pole-zero map analyses must be the position of the pole with the lowest damping, its damping, its frequency and its time to double.
@@ -606,6 +624,12 @@ The app must classify a gain or phase margin by its size, without its sign.
 
 Note: For example, a gain margin of -8 dB is as good as one of 8 dB.
 
+### HLFR-00239 Results of the diamond crossing
+The app must classify the diamond crossing as satisfactory without a crossing, as acceptable for the orange diamond and as unacceptable for the red one.
+
+### HLFR-00240 Weight of the diamond crossing
+The diamond crossing must count for the colors of the curves and of the names of the linear models.
+
 ### HLFR-00194 Colors of the results
 The app must show satisfactory results in green, acceptable ones in yellow and unacceptable ones in red.
 
@@ -619,7 +643,25 @@ The app must leave the skipped criteria out of the colors of the curves, of the 
 The safe margins diamond must have its corners 6 dB above and below the critical point and 45 deg to each side of it.
 
 ### HLFR-00127 Look of the plots
-The plots of the analyses must look like those of MATLAB, except in the colors of HLFR-00195.
+The plots of the analyses must look like those of MATLAB, except as in HLFR-00195 and HLFR-00232 to HLFR-00237.
+
+### HLFR-00232 Curves without criteria
+The curves of an analysis without criteria must be blue.
+
+### HLFR-00233 Diamonds of the criteria
+The Nichols plot of an analysis with criteria must show an orange diamond with the satisfactory margins and, inside it, a red one with the unacceptable margins.
+
+### HLFR-00237 Background of the Nichols plot
+The background of a Nichols plot with criteria must be light red inside the red diamond and light orange between the two diamonds.
+
+### HLFR-00234 Phase of the Nichols plot
+The Nichols plot must show the phase wrapped between -360 and 0 deg, with only one critical point.
+
+### HLFR-00235 Background of the maps
+The background of a map with criteria must show in light green, yellow and red where the damping is satisfactory, acceptable and unacceptable, only inside the frequency range of the analysis.
+
+### HLFR-00236 Background of the step input
+The background of a step input plot with criteria must show in light green, yellow and red where the overshoot and the undershoot are satisfactory, acceptable and unacceptable.
 
 ### HLFR-00128 Plot of an analysis
 Each plot must show one analysis of one SISO system with the curves of all the linear models of the case.
@@ -673,6 +715,9 @@ Each document must have one section for each case, with the plots of its analyse
 ### HLFR-00217 Plots of a document
 The app must create a document only from the PNG files that the execution saved, with none of them missing.
 
+### HLFR-00231 Width of the plots
+Each plot in a document must take 90% of the width of the page.
+
 ### HLFR-00150 Navigation of a document
 The navigation panel of the PDF reader and of Word must list the sections of the document.
 
@@ -681,6 +726,9 @@ Each document must start with an introduction that has the version of plat and t
 
 ### HLFR-00152 Summary table files
 The app must create one summary table file for each analysis model manager, with one tab for each case besides that of HLFR-00199.
+
+### HLFR-00241 Names of the sections and tabs
+The sections of a document and the tabs of a summary table file must have the names of the envelope filter and of the aircraft configuration of their cases.
 
 ### HLFR-00218 Missing partial KPI matrices
 The app must create a summary table file only when all its cases have their partial KPI matrices.
@@ -728,6 +776,14 @@ The progress window of the full run must show one bar for the SISO matrices, one
 
 ### HLFR-00228 Percentage of the full run
 The percentage at the top of the progress window of the full run must be the mean of those of its three bars.
+
+## Files in use
+
+### HLFR-00242 Files in use in the windows
+The envelope filter, summary table definition and custom analysis and criteria buttons of the top panel must open their windows with the file that the panels use or, without one, empty.
+
+### HLFR-00243 Choice between two files
+When two panels use different files for the same window, the app must ask the user which one to open.
 
 ## Window in use
 

@@ -96,13 +96,14 @@ class AnalysesTest(unittest.TestCase):
         for name_str in ("Bode", "Nichols"):
             kpi_list = kpis_of(name_str, LOOP_TUPLE)
             for value_f, expected_f in zip(kpi_list, (
-                    20 * math.log10(3), math.sqrt(2), 32.613, 0.74937, 1)):
+                    20 * math.log10(3), math.sqrt(2), 32.613, 0.74937)):
                 self.assertAlmostEqual(value_f, expected_f, places=3)
+            self.assertEqual(kpi_list[4], "6 dB, 45 deg diamond")
         # With a tenth of the gain, the curve is far from the point.
         a_array, b_array, c_array, d_array = LOOP_TUPLE
         kpi_list = kpis_of("Bode", (a_array, b_array, c_array / 10, d_array))
         self.assertAlmostEqual(kpi_list[0], 20 * math.log10(30), places=6)
-        self.assertEqual(kpi_list[4], 0)
+        self.assertEqual(kpi_list[4], "none")
         # With ten times the gain, the loop needs a lower one.
         kpi_list = kpis_of("Bode", (a_array, b_array, c_array * 10, d_array))
         self.assertAlmostEqual(kpi_list[0], -20 * math.log10(10 / 3),
@@ -121,31 +122,28 @@ class AnalysesTest(unittest.TestCase):
         self.assertTrue(math.isnan(kpi_list[1]) and math.isnan(kpi_list[3]))
         self.assertEqual(kpis_of("Ramp input", LOOP_TUPLE), [])
 
-    @covers("LLFR-00367", "LLFR-00368", "LLFR-00369", "LLFR-00370")
+    @covers("LLFR-00367", "LLFR-00368", "LLFR-00370")
     def test_the_step_kpis(self) -> None:
-        """The overshoot, the time to double and the rise time.
+        """The overshoot, the undershoot and the rise time.
 
         Inputs: none.
         Outputs: none.
         """
-        overshoot_f, _, double_s, rise_s = kpis_of(
+        overshoot_f, _, rise_s = kpis_of(
             "Step input", SECOND_ORDER_TUPLE)
         self.assertAlmostEqual(overshoot_f, 100 * math.exp(
             -math.pi * 0.5 / math.sqrt(0.75)), places=2)
-        self.assertTrue(math.isnan(double_s))
         self.assertAlmostEqual(rise_s, 0.818788, places=4)
         self.assertAlmostEqual(kpis_of(
-            "Step input", FIRST_ORDER_TUPLE)[3],
+            "Step input", FIRST_ORDER_TUPLE)[2],
             math.log(9), places=4)
-        overshoot_f, _, double_s, rise_s = kpis_of(
-            "Step input", UNSTABLE_TUPLE)
-        self.assertAlmostEqual(double_s, 2 * math.log(2))
+        overshoot_f, _, rise_s = kpis_of("Step input", UNSTABLE_TUPLE)
         self.assertTrue(math.isnan(overshoot_f) and math.isnan(rise_s))
         # An integrator doesn't settle, and a derivative settles at zero.
         self.assertTrue(all(math.isnan(value) for value in kpis_of(
             "Step input", LOOP_TUPLE)))
         self.assertTrue(math.isnan(kpis_of("Step input", system_of(
-            [1.0, 0.0], [1.0, 2.0, 4.0]))[3]))
+            [1.0, 0.0], [1.0, 2.0, 4.0]))[2]))
 
     @covers("LLFR-00367", "LLFR-00368")
     def test_the_step_kpis_of_fast_and_slow_modes(self) -> None:
@@ -158,7 +156,7 @@ class AnalysesTest(unittest.TestCase):
         for slow_rads in (0.005, 0.001):
             a_array = np.array([[-1.6, -16.0, 0.0], [1.0, 0.0, 0.0],
                                 [0.0, 0.0, -slow_rads]])
-            overshoot_f, _, _, rise_s = kpis_of("Step input", (
+            overshoot_f, _, rise_s = kpis_of("Step input", (
                 a_array, [1.0, 0.0, 1.0], [0.0, 15.2, 0.05 * slow_rads],
                 0.0))
             self.assertAlmostEqual(overshoot_f, 45.04, delta=0.5)
@@ -173,7 +171,7 @@ class AnalysesTest(unittest.TestCase):
         """
         a_array = np.diag([-1.0] * 4) + np.diag([1.0] * 3, 1)
         self.assertAlmostEqual(kpis_of("Step input", (
-            a_array, [0.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 0.0], 0.0))[3],
+            a_array, [0.0, 0.0, 0.0, 1.0], [1.0, 0.0, 0.0, 0.0], 0.0))[2],
             4.936, places=2)
 
     @covers("LLFR-00367", "LLFR-00368")
@@ -186,7 +184,7 @@ class AnalysesTest(unittest.TestCase):
         a_array = np.array([[-20.0, 20.0, 0.0], [0.0, -20.0, 0.0],
                             [0.0, 0.0, -0.001]])
         self.assertAlmostEqual(kpis_of("Step input", (
-            a_array, [0.0, 20.0, 0.001], [0.95, 0.0, 0.05], 0.0))[3],
+            a_array, [0.0, 20.0, 0.001], [0.95, 0.0, 0.05], 0.0))[2],
             0.2066, delta=0.003)
 
     @covers("LLFR-00364")
@@ -412,8 +410,9 @@ class AnalysisManagerTest(unittest.TestCase):
         self.assertEqual([kpi_list[0] for kpi_list in row_list[1][1]], [
             "gain margin (dB)", "gain margin frequency (rad/s)",
             "phase margin (deg)", "phase margin frequency (rad/s)",
-            "inside the diamond"])
-        self.assertAlmostEqual(row_list[2][3][2][1], 2 * math.log(2))
+            "diamond crossing"])
+        self.assertEqual([kpi_list[0] for kpi_list in row_list[1][3]], [
+            "overshoot (%)", "undershoot (%)", "rise time (s)"])
 
     @covers("LLFR-00358", "LLFR-00359", "LLFR-00360", "LLFR-00371",
             "LLFR-00372", "LLFR-00373", "LLFR-00374")

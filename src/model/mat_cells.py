@@ -3,7 +3,7 @@
 import io
 
 import numpy as np
-import scipy.io
+import scipy
 
 from model.files import FileProblem
 

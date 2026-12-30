@@ -61,6 +61,10 @@ PROGRESS_BAR_HEIGHT_I = 10
 # LLFR-00189: the joined buttons are bigger than the other icon buttons.
 JOINED_BUTTON_SIZE_I = 36
 JOINED_ICON_SIZE_I = 24
+# LLFR-00758, LLFR-00765: the arrow of the open button and its list.
+ARROW_WIDTH_I = 14
+RECENT_FOLDER_WIDTH_I = 420
+RECENT_MARGIN_TUPLE = (18, 4, 16, 4)
 ICON_BUTTON_SIZE_I = 30
 ICON_SIZE_I = 20
 SMALL_ICON_SIZE_I = 16
@@ -249,6 +253,9 @@ def style_sheet() -> str:
             color: {DISABLED_TEXT_COLOR_STR};
         }}
         QPushButton#icon_button {{ padding: 0px; }}
+        QLabel#recent_session[active="true"] {{
+            background: {SELECTED_COLOR_STR};
+        }}
         QPushButton#icon_button[linked="true"],
         QPushButton#icon_button[linked="true"]:disabled {{
             background: {DONE_COLOR_STR};

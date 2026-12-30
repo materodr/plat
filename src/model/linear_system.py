@@ -9,8 +9,7 @@ import functools
 import math
 
 import numpy as np
-import scipy.linalg
-import scipy.optimize
+import scipy
 
 # LLFR-00373: the number of samples of every response.
 SAMPLE_COUNT_I = 2001
@@ -300,7 +299,7 @@ class LinearSystem:
         return self.d_f - float(self.c_array @ state_array)
 
     def modes(self) -> tuple:
-        """Find how much of each mode the output shows (LLFR-00369).
+        """Find how much of each mode the output shows (LLFR-00373).
 
         Inputs: none.
         Outputs: a tuple (poles, size of each one in the step response).
@@ -429,7 +428,7 @@ class LinearSystem:
         return np.concatenate(time_list), np.concatenate(value_list)
 
     def is_unstable(self) -> bool:
-        """Tell whether a pole makes the response grow (LLFR-00369).
+        """Tell whether a pole makes the response grow (LLFR-00370).
 
         Inputs: none.
         Outputs: True when one has a positive real part.
@@ -621,6 +620,9 @@ def enters_diamond(response: FrequencyResponse, gain_db: float,
             corners of the diamond.
     Outputs: True when a point is strictly inside.
     """
+    if gain_db <= 0 or phase_deg <= 0:
+        # A margin of zero leaves no inside.
+        return False
     distance_array = (
         np.abs(response.gain_array) / gain_db
         + np.abs(phase_distance(response.phase_array)) / phase_deg)
