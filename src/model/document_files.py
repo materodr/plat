@@ -78,6 +78,21 @@ def register_fonts() -> None:
             matplotlib.get_data_path(), "fonts", "ttf", file_str)))
 
 
+def title_size(title_str: str, size_f: float, room_f: float) -> float:
+    """Find the size of the letters of a title (LLFR-00771).
+
+    Inputs:
+        title_str: the title, in bold.
+        size_f: the size of a title that isn't long, in points.
+        room_f: the width of its line, in points.
+    Outputs: that size, or a smaller one that fits in one line.
+    """
+    register_fonts()
+    width_f = pdfmetrics.stringWidth(title_str, "PlatSans-Bold", size_f)
+    # A little less than the line, as each program rounds the widths.
+    return min(size_f, size_f * 0.99 * room_f / max(width_f, 1.0))
+
+
 def plot_size(content_bytes: bytes, page_width_f: float) -> tuple:
     """Find the size of a plot in a page (HLFR-00231, LLFR-00745).
 
@@ -112,6 +127,8 @@ def pdf_bytes(content: DocumentContent) -> bytes:
                                    leading=18, spaceAfter=4)
     part_style = ParagraphStyle("part", section_style, spaceBefore=16,
                                 keepWithNext=1)
+    plot_style = ParagraphStyle("plot", name_style,
+                                spaceAfter=TITLE_SPACE_PT_F)
     case_style = ParagraphStyle("case", name_style, fontSize=10,
                                 leading=14, spaceBefore=12, spaceAfter=2,
                                 keepWithNext=1)
@@ -129,6 +146,19 @@ def pdf_bytes(content: DocumentContent) -> bytes:
         result = Paragraph(xml.sax.saxutils.escape(text_str), style)
         result.outline_tuple = outline_tuple
         return result
+
+    def one_line(title_str: str, style: ParagraphStyle) -> ParagraphStyle:
+        """Choose the letters of a title above a plot (LLFR-00771).
+
+        Inputs:
+            title_str: the title.
+            style: the style of a title that isn't long.
+        Outputs: the style that fits in one line.
+        """
+        # reportlab leaves 6 points at each side of the text.
+        return ParagraphStyle("line", style, fontSize=title_size(
+            title_str, style.fontSize,
+            landscape(A4)[0] - 2 * MARGIN_PT_F - 12))
 
     def detail_table(detail_tuple: tuple) -> Table:
         """Create a table of names and texts (LLFR-00460).
@@ -160,15 +190,16 @@ def pdf_bytes(content: DocumentContent) -> bytes:
                        detail_table(section.detail_tuple)]
     for section in content.section_tuple:
         outline_list = [(0, section.title_str)]
+        long_style = one_line(section.title_str, section_style)
         for plot in section.plot_tuple:
             outline_list.append((1, plot.title_str))
             image = Image(io.BytesIO(plot.content_bytes), *plot_size(
                 plot.content_bytes, landscape(A4)[0]))
             story_list += [
                 PageBreak(),
-                paragraph(section.title_str, section_style, *outline_list),
-                paragraph(plot.title_str, ParagraphStyle(
-                    "plot", name_style, spaceAfter=TITLE_SPACE_PT_F)),
+                paragraph(section.title_str, long_style, *outline_list),
+                paragraph(plot.title_str,
+                          one_line(plot.title_str, plot_style)),
                 image]
             outline_list = []
 
@@ -222,6 +253,24 @@ def word_bytes(content: DocumentContent) -> bytes:
         title_format.line_spacing = 1.0
     document.styles["Normal"].font.size = Pt(10)
 
+    def add_title(title_str: str, level_i: int):
+        """Add a title above a plot, in one line (LLFR-00771).
+
+        Inputs:
+            title_str: the title.
+            level_i: its level in the navigation panel.
+        Outputs: the paragraph.
+        """
+        heading = document.add_heading(title_str, level_i)
+        font = document.styles[f"Heading {level_i}"].font
+        page_mm, margin_mm = WORD_PAGE_TUPLE[0], WORD_MARGIN_MM_F
+        # The letters of Word are narrower than the measured ones.
+        size_f = title_size(title_str, font.size.pt,
+                            Mm(page_mm - 2 * margin_mm).pt)
+        if size_f < font.size.pt:
+            heading.runs[0].font.size = Pt(size_f)
+        return heading
+
     def add_details(detail_tuple: tuple) -> None:
         """Add a table of names and texts (LLFR-00460).
 
@@ -270,10 +319,10 @@ def word_bytes(content: DocumentContent) -> bytes:
         name_paragraph.paragraph_format.space_before = Pt(10)
         add_details(section.detail_tuple)
     for section in content.section_tuple:
-        heading = document.add_heading(section.title_str, 1)
+        heading = add_title(section.title_str, 1)
         heading.paragraph_format.page_break_before = True
         for plot in section.plot_tuple:
-            document.add_heading(plot.title_str, 2)
+            add_title(plot.title_str, 2)
             document.add_picture(
                 io.BytesIO(plot.content_bytes),
                 *map(Mm, plot_size(plot.content_bytes, WORD_PAGE_TUPLE[0])))

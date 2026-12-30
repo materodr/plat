@@ -253,7 +253,9 @@ def style_sheet() -> str:
             color: {DISABLED_TEXT_COLOR_STR};
         }}
         QPushButton#icon_button {{ padding: 0px; }}
-        QLabel#recent_session:hover {{ background: {SELECTED_COLOR_STR}; }}
+        QLabel#recent_session[active="true"] {{
+            background: {SELECTED_COLOR_STR};
+        }}
         QPushButton#icon_button[linked="true"],
         QPushButton#icon_button[linked="true"]:disabled {{
             background: {DONE_COLOR_STR};

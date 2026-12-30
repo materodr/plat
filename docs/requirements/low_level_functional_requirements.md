@@ -331,6 +331,11 @@ Note: The middle of a long folder is cut.
 
 *Parent: HLFR-00244*
 
+### LLFR-00772 Highlighted recent session
+The list must highlight the recent session that is under the mouse or that the arrow keys reached.
+
+*Parent: HLFR-00244*
+
 ### LLFR-00766 Path of a recent session
 While the mouse is over a recent session, the app must show the path of its file in a tip.
 
@@ -3765,8 +3770,15 @@ Note: Only the PDF has a footer.
 
 *Parent: HLFR-00231*
 
+### LLFR-00771 Long titles above a plot
+Each title above a plot in a document must fit in one line, with smaller letters when it is long.
+
+Note: A second line would move the plot to the next page. The navigation panel has the same text.
+
+*Parent: HLFR-00149, HLFR-00231*
+
 ### LLFR-00458 Titles in a document
-The title of a section must be the names of HLFR-00241 joined with an underscore, and that of a plot the names of its SISO system and of its analysis.
+The title of a section must be the names of HLFR-00241 joined with an underscore, and that of a plot the names of its SISO system and of its analysis, except as in LLFR-00750 and LLFR-00751.
 
 Note: For example, `EnvFilter_new_FlapsLIB_pos15`. The manager is in the name of the file and in the introduction. The number of a subfolder (LLFR-00309) stays. The messages have the whole name of the case.
 
@@ -4175,9 +4187,14 @@ Note: The window keeps its file and its changes.
 *Parent: HLFR-00242, HLFR-00243*
 
 ### LLFR-00755 File in use that can't be opened
-When the file in use can't be opened, the app must say why in a message and open the window empty.
+When the file in use can't be opened, the app must say why in a message.
 
 *Parent: HLFR-00242, HLFR-00067*
+
+### LLFR-00770 Window without its file in use
+When the file in use can't be opened, the app must open the window empty.
+
+*Parent: HLFR-00242*
 
 ### LLFR-00756 Contents of the question about two files
 The question of HLFR-00243 must show the name of each file with its panel.

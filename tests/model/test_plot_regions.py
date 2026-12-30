@@ -13,6 +13,7 @@ from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
 from matplotlib.patches import Wedge
 from PIL import Image
+from reportlab.pdfbase import pdfmetrics
 
 from tests.model.test_analyses import system_of
 from tests.support import covers
@@ -337,6 +338,43 @@ class PlotSizeTest(unittest.TestCase):
         self.assertGreaterEqual(min(bottom_list),
                                 document_files.FOOTER_PT_F + 7 + 8)
         self.assertGreaterEqual(document_files.TITLE_SPACE_PT_F, 8)
+
+    @covers("LLFR-00771", "LLFR-00459")
+    def test_long_titles_stay_with_their_plot(self) -> None:
+        """Their letters are smaller, so that they take one line.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        plain_bytes = plot_bytes(lambda figure: figure.subplots())
+        for count_i in (10, 110, 240):
+            title_str = "W" * count_i
+            content = self.content_of(plain_bytes, plain_bytes)
+            section = content.section_tuple[0]
+            plot_tuple = tuple(
+                dataclasses.replace(plot, title_str=title_str)
+                for plot in section.plot_tuple)
+            content = dataclasses.replace(content, section_tuple=(
+                dataclasses.replace(section, title_str=title_str,
+                                    plot_tuple=plot_tuple),))
+            with self.subTest(count=count_i):
+                self.assertEqual(document_files.pdf_bytes(content).count(
+                    b"/Type /Page\n"), 3)
+                document = docx.Document(io.BytesIO(
+                    document_files.word_bytes(content)))
+                heading_list = [
+                    paragraph for paragraph in document.paragraphs
+                    if paragraph.style.name.startswith("Heading")][1:]
+                self.assertEqual([heading.text for heading in heading_list],
+                                 [title_str] * 3)
+                for heading in heading_list:
+                    size = heading.runs[0].font.size
+                    if count_i == 10:
+                        self.assertIsNone(size)
+                        continue
+                    # The line of the page of Word has 762 points.
+                    self.assertLessEqual(pdfmetrics.stringWidth(
+                        title_str, "PlatSans-Bold", size.pt), 762.5)
 
 
 class ManagerPlotsTest(unittest.TestCase):

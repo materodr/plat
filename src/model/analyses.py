@@ -372,6 +372,7 @@ class PolesMapAnalysis(Analysis):
             size_rads = abs(pole)
             damping_f = -pole.real / size_rads + 0.0
             if pole.real > ZERO_LIMIT_RADS:
+                # LLFR-00369: a stable pole has none.
                 double_s = math.log(2.0) / pole.real
         return (("pole position", position),
                 ("lowest damping", damping_f),

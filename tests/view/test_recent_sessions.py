@@ -245,3 +245,66 @@ class RecentSessionsTest(CreationWindowTest):
         self.button.setEnabled(False)
         self.click_arrow(act)
         act.assert_not_called()
+
+    @covers("LLFR-00767", "LLFR-00772")
+    def test_the_highlight_follows_the_keys_and_the_mouse(self) -> None:
+        """Only one session is highlighted, the one that Enter opens.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import QPoint, QPointF, Qt
+        from PyQt6.QtGui import QEnterEvent
+        from PyQt6.QtTest import QTest
+        for path_str in self.path_list[:2]:
+            self.last_folders.remember_session(path_str)
+        choose = mock.Mock()
+        menu = self.button.create_menu(choose)
+        self.addCleanup(menu.deleteLater)
+        row_list = [action.defaultWidget() for action in menu.actions()
+                    if action.data()]
+        menu.popup(QPoint(0, 0))
+        self.addCleanup(menu.close)
+
+        def highlighted() -> list:
+            """Tell which lines have the color of a selected line.
+
+            Inputs: none.
+            Outputs: True or False for each line.
+            """
+            from view import theme
+            return [row.grab().toImage().pixelColor(3, 3).name()
+                    == theme.SELECTED_COLOR_STR for row in row_list]
+
+        self.assertEqual(highlighted(), [False, False])
+        for expected_list in ([False, False], [True, False], [False, True],
+                              [False, False]):
+            QTest.keyClick(menu, Qt.Key.Key_Down)
+            self.assertEqual(highlighted(), expected_list)
+        # The mouse takes it from the keys.
+        point = QPointF(5.0, 5.0)
+        self.application.sendEvent(row_list[1], QEnterEvent(
+            point, point, point))
+        self.assertEqual(highlighted(), [False, True])
+        QTest.keyClick(menu, Qt.Key.Key_Up)
+        self.assertEqual(highlighted(), [True, False])
+        QTest.keyClick(menu, Qt.Key.Key_Return)
+        choose.assert_called_once()
+        choose.call_args.args[0]()
+        self.assertEqual(self.controller.session_path_str,
+                         self.path_list[1])
+
+    @covers("LLFR-00761")
+    def test_the_last_session_reopened_is_listed(self) -> None:
+        """It counts as an opened one.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.open_path(self.path_list[0])
+        self.controller.last_path_str = os.path.join(self.root_str, "last")
+        self.controller.save_last_session()
+        self.last_folders.keep_sessions([])
+        self.controller.view.ask_last_session = mock.Mock(return_value=True)
+        self.controller.reopen_last_session()
+        self.assertEqual(self.shown_paths(), [self.path_list[0]])

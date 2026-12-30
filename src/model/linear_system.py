@@ -299,7 +299,7 @@ class LinearSystem:
         return self.d_f - float(self.c_array @ state_array)
 
     def modes(self) -> tuple:
-        """Find how much of each mode the output shows (LLFR-00369).
+        """Find how much of each mode the output shows (LLFR-00373).
 
         Inputs: none.
         Outputs: a tuple (poles, size of each one in the step response).
@@ -428,7 +428,7 @@ class LinearSystem:
         return np.concatenate(time_list), np.concatenate(value_list)
 
     def is_unstable(self) -> bool:
-        """Tell whether a pole makes the response grow (LLFR-00369).
+        """Tell whether a pole makes the response grow (LLFR-00370).
 
         Inputs: none.
         Outputs: True when one has a positive real part.

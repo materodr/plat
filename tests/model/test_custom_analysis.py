@@ -77,8 +77,8 @@ def pole_kpis(system: LinearSystem, minimum_rads: float = 0.0,
 class RangeTest(unittest.TestCase):
     """Check what a frequency range changes in the results."""
 
-    @covers("LLFR-00552", "LLFR-00553", "LLFR-00554", "LLFR-00555",
-            "LLFR-00556")
+    @covers("LLFR-00369", "LLFR-00552", "LLFR-00553", "LLFR-00554",
+            "LLFR-00555", "LLFR-00556")
     def test_the_kpis_of_the_poles(self) -> None:
         """A pole outside the range isn't in them, whatever its damping.
 

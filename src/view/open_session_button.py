@@ -8,8 +8,8 @@ import html
 
 from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt
 from PyQt6.QtGui import (
-    QAction, QColor, QIcon, QMouseEvent, QPainter, QPaintEvent, QPen,
-    QPolygonF)
+    QAction, QColor, QEnterEvent, QIcon, QMouseEvent, QPainter, QPaintEvent,
+    QPen, QPolygonF)
 from PyQt6.QtWidgets import (
     QLabel, QMenu, QStyle, QStyleOptionButton, QWidgetAction)
 
@@ -28,17 +28,19 @@ class SessionRow(QLabel):
     Inputs:
         path_str: the path of its file.
         choose: a function without inputs, called on a click.
+        enter: a function without inputs, called when the mouse comes.
     """
 
-    def __init__(self, path_str: str, choose) -> None:
+    def __init__(self, path_str: str, choose, enter) -> None:
         """Write the name in bold and the folder paler (LLFR-00765).
 
         Inputs:
-            path_str, choose: see the class.
+            path_str, choose, enter: see the class.
         Outputs: none.
         """
         super().__init__()
         self.choose = choose
+        self.enter = enter
         # The path of a session that was opened on this computer.
         folder_str, _, name_str = path_str.replace("\\", "/").rpartition("/")
         folder_str = self.fontMetrics().elidedText(
@@ -52,7 +54,27 @@ class SessionRow(QLabel):
         self.setObjectName("recent_session")
         # Not in the style sheet, which comes after the menu measures it.
         self.setContentsMargins(*theme.RECENT_MARGIN_TUPLE)
-        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+
+    def show_active(self, is_active_b: bool) -> None:
+        """Highlight the line or not (LLFR-00772).
+
+        Inputs:
+            is_active_b: True to highlight it.
+        Outputs: none.
+        """
+        self.setProperty("active", "true" if is_active_b else "false")
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def enterEvent(self, event: QEnterEvent) -> None:
+        """Highlight the line under the mouse (LLFR-00772).
+
+        Inputs:
+            event: the event of Qt.
+        Outputs: none.
+        """
+        self.enter()
+        super().enterEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         """Choose the session (LLFR-00767).
@@ -127,6 +149,20 @@ class OpenSessionButton(IconButton):
             action.setDefaultWidget(label)
             action.setEnabled(False)
             menu.addAction(action)
+
+        def show_active(active_action: QAction) -> None:
+            """Highlight only the line of one action (LLFR-00772).
+
+            Inputs:
+                active_action: that of the mouse or of the arrow keys.
+            Outputs: none.
+            """
+            for action in menu.actions():
+                if action.data():
+                    action.defaultWidget().show_active(
+                        action is active_action)
+
+        menu.hovered.connect(show_active)
         menu.addSeparator()
         menu.addAction(CLEAR_STR).triggered.connect(
             lambda: last_folders.keep_sessions([]))
@@ -157,9 +193,19 @@ class OpenSessionButton(IconButton):
             menu.close()
             open_session()
 
+        def enter_row() -> None:
+            """Make the line the active one of the list (LLFR-00772).
+
+            Inputs: none.
+            Outputs: none.
+            """
+            menu.setActiveAction(action)
+            menu.hovered.emit(action)
+
         action = QWidgetAction(menu)
         action.setData(path_str)
-        action.setDefaultWidget(SessionRow(path_str, click_row))
+        action.setDefaultWidget(SessionRow(
+            path_str, click_row, enter_row))
         # The Enter key.
         action.triggered.connect(open_session)
         return action

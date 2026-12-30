@@ -146,7 +146,7 @@ class FilesInUseTest(CreationWindowTest):
         self.assertEqual(window.controller.variable_list, ["new"])
         window.close_without_question()
 
-    @covers("LLFR-00755")
+    @covers("LLFR-00755", "LLFR-00770")
     def test_a_file_that_is_gone(self) -> None:
         """A message says why, and the window is empty.
 
