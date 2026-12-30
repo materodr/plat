@@ -305,6 +305,5 @@ class RecentSessionsTest(CreationWindowTest):
         self.controller.last_path_str = os.path.join(self.root_str, "last")
         self.controller.save_last_session()
         self.last_folders.keep_sessions([])
-        self.controller.view.ask_last_session = mock.Mock(return_value=True)
         self.controller.reopen_last_session()
         self.assertEqual(self.shown_paths(), [self.path_list[0]])

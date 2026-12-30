@@ -18,6 +18,12 @@ The top panel must show at its right end the text "Designed by Mateus Rodrigues"
 ### HLFR-00226 Information
 The top panel must have an information button that opens a window with the contact of the author, the terms of use and the use of the command line.
 
+### HLFR-00249 Name in the title bar
+The title bar of the main window must show the name "Plat" at its left end, on macOS to the right of the window buttons.
+
+### HLFR-00250 Session in the title bar
+While the session has a name, the title bar of the main window must show "Plat - " followed by that name.
+
 ## MATLAB
 
 ### HLFR-00090 MATLAB choice
@@ -44,7 +50,7 @@ The app must ask for confirmation before an action discards unsaved changes.
 The app must save the session automatically when it closes.
 
 ### HLFR-00167 Last session
-When the app opens, it must ask the user whether to reopen the last session as it was.
+When the app opens, it must reopen the last session as it was.
 
 ### HLFR-00244 Recent sessions
 The open button of the top panel must let the user open, from a drop-down list, one of the sessions that were last opened or saved.
@@ -591,6 +597,9 @@ The file of the partial KPI matrix must also hold a cell matrix named `subindex`
 ### HLFR-00154 Information in the partial KPI matrix
 The file of the partial KPI matrix must also hold the information of its SISO matrix file.
 
+### HLFR-00255 Criteria in the results
+The file of the partial KPI matrix must also hold the criteria that the execution used.
+
 ### HLFR-00124 Margin KPIs
 The KPIs of the Bode and Nichols analyses of a broken loop SISO system must be the lowest gain margin, the lowest phase margin, their frequencies and the diamond crossing.
 
@@ -663,6 +672,9 @@ The background of a map with criteria must show in light green, yellow and red w
 ### HLFR-00236 Background of the step input
 The background of a step input plot with criteria must show in light green, yellow and red where the overshoot and the undershoot are satisfactory, acceptable and unacceptable.
 
+### HLFR-00254 Criteria above a plot
+Each plot with criteria must show above it the satisfactory, acceptable and unacceptable values of its KPIs, in the colors of the results.
+
 ### HLFR-00128 Plot of an analysis
 Each plot must show one analysis of one SISO system with the curves of all the linear models of the case.
 
@@ -681,7 +693,7 @@ The documentation panel must let the user choose the folder from which the app r
 The documentation panel must let the user choose a custom analysis and criteria file directly below the results folder.
 
 ### HLFR-00141 Format of the documents
-The documentation panel must let the user choose either PDF or Word as the format of the documents.
+The documentation panel must let the user choose PDF, Word or both as the formats of the documents.
 
 ### HLFR-00142 Summary table option
 The documentation panel must let the user choose whether the app creates the summary tables.
@@ -707,7 +719,10 @@ The app must show a progress window with the number of cases already documented 
 The progress window of the documentation must let the user cancel the generation.
 
 ### HLFR-00148 One document for each manager
-The app must create one document for each analysis model manager that has results in the chosen folder.
+The app must create one document in each chosen format for each analysis model manager that has results in the chosen folder.
+
+### HLFR-00256 Look of the documents
+The PDF and Word documents must have the same contents and the same look.
 
 ### HLFR-00149 Sections of a document
 Each document must have one section for each case, with the plots of its analyses.
@@ -717,6 +732,15 @@ The app must create a document only from the PNG files that the execution saved,
 
 ### HLFR-00231 Width of the plots
 Each plot in a document must take 90% of the width of the page.
+
+### HLFR-00251 Linear models that did not pass
+Below each plot with criteria, a document must list the acceptable linear models and the unacceptable ones, in two separate lists.
+
+### HLFR-00252 Criteria that were not met
+Each linear model in the lists of HLFR-00251 must have after its name each criterion that it did not meet, with its value.
+
+### HLFR-00253 Linear models of the cases
+After the sections of the cases, each document must have one section for each case with the names of all its linear models.
 
 ### HLFR-00150 Navigation of a document
 The navigation panel of the PDF reader and of Word must list the sections of the document.

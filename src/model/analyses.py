@@ -57,8 +57,6 @@ class Analysis:
     """What all the analyses share.
 
     Inputs:
-        custom_name_str: the name of the custom analysis, or "" for the
-            original one.
         minimum_rads, maximum_rads: the frequencies in rad/s that it
             considers (HLFR-00178, HLFR-00179). Only the analyses that
             the user can customize use them.
@@ -72,15 +70,14 @@ class Analysis:
     name_str = ""
     kind_str = ""
 
-    def __init__(self, custom_name_str: str = "", minimum_rads: float = 0.0,
+    def __init__(self, minimum_rads: float = 0.0,
                  maximum_rads: float = math.inf) -> None:
         """Keep the frequencies (LLFR-00551, LLFR-00552).
 
         Inputs:
-            custom_name_str, minimum_rads, maximum_rads: see the class.
+            minimum_rads, maximum_rads: see the class.
         Outputs: none.
         """
-        self.custom_name_str = custom_name_str
         self.minimum_rads = minimum_rads
         self.maximum_rads = maximum_rads
 
@@ -91,15 +88,6 @@ class Analysis:
         Outputs: the kind of the response and its frequencies.
         """
         return self.kind_str, self.minimum_rads, self.maximum_rads
-
-    def title(self, original_str: str) -> str:
-        """Choose the title of the plot (LLFR-00550).
-
-        Inputs:
-            original_str: the title of the original analysis.
-        Outputs: that title or, for a custom analysis, its name.
-        """
-        return self.custom_name_str or original_str
 
     def get_response(self, system: LinearSystem):
         """Get the response, of whatever kind it is (LLFR-00355).
@@ -123,15 +111,13 @@ class Analysis:
         """
         return ()
 
-    def plot(self, figure, response_list: list, siso_name_str: str,
-             result_list: list = (),
+    def plot(self, figure, response_list: list, result_list: list = (),
              criterion_dict: dict = types.MappingProxyType({})) -> None:
         """Make the plot of all the linear models (LLFR-00355).
 
         Inputs:
             figure: an empty matplotlib Figure.
             response_list: the response of each linear model.
-            siso_name_str: the name of the SISO system.
             result_list: the result of each linear model, or an empty
                 list for an analysis without criteria (HLFR-00195).
             criterion_dict: the Criterion of each KPI with criteria, by
@@ -204,18 +190,17 @@ class BodeAnalysis(FrequencyAnalysis):
 
     name_str = "Bode"
 
-    def plot(self, figure, response_list: list, siso_name_str: str,
-             result_list: list = (),
+    def plot(self, figure, response_list: list, result_list: list = (),
              criterion_dict: dict = types.MappingProxyType({})) -> None:
         """Make the Bode plot (LLFR-00375).
 
         Inputs:
-            figure, response_list, siso_name_str, result_list,
-                criterion_dict: see Analysis.
+            figure, response_list, result_list, criterion_dict: see
+                Analysis.
         Outputs: none.
         """
-        analysis_plots.draw_bode(figure, response_list, siso_name_str,
-                                 self.title("Bode Diagram"), result_list)
+        analysis_plots.draw_bode(figure, response_list, result_list,
+                                 criterion_dict)
 
 
 class NicholsAnalysis(FrequencyAnalysis):
@@ -223,18 +208,17 @@ class NicholsAnalysis(FrequencyAnalysis):
 
     name_str = "Nichols"
 
-    def plot(self, figure, response_list: list, siso_name_str: str,
-             result_list: list = (),
+    def plot(self, figure, response_list: list, result_list: list = (),
              criterion_dict: dict = types.MappingProxyType({})) -> None:
         """Make the Nichols plot (LLFR-00376, LLFR-00377).
 
         Inputs:
-            figure, response_list, siso_name_str, result_list,
-                criterion_dict: see Analysis.
+            figure, response_list, result_list, criterion_dict: see
+                Analysis.
         Outputs: none.
         """
         analysis_plots.draw_nichols(
-            figure, response_list, siso_name_str,
+            figure, response_list,
             (DIAMOND_GAIN_DB, DIAMOND_PHASE_DEG), result_list,
             criterion_dict)
 
@@ -260,18 +244,17 @@ class TimeAnalysis(Analysis):
 
     get_response = get_time_response
 
-    def plot(self, figure, response_list: list, siso_name_str: str,
-             result_list: list = (),
+    def plot(self, figure, response_list: list, result_list: list = (),
              criterion_dict: dict = types.MappingProxyType({})) -> None:
         """Make the plot over the time (LLFR-00381).
 
         Inputs:
-            figure, response_list, siso_name_str, result_list,
-                criterion_dict: see Analysis.
+            figure, response_list, result_list, criterion_dict: see
+                Analysis.
         Outputs: none.
         """
-        analysis_plots.draw_time(figure, response_list, siso_name_str,
-                                 self.is_ramp_b, result_list, criterion_dict)
+        analysis_plots.draw_time(figure, response_list, self.is_ramp_b,
+                                 result_list, criterion_dict)
 
     def vectors(self, response: TimeResponse) -> dict:
         """Give the two vectors of the response (LLFR-00372).
@@ -379,19 +362,17 @@ class PolesMapAnalysis(Analysis):
                 ("lowest damping frequency (rad/s)", size_rads),
                 ("lowest damping time to double (s)", double_s))
 
-    def plot(self, figure, response_list: list, siso_name_str: str,
-             result_list: list = (),
+    def plot(self, figure, response_list: list, result_list: list = (),
              criterion_dict: dict = types.MappingProxyType({})) -> None:
         """Make the map (LLFR-00379).
 
         Inputs:
-            figure, response_list, siso_name_str, result_list,
-                criterion_dict: see Analysis.
+            figure, response_list, result_list, criterion_dict: see
+                Analysis.
         Outputs: none.
         """
         analysis_plots.draw_map(
-            figure, response_list, siso_name_str, self.has_zeros_b,
-            self.title("Pole-Zero Map" if self.has_zeros_b else "Pole Map"),
+            figure, response_list, self.has_zeros_b,
             (self.minimum_rads, self.maximum_rads), result_list,
             criterion_dict)
 
@@ -418,7 +399,6 @@ def create_analysis(definition: AnalysisDefinition) -> Analysis:
     Outputs: an object of the class of its original analysis.
     """
     return ANALYSIS_CLASS_DICT[definition.original_name_str](
-        definition.name_str if definition.is_custom() else "",
         definition.minimum_rads, definition.maximum_rads)
 
 

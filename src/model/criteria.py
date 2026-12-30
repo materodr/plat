@@ -332,6 +332,28 @@ def criteria_of_cells(value, definition_list: list) -> tuple:
     return tuple(criterion_list)
 
 
+def result_ranges(criterion: Criterion) -> dict:
+    """Write the values of each result with signs (LLFR-00780).
+
+    Inputs:
+        criterion: criteria that aren't skipped.
+    Outputs: a text such as "≥ 3 and < 4.5" by the names of
+        RESULT_TUPLE. Equal limits leave no acceptable value.
+    """
+    good_str, bad_str = (limit_text(value_f) for value_f in (
+        criterion.satisfactory_f, criterion.unacceptable_f))
+    if criterion.is_greater_better():
+        range_tuple = (f"≥ {good_str}",
+                       f"≥ {bad_str} and < {good_str}", f"< {bad_str}")
+    else:
+        range_tuple = (f"≤ {good_str}",
+                       f"> {good_str} and ≤ {bad_str}", f"> {bad_str}")
+    range_dict = dict(zip(RESULT_TUPLE, range_tuple))
+    if good_str == bad_str:
+        range_dict[ACCEPTABLE_STR] = ""
+    return range_dict
+
+
 def criterion_text(criterion: Criterion) -> str:
     """Explain the colors of a KPI (LLFR-00634).
 

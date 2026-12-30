@@ -10,7 +10,7 @@ from tests.support import covers, get_qt_application, requires_qt
 
 from model.criteria import Criterion
 from model.custom_analysis import CustomContent, write_custom_file
-from model.session import WORD_FORMAT_STR
+from model.session import FORMAT_TUPLE, WORD_FORMAT_STR
 from model.session_file import session_from_dict, session_to_dict
 from model.table_definition import write_definition
 
@@ -87,9 +87,9 @@ class DocumentationPanelTest(unittest.TestCase):
         panel = self.panel
         line_list = panel.findChildren(QFrame, "thin_line")
         self.assertEqual(len(line_list), 3)
-        pdf_button, word_button = panel.format_button_dict.values()
+        pdf_box, word_box = panel.format_box_dict.values()
         self.assertEqual([button.text() for button
-                          in (pdf_button, word_button)], ["PDF", "Word"])
+                          in (pdf_box, word_box)], ["PDF", "Word"])
 
         def height_of(widget) -> int:
             """Return how far a widget is from the top.
@@ -101,15 +101,15 @@ class DocumentationPanelTest(unittest.TestCase):
             return widget.mapTo(panel, QPoint(0, 0)).y()
 
         height_list = [height_of(widget) for widget in (
-            panel.folder_button, line_list[0], pdf_button, panel.tables_box,
+            panel.folder_button, line_list[0], pdf_box, panel.tables_box,
             line_list[1], panel.sub_filter_button, panel.definition_button,
             line_list[2], panel.play_button)]
         self.assertEqual(height_list, sorted(height_list))
-        self.assertEqual(height_of(pdf_button), height_of(word_button))
+        self.assertEqual(height_of(pdf_box), height_of(word_box))
         self.assertEqual(height_of(panel.play_button),
                          height_of(panel.cancel_button))
-        self.assertTrue(pdf_button.isChecked())
-        self.assertFalse(word_button.isChecked())
+        self.assertTrue(pdf_box.isChecked())
+        self.assertFalse(word_box.isChecked())
         self.assertTrue(panel.tables_box.isChecked())
         self.assertEqual(panel.tables_box.text(),
                          "Create the summary tables")
@@ -136,12 +136,14 @@ class DocumentationPanelTest(unittest.TestCase):
         panel.folder_button.click()
         self.assertEqual(panel.folder_label.full_text_str,
                          os.path.basename(self.root_str))
-        pdf_button, word_button = panel.format_button_dict.values()
-        word_button.click()
-        self.assertFalse(pdf_button.isChecked())
+        pdf_box, word_box = panel.format_box_dict.values()
+        word_box.click()
+        self.assertTrue(pdf_box.isChecked())
+        self.assertEqual(self.controller.choice().format_tuple, FORMAT_TUPLE)
+        pdf_box.click()
         panel.tables_box.click()
         choice = self.controller.choice()
-        self.assertEqual(choice.format_str, WORD_FORMAT_STR)
+        self.assertEqual(choice.format_tuple, (WORD_FORMAT_STR,))
         self.assertFalse(choice.creates_tables_b)
         self.assertFalse(panel.remove_definition_button.isEnabled())
         definition_str = os.path.join(self.root_str,
@@ -261,7 +263,7 @@ class DocumentationPanelTest(unittest.TestCase):
         self.assertFalse(window.isModal())
         locked_list = [panel.folder_button, panel.tables_box,
                        panel.definition_button, panel.sub_filter_button,
-                       *panel.format_button_dict.values(),
+                       *panel.format_box_dict.values(),
                        top_panel.new_button, top_panel.open_button]
         self.assertFalse(any(widget.isEnabled() for widget in locked_list))
         self.assertIn("documentation", " ".join(

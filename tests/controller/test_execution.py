@@ -232,8 +232,13 @@ class ExecutionTest(unittest.TestCase):
         self.assertEqual(cell_rows(content_dict["siso_matrix"]),
                          [["model", "BL"], ["plm_a.mat", 1.0]])
         self.assertEqual(cell_rows(content_dict["information"]), [
-            ["model folder", self.model_str], ["index", self.index_str],
-            ["envelope filter", self.filter_str],
+            *(row for name_str, path_str in (
+                ("model folder", self.model_str), ("index", self.index_str),
+                ("envelope filter", self.filter_str))
+              for row in ([name_str, path_str],
+                          [f"{name_str} version control", "none"],
+                          [f"{name_str} link", ""],
+                          [f"{name_str} revision", ""])),
             ["configuration", self.name_list[0]],
             ["analysis model manager", os.path.join(self.root_str, "a.m")],
             ["analysis", "BL, Bode"], ["analysis", "BL, Nichols"]])

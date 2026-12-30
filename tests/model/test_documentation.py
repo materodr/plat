@@ -18,12 +18,14 @@ from tests.mat_samples import write_cells, write_sample_filter
 from tests.result_samples import DATE_STR, write_results
 from tests.support import covers
 
-from model.documentation import DocumentationRun, case_plots, date_words
+from model.documentation import (
+    DocumentationRun, case_plots, date_words, manager_details)
 from model.files import FileProblem
 from model.mat_cells import cell_rows, read_mat_file
 from model.result_cases import (
     case_name, find_kpi_files, read_case, split_title)
-from model.session import WORD_FORMAT_STR, DocumentationChoice
+from model.session import (
+    FORMAT_TUPLE, WORD_FORMAT_STR, DocumentationChoice)
 from model.summary_table import excel_value, number_format, tab_names
 from model.table_definition import read_definition, write_definition
 from model.version import read_version
@@ -214,8 +216,42 @@ class DocumentationTest(unittest.TestCase):
         self.assertEqual(self.table(run).sheetnames, [
             "Introduction", "Index_1", "Index_2"])
         self.assertEqual(self.names(self.generate(
-            format_str=WORD_FORMAT_STR)), sorted(
+            format_tuple=(WORD_FORMAT_STR,))), sorted(
                 f"Documentation_{end_str}.docx" for end_str in end_list))
+
+    @covers("HLFR-00141", "HLFR-00148", "LLFR-00509", "LLFR-00533",
+            "LLFR-00817")
+    def test_the_formats(self) -> None:
+        """Both have the same name, and without any there is no document.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        kpi_str = write_results(self.root_str, "/x/a.m")
+        table_str = f"SummaryTable_a{NEW_DATE_STR}.xlsx"
+        self.assertEqual(self.names(self.generate(
+            format_tuple=FORMAT_TUPLE, creates_tables_b=True)), [
+                f"Documentation_a{NEW_DATE_STR}.docx",
+                f"Documentation_a{NEW_DATE_STR}.pdf", table_str])
+        # The tables don't need the PNG files.
+        for folder_str, _, name_list in os.walk(self.root_str):
+            for name_str in name_list:
+                if name_str.endswith(".png"):
+                    os.remove(os.path.join(folder_str, name_str))
+        run = self.generate(format_tuple=(), creates_tables_b=True)
+        self.assertEqual(self.names(run), [table_str])
+        self.assertEqual(run.no_plot_list, [])
+        run = self.generate(format_tuple=FORMAT_TUPLE)
+        self.assertEqual(self.names(run), [])
+        self.assertEqual(len(run.no_plot_list), 1)
+        # A number for both, when only one of them exists.
+        run = self.generate(format_tuple=(), creates_tables_b=True)
+        with open(os.path.join(self.root_str, table_str), "wb"):
+            pass
+        run = self.generate(format_tuple=(), creates_tables_b=True)
+        self.assertEqual(self.names(run),
+                         [f"SummaryTable_a_2{NEW_DATE_STR}.xlsx"])
+        self.assertIsNotNone(kpi_str)
 
     @covers("LLFR-00457", "LLFR-00458", "LLFR-00459")
     def test_the_pdf_document(self) -> None:
@@ -231,14 +267,15 @@ class DocumentationTest(unittest.TestCase):
         outline_list = written_outline(content_bytes)
         self.assertEqual(outline_list, [
             (0, "Introduction", 1), (0, "Index_i", 2), (1, "BL, Bode", 2),
-            (1, "BL, Nichols", 3), (1, "cmd, Step input", 4)])
+            (1, "BL, Nichols", 3), (1, "cmd, Step input", 4),
+            (0, "Index_i, linear models", 5)])
         # The reader shows the navigation panel when it opens the file.
         self.assertIn(b"/PageMode /UseOutlines", content_bytes)
         qt_list = pdf_outline(content_bytes)
         if qt_list is not None:
             # A real PDF reader sees the same, where Qt has one.
             self.assertEqual(qt_list, [
-                *(title_tuple[:2] for title_tuple in outline_list), 4])
+                *(title_tuple[:2] for title_tuple in outline_list), 5])
 
     @covers("LLFR-00458", "LLFR-00459", "LLFR-00460", "LLFR-00461")
     def test_the_word_document(self) -> None:
@@ -249,7 +286,7 @@ class DocumentationTest(unittest.TestCase):
         """
         write_results(self.root_str)
         content_bytes, = self.generate(
-            format_str=WORD_FORMAT_STR).file_dict.values()
+            format_tuple=(WORD_FORMAT_STR,)).file_dict.values()
         document = docx.Document(io.BytesIO(content_bytes))
         self.assertEqual(
             [(paragraph.style.name, paragraph.text)
@@ -257,26 +294,153 @@ class DocumentationTest(unittest.TestCase):
              if paragraph.style.name.startswith("Heading")], [
                 ("Heading 1", "Introduction"), ("Heading 1", "Index_i"),
                 ("Heading 2", "BL, Bode"), ("Heading 2", "BL, Nichols"),
-                ("Heading 2", "cmd, Step input")])
+                ("Heading 2", "cmd, Step input"),
+                ("Heading 1", "Index_i, linear models")])
         self.assertEqual(len(document.inline_shapes), 3)
         with zipfile.ZipFile(io.BytesIO(content_bytes)) as archive:
             self.assertEqual(len([
                 name_str for name_str in archive.namelist()
                 if name_str.endswith(".png")]), 3)
-        origin_dict, _, case_dict = [
-            {row.cells[0].text: row.cells[1].text for row in table.rows}
+        origin_dict, case_dict = [
+            {row.cells[0].text: row.cells[1].text for row in table.rows[1:]}
             for table in document.tables]
         self.assertEqual(origin_dict, {
             "Version of plat": read_version(),
-            "Date": "Jan-02-2027 08:00", "Results folder": self.root_str,
-            "File of the manager": "/x/a.m",
-            "Analysis model manager": "a.m", "Analysis model": "sample.slx",
-            "Analysis model link": "none", "Analysis model revision": "12"})
+            "Date": "Jan-02-2027 08:00",
+            "Analysis model manager": "/x/a.m", "Analysis model": "sample.slx",
+            "Analysis model version": "12"})
         self.assertEqual(case_dict, {
             "Model folder": "/models",
             "Index": os.path.join(self.root_str, "Index_i.mat"),
-            "Envelope filter": "none", "Configuration": "none",
+            "Index version": "Not versioned", "Envelope filter": "none",
+            "Configuration": "none",
             "Linear models": "2", "Date": "Dec-27-2026 13:05"})
+
+    @covers("LLFR-00783", "LLFR-00784", "LLFR-00785", "LLFR-00788",
+            "LLFR-00789")
+    def test_the_files_of_the_manager_and_of_its_model(self) -> None:
+        """Each file has its path in one line and its version in another.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        folder_str = os.path.join(self.root_str, "nasa", "models")
+        os.makedirs(folder_str)
+        manager_str = os.path.join(folder_str, "a.m")
+        model_str = os.path.join(folder_str, "b.slx")
+
+        def information(control_str: str, link_str: str, revision) -> dict:
+            """Write the information of two files of the same version.
+
+            Inputs:
+                control_str, link_str, revision: the version.
+            Outputs: the information, as the managers give it.
+            """
+            return {name_str: value for kind_str, file_str in (
+                        ("analysis model manager", "a.m"),
+                        ("analysis model", "b.slx"))
+                    for name_str, value in (
+                        (kind_str, file_str),
+                        (f"{kind_str} version control", control_str),
+                        (f"{kind_str} link", link_str),
+                        (f"{kind_str} revision", revision))}
+
+        def check(information_list: list, *text_tuple) -> None:
+            """Compare the four lines.
+
+            Inputs:
+                information_list: the information of each case.
+                text_tuple: the text of each line.
+            Outputs: none.
+            """
+            self.assertEqual(
+                manager_details(manager_str, information_list),
+                list(zip(("Analysis model manager",
+                          "Analysis model manager version",
+                          "Analysis model", "Analysis model version"),
+                         text_tuple)))
+
+        git_dict = information("Git", "https://x/nasa.git", "12ab (modified)")
+        git_str = "https://x/nasa.git - 12ab (modified)"
+        # Neither the working copy nor the model is on this computer.
+        check([git_dict], manager_str, git_str, "b.slx", git_str)
+        with open(model_str, "w", encoding="utf-8"):
+            pass
+        end_list = [os.path.join("nasa", "models", name_str)
+                    for name_str in ("a.m", "b.slx")]
+        # An old SVN has its folder at each level.
+        for parent_str in (folder_str, os.path.dirname(folder_str)):
+            os.mkdir(os.path.join(parent_str, ".svn"))
+        check([information("SVN", "svn://x", 7.0)],
+              end_list[0], "svn://x - 7", end_list[1], "svn://x - 7")
+        for parent_str in (folder_str, os.path.dirname(folder_str)):
+            os.rmdir(os.path.join(parent_str, ".svn"))
+        # In a worktree of Git, it is a file.
+        with open(os.path.join(self.root_str, "nasa", ".git"), "w",
+                  encoding="utf-8"):
+            pass
+        check([git_dict, git_dict], end_list[0], git_str, end_list[1],
+              git_str)
+        check([information("Git", "", "12ab")],
+              end_list[0], "12ab", end_list[1], "12ab")
+        # A file that Git doesn't have, also inside a working copy.
+        check([information("none", "", "")], manager_str, "Not versioned",
+              model_str, "Not versioned")
+        # The revision changed between two cases.
+        check([git_dict, information("Git", "https://x/nasa.git", "34cd")],
+              end_list[0], git_str + "; https://x/nasa.git - 34cd",
+              end_list[1], git_str + "; https://x/nasa.git - 34cd")
+        # A manager without information, and one with more of it.
+        self.assertEqual(manager_details(manager_str, [{}]),
+                         [("Analysis model manager", end_list[0])])
+        self.assertEqual(
+            manager_details(manager_str, [{"author": ""}])[1:],
+            [("Author", "none")])
+        for value, text_str in (("", "none"), (3.0, "3")):
+            self.assertEqual(
+                manager_details(manager_str, [{"analysis model": value}])[1:],
+                [("Analysis model", text_str)])
+
+    @covers("LLFR-00777", "LLFR-00778", "LLFR-00779")
+    def test_the_look_of_the_tables_in_word(self) -> None:
+        """The tables of the introduction look like a blue one of Excel.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_results(self.root_str)
+        run = self.generate(format_tuple=(WORD_FORMAT_STR,))
+        content_bytes, = [
+            content_bytes for file_str, content_bytes
+            in run.file_dict.items() if file_str.endswith(".docx")]
+        table_list = docx.Document(io.BytesIO(content_bytes)).tables
+        self.assertEqual(
+            [tuple(cell.text for cell in table.rows[0].cells)
+             for table in table_list],
+            [("Information", "Value")] * 2)
+        for table in table_list:
+            color_list = [
+                [cell._tc.xpath("./w:tcPr/w:shd/@w:fill")
+                 for cell in row.cells] for row in table.rows]
+            self.assertEqual(color_list, [
+                [["5B9BD5" if row_i == 0
+                  else "DDEBF7" if row_i % 2 else "FFFFFF"]] * 2
+                for row_i in range(len(table.rows))])
+            for cell in table.rows[0].cells:
+                font = cell.paragraphs[0].runs[0].font
+                self.assertTrue(font.bold)
+                self.assertEqual(str(font.color.rgb), "FFFFFF")
+            self.assertFalse(table.rows[1].cells[0].paragraphs[0]
+                             .runs[0].font.bold)
+            self.assertEqual(
+                [line.tag.split("}")[1] for line in table._tbl.xpath(
+                    "./w:tblPr/w:tblBorders/*[@w:color='9BC2E6']")],
+                ["top", "left", "bottom", "right", "insideH", "insideV"])
+            # Only the first row is repeated on the next pages.
+            self.assertEqual(
+                [len(row._tr.xpath("./w:trPr/w:tblHeader"))
+                 for row in table.rows],
+                [1] + [0] * (len(table.rows) - 1))
 
     @covers("LLFR-00463", "LLFR-00464", "LLFR-00465", "LLFR-00466")
     def test_the_columns_of_a_table(self) -> None:

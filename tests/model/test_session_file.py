@@ -12,8 +12,8 @@ from tests.support import covers
 from model.analysis import AnalysisElement
 from model.files import FileProblem
 from model.session import (
-    WORD_FORMAT_STR, DocumentationChoice, FilterChoice, Session,
-    missing_paths, with_new_paths)
+    PDF_FORMAT_STR, WORD_FORMAT_STR, DocumentationChoice, FilterChoice,
+    Session, missing_paths, with_new_paths)
 from model.session_file import (
     elements_from_list, read_filter_set, read_session, write_filter_set,
     write_session)
@@ -50,6 +50,26 @@ class SessionFileTest(unittest.TestCase):
             write_session(self.path_str, session)
             self.assertEqual(read_session(self.path_str), session)
 
+    @covers("LLFR-00816", "LLFR-00434")
+    def test_the_formats_of_earlier_versions(self) -> None:
+        """One format was a text, and the order doesn't matter.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_session(self.path_str, Session())
+        with open(self.path_str, encoding="utf-8") as session_file:
+            content_dict = json.load(session_file)
+        both_tuple = (PDF_FORMAT_STR, WORD_FORMAT_STR)
+        for value, format_tuple in (
+                ("word", (WORD_FORMAT_STR,)), ("pdf", (PDF_FORMAT_STR,)),
+                (["word", "pdf"], both_tuple), ([], ())):
+            content_dict["documentation"] = {"format": value}
+            with open(self.path_str, "w", encoding="utf-8") as session_file:
+                json.dump(content_dict, session_file)
+            self.assertEqual(read_session(self.path_str)
+                             .documentation.format_tuple, format_tuple)
+
     @covers("LLFR-00434", "LLFR-00443", "LLFR-00444", "LLFR-00447")
     def test_the_choices_of_the_documentation(self) -> None:
         """They come back, are those of the start or are refused.
@@ -58,15 +78,17 @@ class SessionFileTest(unittest.TestCase):
         Outputs: none.
         """
         session = Session(documentation=DocumentationChoice(
-            "/results", WORD_FORMAT_STR, True, "/x/EnvFilter_s.mat",
-            "/x/SummaryTableDefinition_d.mat"))
+            "/results", (PDF_FORMAT_STR, WORD_FORMAT_STR), True,
+            "/x/EnvFilter_s.mat", "/x/SummaryTableDefinition_d.mat"))
         write_session(self.path_str, session)
         self.assertEqual(read_session(self.path_str), session)
         with open(self.path_str, encoding="utf-8") as session_file:
             content_dict = json.load(session_file)
         for value, is_valid_b in (
                 (None, True), ({}, True), ([], False),
-                ({"format": "txt"}, False), ({"format": ["pdf"]}, False),
+                ({"format": "txt"}, False), ({"format": ["pdf"]}, True),
+                ({"format": ["txt"]}, False),
+                ({"format": 3}, False), ({"format": [["pdf"]]}, False),
                 ({"create_summary_tables": "yes"}, False),
                 ({"results_folder": 3}, False)):
             with self.subTest(value=value):
