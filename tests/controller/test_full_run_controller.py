@@ -335,6 +335,27 @@ class FullRunTest(unittest.TestCase):
         self.assertEqual(self.full_view.ask_plots.call_count, count_i + 1)
         self.full_run.cancel()
 
+    @covers("LLFR-00695", "LLFR-00698", "LLFR-00817")
+    def test_a_full_run_without_documents(self) -> None:
+        """It doesn't ask about the PNG files, but needs the tables.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.set_option("saves_plots_b", False)
+        self.documentation.set_format("pdf", False)
+        self.documentation.change_choice(creates_tables_b=False)
+        self.full_run.start()
+        self.assertFalse(self.full_run.is_active_b)
+        self.assertIn("summary tables",
+                      self.full_view.show_problem.call_args[0][1])
+        self.documentation.change_choice(creates_tables_b=True)
+        self.full_run.start()
+        self.full_view.ask_plots.assert_not_called()
+        self.finish()
+        self.assertEqual(self.documents(self.folders()[1]),
+                         ["SummaryTable"])
+
     @covers("LLFR-00702", "LLFR-00703")
     def test_the_folders_that_are_chosen(self) -> None:
         """Only one is used for both, and the output folder wins.

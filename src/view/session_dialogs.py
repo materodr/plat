@@ -27,29 +27,6 @@ class SessionDialogs(FileDialogs):
         """
         return self.ask_unsaved("session")
 
-    def ask_last_session(self, path_str: str) -> bool:
-        """Ask whether to reopen the last session (HLFR-00167, LLFR-00522).
-
-        Inputs:
-            path_str: the path of its session file, or "".
-        Outputs: True to reopen it, False to start empty.
-        """
-        message_box = QMessageBox(self.parent_widget)
-        message_box.setIcon(QMessageBox.Icon.Question)
-        message_box.setWindowTitle("Last session")
-        message_box.setText("Reopen the last session?")
-        name_str = f"\"{os.path.basename(path_str)}\"" if path_str else "It"
-        message_box.setInformativeText(
-            f"{name_str} comes back as it was when plat closed.")
-        reopen_button = message_box.addButton(
-            "Reopen", QMessageBox.ButtonRole.AcceptRole)
-        # The Esc key also starts an empty session.
-        message_box.addButton("Start empty",
-                              QMessageBox.ButtonRole.RejectRole)
-        message_box.setDefaultButton(reopen_button)
-        message_box.exec()
-        return message_box.clickedButton() is reopen_button
-
     def remember_session(self, path_str: str) -> None:
         """Put a session first among the recent ones (LLFR-00761).
 

@@ -258,7 +258,7 @@ class PlotsTest(unittest.TestCase):
         figure = Figure()
         analysis.plot(figure, [
             analysis.get_response(LinearSystem(*matrices))
-            for matrices in matrix_tuple], "a_name")
+            for matrices in matrix_tuple])
         return figure
 
     @covers("LLFR-00375")
@@ -340,12 +340,12 @@ class PlotsTest(unittest.TestCase):
                                         (3.0, [-0.2, -3.0]),
                                         (math.inf, [-0.2, -3.0])):
             analysis = ANALYSIS_CLASS_DICT["Poles map"](
-                "Poles map a", 0.0, maximum_rads)
+                0.0, maximum_rads)
             response = analysis.get_response(system)
             np.testing.assert_allclose(
                 sorted(response.pole_array.real), sorted(pole_list))
             figure = Figure()
-            analysis.plot(figure, [response], "BL")
+            analysis.plot(figure, [response])
             left_f, right_f = figure.axes[0].get_xlim()
             bottom_f, top_f = figure.axes[0].get_ylim()
             with self.subTest(maximum_rads=maximum_rads):

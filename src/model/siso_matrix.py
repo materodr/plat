@@ -22,6 +22,7 @@ from model.model_index import (
     subindex_matrices)
 from model.result_files import MATRIX_PREFIX_STR, with_date, without_date
 from model.session import FilterChoice
+from model.working_copy import file_version
 
 # LLFR-00308: the name of a case whose model folder is a whole disk.
 ROOT_NAME_STR = "models"
@@ -40,6 +41,11 @@ FOLDER_ROW_STR = "model folder"
 CONFIGURATION_ROW_STR = "configuration"
 MANAGER_ROW_STR = "analysis model manager"
 ANALYSIS_ROW_STR = "analysis"
+INDEX_ROW_STR = "index"
+FILTER_ROW_STR = "envelope filter"
+# LLFR-00790: the rows after that of a file, with its version.
+VERSION_PART_TUPLE = ("version control", "link", "revision")
+FILE_ROW_TUPLE = (FOLDER_ROW_STR, INDEX_ROW_STR, FILTER_ROW_STR)
 
 
 class MatrixProblem(FileProblem):
@@ -115,8 +121,8 @@ def parts_of(case: Case) -> list:
     """
     choice = case.choice
     row_list = [(FOLDER_ROW_STR, choice.folder_path_str),
-                ("index", choice.index_path_str),
-                ("envelope filter", choice.envelope_filter_path_str),
+                (INDEX_ROW_STR, choice.index_path_str),
+                (FILTER_ROW_STR, choice.envelope_filter_path_str),
                 (CONFIGURATION_ROW_STR, ", ".join(choice.ticked_name_tuple))]
     part_list = []
     for path_str in dict.fromkeys(element.manager_path_str for element
@@ -268,8 +274,46 @@ def saved_in(folder_path_str: str) -> list:
                 and os.path.isfile(path_str)):
             saved_list.append(SavedMatrix(
                 path_str, os.path.getmtime(path_str),
-                read_information(path_str)))
+                # The versions don't tell the cases apart.
+                without_versions(read_information(path_str))))
     return saved_list
+
+
+def without_versions(row_tuple: tuple,
+                     name_tuple: tuple = FILE_ROW_TUPLE) -> tuple:
+    """Leave the versions of files out of an information (LLFR-00790).
+
+    Inputs:
+        row_tuple: the rows of the information.
+        name_tuple: the rows of the files.
+    Outputs: the other rows.
+    """
+    left_out_set = {f"{name_str} {part_str}" for name_str in name_tuple
+                    for part_str in VERSION_PART_TUPLE}
+    return tuple(row for row in row_tuple
+                 if not row or str(row[0]) not in left_out_set)
+
+
+def with_versions(row_tuple: tuple,
+                  name_tuple: tuple = FILE_ROW_TUPLE) -> tuple:
+    """Add the versions that files have now (LLFR-00790, LLFR-00794).
+
+    Inputs:
+        row_tuple: the rows of the information of a case.
+        name_tuple: the rows of the files. The earlier versions of the
+            others stay.
+    Outputs: the rows, with those of the version after each file. A version
+        that can't be known has none.
+    """
+    row_list = []
+    for row in without_versions(row_tuple, name_tuple):
+        row_list.append(row)
+        if (len(row) == 2 and str(row[0]) in name_tuple
+                and row[1] and isinstance(row[1], str)):
+            row_list += [(f"{row[0]} {part_str}", text_str)
+                         for part_str, text_str in zip(
+                             VERSION_PART_TUPLE, file_version(row[1]))]
+    return tuple(row_list)
 
 
 def find_saved(output_path_str: str, case: Case = None) -> list:
@@ -490,6 +534,8 @@ def create_matrices(link, output_path_str: str, case: Case,
     path_list = target_paths(output_path_str, case, date_str)
     for place_i, (part, path_str) in enumerate(
             zip(parts_of(case), path_list)):
+        part = dataclasses.replace(
+            part, information_tuple=with_versions(part.information_tuple))
         try:
             link.create_siso_matrix(part, model_path_list, row_list,
                                     path_str)

@@ -15,10 +15,11 @@ from model.documentation import DocumentationRun, DocumentationState
 from model.envelope_filter_file import read_envelope_filter
 from model.files import FileProblem, reason_of, write_file
 from model.result_files import date_text
-from model.session import DocumentationChoice
+from model.session import FORMAT_TUPLE, DocumentationChoice
 from model.table_definition import read_definition
 
 NO_FOLDER_STR = "Choose the folder of the results."
+NO_FILES_STR = "Tick PDF, Word or the summary tables."
 EXECUTION_RUNS_STR = "Wait for the end of the execution, or pause it."
 GENERATION_RUNS_STR = "Wait for the end of the documentation, or cancel it."
 
@@ -102,6 +103,8 @@ class DocumentationController:
         missing_list = []
         if not self.choice().results_folder_path_str:
             missing_list.append(NO_FOLDER_STR)
+        if not self.choice().creates_files():
+            missing_list.append(NO_FILES_STR)
         if self.execution_controller.is_running_b:
             missing_list.append(EXECUTION_RUNS_STR)
         return missing_list
@@ -160,6 +163,20 @@ class DocumentationController:
             self.session_controller.change_session(dataclasses.replace(
                 session, documentation=dataclasses.replace(
                     session.documentation, **field_dict)))
+
+    def set_format(self, format_str: str, is_ticked_b: bool) -> None:
+        """Tick or untick a format (HLFR-00141, LLFR-00435).
+
+        Inputs:
+            format_str: one of FORMAT_TUPLE.
+            is_ticked_b: True when it is ticked.
+        Outputs: none.
+        """
+        ticked_set = set(self.choice().format_tuple) - {format_str}
+        if is_ticked_b:
+            ticked_set.add(format_str)
+        self.change_choice(format_tuple=tuple(
+            name_str for name_str in FORMAT_TUPLE if name_str in ticked_set))
 
     def choose_results_folder(self) -> None:
         """Let the user choose the results folder (LLFR-00431).
@@ -263,8 +280,12 @@ class DocumentationController:
             # LLFR-00474: the user cancelled it.
             return
         if error is not None:
-            self.leave_generation("The documentation wasn't created",
-                                  reason_of(error))
+            # LLFR-00135: with the file that caused the problem.
+            path_str = getattr(error, "filename", None)
+            self.leave_generation(
+                "The documentation wasn't created",
+                f"{path_str}: {reason_of(error)}" if path_str
+                else reason_of(error))
         elif has_step_b is None:
             self.end_generation()
         else:

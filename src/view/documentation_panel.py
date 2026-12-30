@@ -2,7 +2,7 @@
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QCheckBox, QHBoxLayout, QMenu, QRadioButton, QVBoxLayout, QWidget)
+    QCheckBox, QHBoxLayout, QMenu, QVBoxLayout, QWidget)
 
 from model.documentation import DocumentationState
 from model.session import (
@@ -34,7 +34,7 @@ class DocumentationPanel(SidePanel):
         folder_button, folder_label: choose the results folder and show it.
         criteria_button, criteria_label, remove_criteria_button: the
             custom analysis and criteria file.
-        format_button_dict: the choice of each format.
+        format_box_dict: the tick box of each format.
         tables_box: tells whether the summary tables are created.
         sub_filter_button, sub_filter_label, remove_sub_filter_button:
             the sub-filter.
@@ -97,28 +97,29 @@ class DocumentationPanel(SidePanel):
         self.panel_layout.addLayout(choice_layout)
 
     def create_documents(self) -> None:
-        """Create the formats and the tick box (LLFR-00435, LLFR-00436).
+        """Create the tick boxes of the files (LLFR-00435, LLFR-00436).
 
         Inputs: none.
         Outputs: none.
         """
         self.panel_layout.addWidget(titled_label("Documents",
                                                  "section_title"))
-        self.format_button_dict = {}
+        self.format_box_dict = {}
         format_layout = QHBoxLayout()
         format_layout.setSpacing(theme.FORMAT_SPACING_I)
         for format_str, text_str in FORMAT_TEXT_TUPLE:
-            # Qt marks exactly one of the two.
-            format_button = QRadioButton(text_str)
-            format_button.clicked.connect(
-                lambda _, name_str=format_str:
-                self.controller.change_choice(format_str=name_str))
-            self.format_button_dict[format_str] = format_button
-            format_layout.addWidget(format_button)
+            format_box = QCheckBox(text_str)
+            # On macOS, Qt would put it 2 pixels to the left of the titles.
+            format_box.setAttribute(
+                Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
+            format_box.toggled.connect(
+                lambda is_ticked_b, name_str=format_str:
+                self.controller.set_format(name_str, is_ticked_b))
+            self.format_box_dict[format_str] = format_box
+            format_layout.addWidget(format_box)
         format_layout.addStretch()
         self.panel_layout.addLayout(format_layout)
         self.tables_box = QCheckBox("Create the summary tables")
-        # On macOS, Qt would put it 2 pixels to the left of the titles.
         self.tables_box.setAttribute(
             Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
         self.tables_box.toggled.connect(
@@ -211,15 +212,18 @@ class DocumentationPanel(SidePanel):
                 (self.definition_label, choice.definition_path_str,
                  NO_DEFINITION_STR)):
             label.show_path(path_str, empty_str)
-        self.format_button_dict[choice.format_str].setChecked(True)
-        self.tables_box.blockSignals(True)
-        self.tables_box.setChecked(choice.creates_tables_b)
-        self.tables_box.blockSignals(False)
+        for box, is_ticked_b in (
+                *((box, format_str in choice.format_tuple)
+                  for format_str, box in self.format_box_dict.items()),
+                (self.tables_box, choice.creates_tables_b)):
+            box.blockSignals(True)
+            box.setChecked(is_ticked_b)
+            box.blockSignals(False)
         # LLFR-00478: nothing changes until the generation ends.
         is_free_b = not state.is_running_b
         for widget in (self.folder_button, self.criteria_button,
                        self.tables_box,
-                       *self.format_button_dict.values(),
+                       *self.format_box_dict.values(),
                        self.sub_filter_button, self.definition_button):
             widget.setEnabled(is_free_b)
         self.remove_criteria_button.setEnabled(

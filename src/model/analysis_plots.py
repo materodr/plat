@@ -13,7 +13,8 @@ import numpy as np
 
 from model.criteria import (
     ACCEPTABLE_STR, DAMPING_STR, OVERSHOOT_STR, RESULT_TUPLE,
-    SATISFACTORY_STR, UNACCEPTABLE_STR, UNDERSHOOT_STR, diamond_sizes)
+    SATISFACTORY_STR, UNACCEPTABLE_STR, UNDERSHOOT_STR, diamond_sizes,
+    result_ranges)
 
 # HLFR-00232, LLFR-00622: the first color of the curves of MATLAB.
 CURVE_COLOR_STR = "#1171BE"
@@ -23,6 +24,14 @@ RESULT_COLOR_DICT = {SATISFACTORY_STR: "#2E9E3F", ACCEPTABLE_STR: "#E0A800",
 # HLFR-00235, HLFR-00236: light, so that the curves are seen over them.
 REGION_COLOR_DICT = {SATISFACTORY_STR: "#E3F4E1", ACCEPTABLE_STR: "#FFF6CF",
                      UNACCEPTABLE_STR: "#FBE0DE"}
+# LLFR-00798: those of the tables of the introduction.
+VALUE_COLOR_DICT = {SATISFACTORY_STR: "#D5EDCB", ACCEPTABLE_STR: "#FFF2B8",
+                    UNACCEPTABLE_STR: "#FFCFC9"}
+# In points: the height of the line of criteria above a plot, its largest
+# width and the space at each side of a value in its color.
+CRITERIA_HEIGHT_PT_F = 8.0
+CRITERIA_WIDTH_PT_F = 620.0
+CRITERION_MARGIN_PT_F = 4.0
 # HLFR-00233, HLFR-00237: the line and the inside of the two diamonds.
 OUTER_COLOR_TUPLE = ("#F28C00", "#FFE9C7")
 INNER_COLOR_TUPLE = ("#D62728", "#FBE0DE")
@@ -98,33 +107,69 @@ def curve_style(place_i: int, result_list: list, order_f: float) -> dict:
             "zorder": order_f + 0.1 * (1 + RESULT_TUPLE.index(result_str))}
 
 
-def write_titles(figure, title_str: str, name_str: str) -> None:
-    """Write the title and the SISO system above a plot (LLFR-00375).
+def write_criteria(axes, criterion_dict: dict) -> None:
+    """Write the criteria in one line above a plot (LLFR-00797, LLFR-00798).
 
     Inputs:
-        figure: the matplotlib Figure.
-        title_str: the title.
-        name_str: the name of the SISO system.
-    Outputs: none.
+        axes: the axes below the line.
+        criterion_dict: the Criterion of each KPI, none of them skipped.
+    Outputs: none. Nothing is written without criteria (LLFR-00799).
     """
-    axes = figure.axes[0]
-    axes.set_title(title_str, pad=20, parse_math=False)
-    axes.annotate(name_str, (0.5, 1.0), (0, 5), xycoords="axes fraction",
-                  textcoords="offset points", ha="center", va="bottom",
-                  fontsize=9, parse_math=False)
+    if not criterion_dict:
+        return
+    from matplotlib.patches import Rectangle
+    from matplotlib.transforms import Affine2D, ScaledTranslation
+    figure = axes.figure
+    # The positions are in points, from the middle of the top of the axes.
+    transform = (Affine2D().scale(1 / 72) + figure.dpi_scale_trans
+                 + ScaledTranslation(0.5, 1.0, axes.transAxes))
+    # Each part of the line, its result or "", and the space after it.
+    part_list = []
+    for place_i, criterion in enumerate(criterion_dict.values(), start=1):
+        range_dict = {result_str: text_str for result_str, text_str
+                      in result_ranges(criterion).items() if text_str}
+        # LLFR-00814: the regions of a map are those of any damping.
+        kpi_str = ("damping" if criterion.kpi_str == DAMPING_STR
+                   else criterion.kpi_str)
+        text_list = [(kpi_str, "", 4.0), *(
+            (text_str, result_str, 2.0)
+            for result_str, text_str in range_dict.items())]
+        if place_i < len(criterion_dict):
+            text_list.append((",", "", 6.0))
+        part_list += [
+            (axes.text(0.0, CRITERIA_HEIGHT_PT_F, text_str, ha="center",
+                       va="baseline", fontsize=8, parse_math=False,
+                       transform=transform), result_str, space_f)
+            for text_str, result_str, space_f in text_list]
+    width_list = [
+        text.get_window_extent().width * 72 / figure.dpi
+        + (2 * CRITERION_MARGIN_PT_F if result_str else 0.0)
+        for text, result_str, _ in part_list]
+    line_f = sum(width_list) + sum(space_f for *_, space_f in part_list[:-1])
+    # LLFR-00812: the letters and the spaces get smaller together.
+    scale_f = min(1.0, CRITERIA_WIDTH_PT_F / line_f)
+    left_f = -line_f * scale_f / 2
+    for (text, result_str, space_f), width_f in zip(part_list, width_list):
+        text.set_fontsize(text.get_fontsize() * scale_f)
+        width_f *= scale_f
+        text.set_x(left_f + width_f / 2)
+        if result_str:
+            axes.add_patch(Rectangle(
+                (left_f, CRITERIA_HEIGHT_PT_F - 3.5 * scale_f), width_f,
+                13.0 * scale_f, transform=transform, clip_on=False,
+                linewidth=0, facecolor=VALUE_COLOR_DICT[result_str]))
+        left_f += width_f + space_f * scale_f
 
 
-def draw_bode(figure, response_list: list, name_str: str,
-              title_str: str = "Bode Diagram",
-              result_list: list = ()) -> None:
+def draw_bode(figure, response_list: list, result_list: list = (),
+              criterion_dict: dict = types.MappingProxyType({})) -> None:
     """Draw the gain above the phase (LLFR-00375).
 
     Inputs:
         figure: the empty matplotlib Figure.
         response_list: a FrequencyResponse for each linear model.
-        name_str: the name of the SISO system.
-        title_str: the title (LLFR-00550).
         result_list: see curve_style.
+        criterion_dict: the Criterion of each KPI with criteria.
     Outputs: none.
     """
     from matplotlib.ticker import LogLocator, MultipleLocator
@@ -150,7 +195,7 @@ def draw_bode(figure, response_list: list, name_str: str,
     gain_axes.set_ylabel("Magnitude (dB)")
     phase_axes.set_ylabel("Phase (deg)")
     phase_axes.set_xlabel("Frequency (rad/s)")
-    write_titles(figure, title_str, name_str)
+    write_criteria(figure.axes[0], criterion_dict)
 
 
 def phase_step(span_deg: float) -> float:
@@ -166,15 +211,14 @@ def phase_step(span_deg: float) -> float:
     return 360.0 * math.ceil(span_deg / 360.0 / 7.0)
 
 
-def draw_nichols(figure, response_list: list, name_str: str,
-                 diamond_tuple: tuple, result_list: list = (),
+def draw_nichols(figure, response_list: list, diamond_tuple: tuple,
+                 result_list: list = (),
                  criterion_dict: dict = types.MappingProxyType({})) -> None:
     """Draw the gain over the phase (HLFR-00234, LLFR-00376).
 
     Inputs:
         figure: the empty matplotlib Figure.
         response_list: a FrequencyResponse for each linear model.
-        name_str: the name of the SISO system.
         diamond_tuple: the height in dB and the width in degrees of the
             safe margins diamond, from its center.
         result_list: see curve_style.
@@ -203,7 +247,7 @@ def draw_nichols(figure, response_list: list, name_str: str,
         draw_diamond(axes, diamond_tuple, DIAMOND_COLOR_STR)
     axes.set_xlabel("Open-Loop Phase (deg)")
     axes.set_ylabel("Open-Loop Gain (dB)")
-    write_titles(figure, "Nichols Chart", name_str)
+    write_criteria(axes, criterion_dict)
 
 
 def wrapped_curve(phase_array, gain_array) -> tuple:
@@ -333,15 +377,14 @@ def draw_closed_line(axes, closed_array, center_deg: float) -> None:
               color=CHART_COLOR_STR, linewidth=0.5, zorder=1)
 
 
-def draw_time(figure, response_list: list, name_str: str,
-              is_ramp_b: bool, result_list: list = (),
+def draw_time(figure, response_list: list, is_ramp_b: bool,
+              result_list: list = (),
               criterion_dict: dict = types.MappingProxyType({})) -> None:
     """Draw time responses (LLFR-00381).
 
     Inputs:
         figure: the empty matplotlib Figure.
         response_list: a TimeResponse for each linear model.
-        name_str: the name of the SISO system.
         is_ramp_b: True for a ramp, whose input is shown.
         result_list: see curve_style.
         criterion_dict: the Criterion of each KPI with criteria.
@@ -370,8 +413,7 @@ def draw_time(figure, response_list: list, name_str: str,
     axes.set_axisbelow(True)
     axes.set_xlabel("Time (seconds)")
     axes.set_ylabel("Amplitude")
-    write_titles(figure, "Ramp Response" if is_ramp_b else "Step Response",
-                 name_str)
+    write_criteria(axes, criterion_dict)
 
 
 def draw_step_regions(axes, criterion_dict: dict) -> None:
@@ -406,8 +448,7 @@ def draw_step_regions(axes, criterion_dict: dict) -> None:
                              zorder=REGION_ORDER_F)
 
 
-def draw_map(figure, response_list: list, name_str: str,
-             has_zeros_b: bool, title_str: str,
+def draw_map(figure, response_list: list, has_zeros_b: bool,
              range_tuple: tuple = (0.0, math.inf),
              result_list: list = (),
              criterion_dict: dict = types.MappingProxyType({})) -> None:
@@ -416,9 +457,7 @@ def draw_map(figure, response_list: list, name_str: str,
     Inputs:
         figure: the empty matplotlib Figure.
         response_list: a PolesAndZeros for each linear model.
-        name_str: the name of the SISO system.
         has_zeros_b: True to show the zeros too.
-        title_str: the title (LLFR-00550).
         range_tuple: the smallest and the largest frequency considered,
             in rad/s.
         result_list: see curve_style.
@@ -470,7 +509,7 @@ def draw_map(figure, response_list: list, name_str: str,
                   linestyle=(0, (6, 3, 1, 3)), zorder=2)
     axes.set_xlabel("Real Axis (seconds$^{-1}$)")
     axes.set_ylabel("Imaginary Axis (seconds$^{-1}$)")
-    write_titles(figure, title_str, name_str)
+    write_criteria(figure.axes[0], criterion_dict)
 
 
 def draw_damping_regions(axes, criterion, range_tuple: tuple) -> None:

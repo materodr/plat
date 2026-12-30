@@ -68,7 +68,8 @@ class DocumentationChoice:
 
     Inputs:
         results_folder_path_str: the folder of the results, or "".
-        format_str: one of FORMAT_TUPLE.
+        format_tuple: the ticked formats, in the order of FORMAT_TUPLE.
+            Without any, only the tables are created (LLFR-00817).
         creates_tables_b: True to create the summary tables.
         sub_filter_path_str: the envelope filter file that chooses the
             linear models of the tables, or "" for all of them.
@@ -79,11 +80,19 @@ class DocumentationChoice:
 
     # LLFR-00434, LLFR-00437: PDF, with the tables, at the start.
     results_folder_path_str: str = ""
-    format_str: str = PDF_FORMAT_STR
+    format_tuple: tuple = (PDF_FORMAT_STR,)
     creates_tables_b: bool = True
     sub_filter_path_str: str = ""
     definition_path_str: str = ""
     criteria_path_str: str = ""
+
+    def creates_files(self) -> bool:
+        """Tell whether a generation would create files (LLFR-00470).
+
+        Inputs: none.
+        Outputs: False without a format and without the tables.
+        """
+        return bool(self.format_tuple) or self.creates_tables_b
 
 
 @dataclasses.dataclass(frozen=True)

@@ -8,7 +8,8 @@ import dataclasses
 import datetime
 import os
 
-from controller.documentation_controller import DocumentationController
+from controller.documentation_controller import (
+    NO_FILES_STR, DocumentationController)
 from controller.execution_controller import ExecutionController
 from controller.session_controller import SessionController
 from model.execution import DONE_STR
@@ -71,7 +72,11 @@ class FullRunController:
         Inputs: none.
         Outputs: a sentence for each missing thing.
         """
-        return self.execution_controller.missing_list(needs_folder_b=False)
+        missing_list = self.execution_controller.missing_list(
+            needs_folder_b=False)
+        if not self.documentation_controller.choice().creates_files():
+            missing_list.append(NO_FILES_STR)
+        return missing_list
 
     def follow(self) -> None:
         """Show the full run, and see that a step was cancelled.
@@ -126,7 +131,9 @@ class FullRunController:
         Inputs: none.
         Outputs: True when the full run can start.
         """
-        if self.session_controller.session.options.saves_plots_b:
+        session = self.session_controller.session
+        if session.options.saves_plots_b or (
+                not session.documentation.format_tuple):
             return True
         answer_str = self.view.ask_plots()
         if answer_str == TICK_ANSWER_STR:

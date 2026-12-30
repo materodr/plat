@@ -15,6 +15,7 @@ from model.analysis_manager import (
     CUSTOM_COLUMNS_STR, CUSTOM_TITLE_TUPLE, DIAMOND_MATRIX_STR,
     KPI_MATRIX_NAME_STR, PLOT_FILES_STR, column_title,
     information_matrices, plot_name)
+from model.criteria import CRITERIA_MATRIX_STR, criteria_of_cells
 from model.custom_analysis import definition_of_row
 from model.files import FileProblem
 from model.mat_cells import cell_rows, read_mat_file
@@ -48,6 +49,8 @@ class ResultCase:
         section_str: the title of its section and of its tab (HLFR-00241).
         diamond_tuple: the titles of the columns with the diamonds of the
             criteria (LLFR-00749).
+        criterion_tuple: the Criterion objects that the execution used
+            (HLFR-00255), or () in a file that doesn't say.
     """
 
     name_str: str
@@ -62,6 +65,7 @@ class ResultCase:
     plot_dict: dict = None
     section_str: str = ""
     diamond_tuple: tuple = ()
+    criterion_tuple: tuple = ()
 
     def split_title(self, title) -> tuple:
         """Find what a column of KPIs is about (LLFR-00558).
@@ -286,7 +290,7 @@ def read_case(kpi_path_str: str, prefix_str: str = "") -> ResultCase:
     content_dict = read_mat_file(kpi_path_str, [
         KPI_MATRIX_NAME_STR, SUBINDEX_NAME_STR, INFORMATION_NAME_STR,
         MANAGER_INFORMATION_STR, CUSTOM_COLUMNS_STR, PLOT_FILES_STR,
-        DIAMOND_MATRIX_STR])
+        DIAMOND_MATRIX_STR, CRITERIA_MATRIX_STR])
     kpi_array = content_dict.get(KPI_MATRIX_NAME_STR)
     kpi_list = cell_rows(kpi_array)
     if len(kpi_list) < 2 or len(kpi_list[0]) < 2:
@@ -316,19 +320,23 @@ def read_case(kpi_path_str: str, prefix_str: str = "") -> ResultCase:
         raise FileProblem("The information of its analysis model manager "
                           "is damaged.")
     name_str = case_name(kpi_path_str, manager_path_str)
+    custom_dict = read_custom_columns(content_dict.get(CUSTOM_COLUMNS_STR))
     return ResultCase(
         prefix_str + name_str, kpi_path_str,
         matrix_path_str, manager_path_str,
         tuple(map(tuple, information_list)),
         tuple(map(tuple, manager_list)), kpi_array,
         cell_rows(content_dict.get(SUBINDEX_NAME_STR)),
-        read_custom_columns(content_dict.get(CUSTOM_COLUMNS_STR)),
+        custom_dict,
         # The first row has the titles.
         dict_of(cell_rows(content_dict[PLOT_FILES_STR])[1:])
         if PLOT_FILES_STR in content_dict else None,
         prefix_str + section_name(name_str, dict_of(information_list)),
         tuple(row[0] for row in cell_rows(
-            content_dict.get(DIAMOND_MATRIX_STR))[1:]))
+            content_dict.get(DIAMOND_MATRIX_STR))[1:]),
+        criteria_of_cells(
+            content_dict.get(CRITERIA_MATRIX_STR),
+            [definition for _, definition in custom_dict.values()]))
 
 
 def read_plot(case: ResultCase, title_str: str) -> bytes:

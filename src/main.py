@@ -37,7 +37,7 @@ def main() -> int:
     system_panels.load_panels_soon()
     # LLFR-00735: the first plot or file doesn't wait for them.
     QTimer.singleShot(LIBRARY_DELAY_MS_I, library_warm_up.start_loading)
-    # LLFR-00521: the question comes over the window that is already there.
+    # LLFR-00522: the session appears in the window that is already there.
     QTimer.singleShot(0, app.session_controller.reopen_last_session)
     return application.exec()
 

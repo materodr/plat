@@ -11,26 +11,34 @@ from model.analysis_manager import (
 from model.criteria import DIAMOND_KPI_STR, criterion_text
 from model.custom_analysis import read_criteria
 from model.documents import (
-    DocumentContent, DocumentPlot, DocumentSection, introduction_rows)
+    NO_CRITERIA_STR, DocumentContent, DocumentPlot, DocumentSection,
+    introduction_rows)
 from model.envelope_filter_file import read_envelope_filter
+from model.failed_models import failed_models
 from model.files import FileProblem, reason_of
 from model.mat_cells import cell_rows
+from model.matrix_versions import CONTROL_TUPLE, KIND_TUPLE
 from model.numbers import number_text
 from model.result_cases import (
     ResultCase, case_name, count_kpi_models, dict_of, find_kpi_files,
     find_missing_kpis, folder_prefixes, read_case, read_plot)
 from model.result_files import MONTH_TUPLE, date_of
-from model.session import PDF_FORMAT_STR, DocumentationChoice
+from model.session import (
+    PDF_FORMAT_STR, WORD_FORMAT_STR, DocumentationChoice)
 from model.siso_matrix import (
-    CONFIGURATION_ROW_STR, FOLDER_ROW_STR, MANAGER_ROW_STR, base_name,
-    read_information)
+    CONFIGURATION_ROW_STR, FILE_ROW_TUPLE, MANAGER_ROW_STR,
+    VERSION_PART_TUPLE, base_name, read_information)
 from model.summary_table import MissingVariables, case_table, workbook_bytes
 from model.table_definition import read_definition
 from model.version import read_version
+from model.working_copy import path_in_working_copy
 
 DOCUMENT_PREFIX_STR = "Documentation_"
+# LLFR-00509: the extension of each format.
+DOCUMENT_TYPE_DICT = {PDF_FORMAT_STR: ".pdf", WORD_FORMAT_STR: ".docx"}
 TABLE_PREFIX_STR = "SummaryTable_"
 NOTHING_STR = "none"
+NOT_VERSIONED_STR = "Not versioned"
 # LLFR-00635: how each color of the results is chosen.
 COLOR_RULE_TUPLE = (
     ("Color of a KPI",
@@ -193,8 +201,9 @@ class DocumentationRun:
         end_dict = self.file_ends()
         for manager_str, end_str in end_dict.items():
             if manager_str not in self.no_document_set:
-                self.add_document(manager_str, end_str)
-                yield True
+                for format_str in choice.format_tuple:
+                    self.add_document(manager_str, end_str, format_str)
+                    yield True
         for manager_str, end_str in end_dict.items():
             # LLFR-00467: a table that lacks a variable isn't created.
             if choice.creates_tables_b and (
@@ -246,9 +255,14 @@ class DocumentationRun:
                 for other in self.case_dict.get(manager_str, [])):
             # LLFR-00751: the whole name tells them apart.
             case = dataclasses.replace(case, section_str=case.name_str)
-        plot_tuple, missing_i = case_plots(case)
-        section = DocumentSection(case.section_str, case_details(case),
-                                  plot_tuple)
+        # LLFR-00817: only the documents need the PNG files.
+        plot_tuple, missing_i = (case_plots(case) if self.choice.format_tuple
+                                 else ((), 0))
+        section = DocumentSection(
+            case.section_str, case_details(case), plot_tuple,
+            # LLFR-00804: neither the folder nor the extension.
+            tuple(base_name(str(row[0]))
+                  for row in cell_rows(case.kpi_array)[1:]))
         if self.choice.creates_tables_b:
             try:
                 self.table_dict.setdefault(manager_str, []).append(
@@ -292,39 +306,32 @@ class DocumentationRun:
             end_str: what comes after the prefix, without the extension.
         Outputs: True when the document or the summary table exists.
         """
-        name_list = [DOCUMENT_PREFIX_STR + end_str + self.document_type()]
+        name_list = [f"{DOCUMENT_PREFIX_STR}{end_str}"
+                     f"{DOCUMENT_TYPE_DICT[format_str]}"
+                     for format_str in self.choice.format_tuple]
         if self.choice.creates_tables_b:
             name_list.append(f"{TABLE_PREFIX_STR}{end_str}.xlsx")
         return any(os.path.lexists(os.path.join(
             self.choice.results_folder_path_str, name_str))
             for name_str in name_list)
 
-    def document_type(self) -> str:
-        """Return the extension of the documents (LLFR-00509).
-
-        Inputs: none.
-        Outputs: the extension, with its dot.
-        """
-        return (".pdf" if self.choice.format_str == PDF_FORMAT_STR
-                else ".docx")
-
-    def add_document(self, manager_str: str, end_str: str) -> None:
-        """Prepare the document of a manager (LLFR-00453).
+    def add_document(self, manager_str: str, end_str: str,
+                     format_str: str) -> None:
+        """Prepare a document of a manager (LLFR-00453).
 
         Inputs:
             manager_str: the path of the manager.
             end_str: what file_ends gave for it.
+            format_str: one of the formats that are ticked.
         Outputs: none.
         """
         # LLFR-00734: its libraries aren't needed to open the app.
         from model.document_files import pdf_bytes, word_bytes
-        type_str = self.document_type()
         path_str = os.path.join(
             self.choice.results_folder_path_str, DOCUMENT_PREFIX_STR
-            + end_str + type_str)
-        self.file_dict[path_str] = (pdf_bytes if type_str == ".pdf"
-                                    else word_bytes)(
-                                        self.content(manager_str))
+            + end_str + DOCUMENT_TYPE_DICT[format_str])
+        create = pdf_bytes if format_str == PDF_FORMAT_STR else word_bytes
+        self.file_dict[path_str] = create(self.content(manager_str))
 
     def content(self, manager_str: str) -> DocumentContent:
         """Gather what the files of a manager show (LLFR-00460).
@@ -336,21 +343,82 @@ class DocumentationRun:
         """
         detail_list = [
             ("Version of plat", read_version()),
-            ("Date", date_words(self.date_str)),
-            ("Results folder", self.choice.results_folder_path_str),
-            ("File of the manager", manager_str)]
-        # The revision may have changed between two cases.
-        value_dict = {}
-        for case in self.case_dict[manager_str]:
-            for name_str, value in dict_of(case.manager_tuple).items():
-                value_dict.setdefault(name_str, {})[text_of(value)] = True
-        detail_list += [(capitalized(name_str), "; ".join(text_dict))
-                        for name_str, text_dict in value_dict.items()]
+            ("Date", date_words(self.date_str))]
+        detail_list += manager_details(manager_str, [
+            dict_of(case.manager_tuple)
+            for case in self.case_dict[manager_str]])
         return DocumentContent(
             f"Linear analysis: {base_name(manager_str)}",
             tuple(detail_list), tuple(self.section_dict[manager_str]),
             criteria_details(self.choice.criteria_path_str,
-                             self.criterion_tuple))
+                             self.criterion_tuple),
+            self.criterion_tuple)
+
+
+def manager_details(manager_str: str, information_list: list) -> list:
+    """Write the information of a manager (LLFR-00783, LLFR-00784).
+
+    Inputs:
+        manager_str: the path of the manager.
+        information_list: the information that each case has of it, as a
+            dict.
+    Outputs: tuples (name, text). The texts that differ between two cases,
+        such as those of the revisions, are joined.
+    """
+    text_dict = {}
+    for information_dict in information_list:
+        value_dict = dict(information_dict)
+        # The app always knows the path of the manager.
+        value_dict[MANAGER_ROW_STR] = os.path.basename(manager_str)
+        for kind_str in KIND_TUPLE:
+            if kind_str not in value_dict:
+                continue
+            file_str = text_of(value_dict.pop(kind_str))
+            version_str = pop_version(value_dict, kind_str)
+            path_str = os.path.join(os.path.dirname(manager_str), file_str)
+            if kind_str != MANAGER_ROW_STR and not os.path.isfile(path_str):
+                # LLFR-00784: the results only have its name.
+                path_str = file_str
+            elif version_str != NOT_VERSIONED_STR:
+                path_str = path_in_working_copy(path_str)
+            text_dict.setdefault(kind_str, {})[path_str] = True
+            if version_str:
+                text_dict.setdefault(f"{kind_str} version",
+                                     {})[version_str] = True
+        for name_str, value in value_dict.items():
+            text_dict.setdefault(name_str, {})[text_of(value)] = True
+    return [(capitalized(name_str), "; ".join(value_text_dict))
+            for name_str, value_text_dict in text_dict.items()]
+
+
+def pop_version(value_dict: dict, name_str: str) -> str:
+    """Take the version of a file out of an information (LLFR-00788).
+
+    Inputs:
+        value_dict: the values of the information, by their names.
+        name_str: the name of the file in it.
+    Outputs: what version_text writes. The rows leave the dict.
+    """
+    return version_text(*(value_dict.pop(f"{name_str} {part_str}", None)
+                          for part_str in VERSION_PART_TUPLE))
+
+
+def version_text(control_str, link_str, revision) -> str:
+    """Write the version of a file in one line (LLFR-00788, LLFR-00789).
+
+    Inputs:
+        control_str: its version control, "Git", "SVN" or another text.
+        link_str: the link of its repository.
+        revision: the revision, as a text or a number. Each of the three is
+            None when the manager doesn't give it.
+    Outputs: the link and the revision, NOT_VERSIONED_STR, or "" when the
+        manager gives nothing about the version.
+    """
+    if (control_str is not None
+            and str(control_str).lower() not in CONTROL_TUPLE):
+        return NOT_VERSIONED_STR
+    return " - ".join(text_of(value) for value in (link_str, revision)
+                      if value not in (None, ""))
 
 
 def criteria_details(path_str: str, criterion_tuple: tuple) -> tuple:
@@ -365,8 +433,7 @@ def criteria_details(path_str: str, criterion_tuple: tuple) -> tuple:
     file_tuple = ("Criteria of the summary tables", text_of(path_str))
     if not criterion_tuple:
         return (PLOT_RULE_TUPLE, file_tuple, (
-            "Colors of the summary tables",
-            "No KPI has criteria, so the summary tables have no colors."))
+            "Colors of the summary tables", NO_CRITERIA_STR))
     return (PLOT_RULE_TUPLE, file_tuple, *(
         (f"{criterion.analysis_name_str}: {criterion.kpi_str}",
          criterion_text(criterion)) for criterion in criterion_tuple),
@@ -395,14 +462,21 @@ def case_plots(case: ResultCase) -> tuple:
     Inputs:
         case: the results.
     Outputs: a tuple (a DocumentPlot for each analysis, how many of their
-        PNG files are missing).
+        PNG files are missing). Raises OSError and FileProblem when the
+        SISO matrix can't be used.
     """
-    plot_tuple = tuple(
-        DocumentPlot(f"{siso_str}, {definition.name_str}", read_plot(
-            case, column_title(siso_str, definition.name_str)))
-        for siso_str, definition_list in case.analysis_dict().items()
-        for definition in definition_list)
-    return plot_tuple, sum(not plot.content_bytes for plot in plot_tuple)
+    # LLFR-00805: the criteria of the curves, not those of the tables.
+    result_dict = case_results(case, case.criterion_tuple)
+    plot_list = []
+    for siso_str, definition_list in case.analysis_dict().items():
+        for definition in definition_list:
+            title_str = column_title(siso_str, definition.name_str)
+            plot_list.append(DocumentPlot(
+                f"{siso_str}, {definition.name_str}",
+                read_plot(case, title_str),
+                failed_models(case, definition, title_str, result_dict)))
+    return tuple(plot_list), sum(not plot.content_bytes
+                                 for plot in plot_list)
 
 
 def case_results(case: ResultCase, criterion_tuple: tuple) -> dict:
@@ -443,15 +517,24 @@ def case_details(case: ResultCase) -> tuple:
 
     Inputs:
         case: the results.
-    Outputs: tuples (name, text).
+    Outputs: tuples (name, text), with the path and the version of each
+        file (LLFR-00792, LLFR-00793).
     """
     information_dict = dict_of(case.information_tuple)
+    detail_list = []
+    for name_str in FILE_ROW_TUPLE:
+        path_str = text_of(information_dict.get(name_str))
+        version_str = pop_version(information_dict, name_str)
+        if version_str not in ("", NOT_VERSIONED_STR):
+            path_str = path_in_working_copy(path_str)
+        detail_list.append((capitalized(name_str), path_str))
+        if version_str:
+            detail_list.append((f"{capitalized(name_str)} version",
+                                version_str))
     return (
-        *((title_str, text_of(information_dict.get(name_str)))
-          for title_str, name_str in (
-              ("Model folder", FOLDER_ROW_STR), ("Index", "index"),
-              ("Envelope filter", "envelope filter"),
-              ("Configuration", CONFIGURATION_ROW_STR))),
+        *detail_list,
+        ("Configuration", text_of(information_dict.get(
+            CONFIGURATION_ROW_STR))),
         ("Linear models", str(len(cell_rows(case.kpi_array)) - 1)),
         ("Date", date_words(case.kpi_path_str)))
 

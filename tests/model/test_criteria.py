@@ -11,6 +11,7 @@ from unittest import mock
 import docx
 import numpy as np
 import openpyxl
+from docx.table import _Cell as Cell
 from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
 
@@ -34,7 +35,9 @@ from model.criteria import (
 from model.custom_analysis import (
     CustomContent, content_problems, read_criteria, read_custom_file,
     with_new_prefix, write_custom_file)
+from model.document_files import word_bytes
 from model.documentation import DocumentationRun
+from model.documents import DocumentContent
 from model.execution import Case
 from model.files import FileProblem
 from model.linear_system import LinearSystem
@@ -279,7 +282,7 @@ class ColorTest(unittest.TestCase):
             response_list = list(map(analysis.get_response, system_list))
             for given_list in (result_list, []):
                 figure = Figure()
-                analysis.plot(figure, response_list, "BL", given_list)
+                analysis.plot(figure, response_list, given_list)
                 style_dict = {
                     to_hex(line.get_color()).upper(): line.get_zorder()
                     for axes in figure.axes for line in axes.lines}
@@ -490,20 +493,32 @@ class CriteriaResultTest(unittest.TestCase):
         write_results(self.root_str)
         for path_str in (self.path_str, ""):
             run = self.generate(criteria_path_str=path_str,
-                                format_str=WORD_FORMAT_STR)
+                                format_tuple=(WORD_FORMAT_STR,))
             byte_dict = {os.path.splitext(file_str)[1]: content_bytes
                          for file_str, content_bytes
                          in run.file_dict.items()}
             document = docx.Document(io.BytesIO(byte_dict[".docx"]))
             row_list = [
                 tuple(cell.text for cell in row.cells)
-                for table in document.tables for row in table.rows]
+                for table in document.tables if len(table.columns) == 2
+                for row in table.rows[1:]]
             sheet = openpyxl.load_workbook(io.BytesIO(
                 byte_dict[".xlsx"]))["Introduction"]
             sheet_list = [row_tuple for row_tuple in sheet.values
                           if row_tuple[1] is not None]
-            self.assertEqual(sheet_list, row_list)
-            text_dict = dict(row_list)
+            # LLFR-00780: Word has only the tables of the criteria.
+            text_dict = dict(sheet_list)
+            self.assertLess(set(row_list), set(sheet_list))
+            self.assertFalse([name_str for name_str, _ in row_list
+                              if "olor" in name_str or ": " in name_str])
+            self.assertEqual(len(document.tables), 4 if path_str else 2)
+            self.assertEqual(
+                "No KPI has criteria, so the summary tables have no colors."
+                in [paragraph.text for paragraph in document.paragraphs],
+                not path_str)
+            self.assertEqual(
+                any(paragraph.text.startswith("* No criteria:")
+                    for paragraph in document.paragraphs), bool(path_str))
             if path_str:
                 self.assertEqual(
                     text_dict["Criteria of the summary tables"], path_str)
@@ -520,6 +535,58 @@ class CriteriaResultTest(unittest.TestCase):
         self.assertEqual(
             criterion_text(bode_only(OVERSHOOT, unacceptable_f=10.0)),
             "green: 10 or less; red: more than 10; NaN: red; Inf: red")
+
+    @covers("LLFR-00780", "LLFR-00781", "LLFR-00782", "LLFR-00786",
+            "LLFR-00787")
+    def test_the_tables_of_the_criteria_in_word(self) -> None:
+        """They show the values with signs, and the colors of the results.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        good_str, middle_str, bad_str = "D5EDCB", "FFF2B8", "FFCFC9"
+        content = DocumentContent("title", (("a", "b"),), (), (), (
+            GAIN, bode_only(PHASE, is_skipped_b=True, satisfactory_f=None),
+            OVERSHOOT, bode_only(DAMPING, unacceptable_f=0.5,
+                                 nan_result_str=ACCEPTABLE_STR)))
+        document = docx.Document(io.BytesIO(word_bytes(content)))
+        text_list = [paragraph.text for paragraph in document.paragraphs]
+        self.assertLess(text_list.index("Greater is better"),
+                        text_list.index("Lower is better"))
+        # The note comes right after the last table of criteria.
+        note_str = ("* No criteria: blue curves on the plots, white "
+                    "background on the summary table.")
+        self.assertEqual(
+            document.tables[2]._tbl.getnext().xpath("string(.)"), note_str)
+        self.assertEqual(text_list.count(note_str), 1)
+        for table in document.tables:
+            for cell in table.rows[0].cells:
+                self.assertTrue(
+                    cell.paragraphs[0].paragraph_format.keep_with_next)
+        row_list, lower_list = [
+            [([Cell(element, table).text for element in row._tr.tc_lst],
+              row._tr.xpath("./w:tc/w:tcPr/w:shd/@w:fill"))
+             for row in table.rows] for table in document.tables[1:3]]
+        title_list = ["KPI", "Satisfactory", "Acceptable", "Unacceptable",
+                      "NaN", "Inf"]
+        self.assertEqual(row_list, [
+            (title_list, ["5B9BD5"] * 6),
+            (["Bode, Nichols"], ["DDEBF7"]),
+            (["gain margin (dB)", "≥ 6", "≥ 3 and < 6", "< 3",
+              "Unacceptable", "Satisfactory"],
+             ["FFFFFF", good_str, middle_str, bad_str, bad_str, good_str]),
+            (["phase margin (deg)", "Skipped, so it has no color"],
+             ["FFFFFF"] * 2),
+            (["Maps"], ["DDEBF7"]),
+            (["lowest damping", "≥ 0.5", "", "< 0.5", "Acceptable",
+              DAMPING.infinite_result_str.capitalize()],
+             ["FFFFFF", good_str, "FFFFFF", bad_str, middle_str, bad_str])])
+        self.assertEqual(lower_list, [
+            (title_list, ["5B9BD5"] * 6),
+            (["Step input"], ["DDEBF7"]),
+            (["overshoot (%)", "≤ 10", "> 10 and ≤ 30", "> 30",
+              "Unacceptable", "Unacceptable"],
+             ["FFFFFF", good_str, middle_str, bad_str, bad_str, bad_str])])
 
     @covers("LLFR-00631")
     def test_results_of_an_earlier_version(self) -> None:
