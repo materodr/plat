@@ -45,7 +45,7 @@ class CaseTable:
     """The tab of one case.
 
     Inputs:
-        name_str: the name of the case.
+        name_str: the title of the section of the case (LLFR-00462).
         row_list: its rows, the first of which has the titles.
         result_list: for each row, the result of each cell, or "" for a
             cell without color (LLFR-00632).
@@ -109,7 +109,7 @@ def case_table(case: ResultCase, envelope_filter: EnvelopeFilter,
         # HLFR-00198: the name joins all the KPIs of the linear model.
         result_list.append([worst_result(list(filter(None, color_list))),
                             *[""] * len(variable_list), *color_list])
-    return CaseTable(case.name_str, row_list, result_list)
+    return CaseTable(case.section_str, row_list, result_list)
 
 
 def kpi_columns(case: ResultCase, result_dict: dict) -> tuple:

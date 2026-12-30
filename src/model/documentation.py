@@ -8,7 +8,7 @@ import os
 
 from model.analysis_manager import (
     AnalysisManager, column_title, read_siso_matrix)
-from model.criteria import criterion_text
+from model.criteria import DIAMOND_KPI_STR, criterion_text
 from model.custom_analysis import read_criteria
 from model.documents import (
     DocumentContent, DocumentPlot, DocumentSection, introduction_rows)
@@ -37,6 +37,13 @@ COLOR_RULE_TUPLE = (
      "Green when it is satisfactory, yellow when it is acceptable and red "
      "when it is unacceptable. A margin counts without its sign, and is "
      "always red when the closed loop of its SISO system is unstable."),
+    ("Color of the diamond crossing",
+     "The two diamonds around the critical point have the satisfactory and "
+     "the unacceptable margins of the criteria that the execution used. "
+     "Green when the curve crosses none, yellow when it crosses only the "
+     "acceptable diamond and red when it crosses the unacceptable one. "
+     "Without criteria for both margins, the diamond has 6 dB and 45 deg, "
+     "and the KPI has no color."),
     ("Color of the name of a linear model",
      "In a summary table, the worst color among all its KPIs with criteria."))
 # LLFR-00693: the documents show the PNG files as they are.
@@ -44,8 +51,11 @@ PLOT_RULE_TUPLE = (
     "Colors of the plots",
     "The plots are the PNG files that the execution saved, with the "
     "criteria that it used. Each curve has the worst color among the KPIs "
-    "with criteria of its linear model in that analysis. An analysis "
-    "without criteria has the usual colors.")
+    "with criteria of its linear model in that analysis. The curves of an "
+    "analysis without criteria are blue. The light colors behind the curves "
+    "show the limits of the margins, of the damping, of the overshoot and of "
+    "the undershoot. The undershoot is measured from the highest value of "
+    "the response, so a curve can go down into another color after it.")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -230,10 +240,15 @@ class DocumentationRun:
             can't be used.
         """
         case = read_case(path_str, self.prefix_dict[path_str])
-        plot_tuple, missing_i = case_plots(case)
-        section = DocumentSection(case.name_str, case_details(case),
-                                  plot_tuple)
         manager_str = case.manager_path_str
+        if case.section_str in (
+                other.section_str
+                for other in self.case_dict.get(manager_str, [])):
+            # LLFR-00751: the whole name tells them apart.
+            case = dataclasses.replace(case, section_str=case.name_str)
+        plot_tuple, missing_i = case_plots(case)
+        section = DocumentSection(case.section_str, case_details(case),
+                                  plot_tuple)
         if self.choice.creates_tables_b:
             try:
                 self.table_dict.setdefault(manager_str, []).append(
@@ -415,8 +430,11 @@ def case_results(case: ResultCase, criterion_tuple: tuple) -> dict:
         title_str = column_title(siso_str, definition.name_str)
         manager.classify(
             title_str, definition, manager.systems(siso_str),
-            {title_str: [cell_rows(cell) for cell
-                         in case.kpi_array[1:, column_i]]})
+            # LLFR-00748: a diamond without criteria has no result.
+            {title_str: [[
+                row for row in cell_rows(cell)
+                if row[0] != DIAMOND_KPI_STR or title in case.diamond_tuple]
+                for cell in case.kpi_array[1:, column_i]]})
     return manager.result_dict
 
 

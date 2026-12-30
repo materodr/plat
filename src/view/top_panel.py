@@ -11,6 +11,7 @@ from model.matlab_program import MatlabProgram
 from model.version import read_version
 from view import theme
 from view.icon_button import IconButton, add_joined_buttons
+from view.open_session_button import OpenSessionButton
 
 NO_MATLAB_STR = "No MATLAB chosen. Choose the file of the program"
 
@@ -41,7 +42,7 @@ class TopPanel(QFrame):
             "new", "New session", "Clear everything and start again")
         self.save_button = IconButton(
             "save", "Save session", "")
-        self.open_button = IconButton("open", "Open saved session", "")
+        self.open_button = OpenSessionButton()
         # LLFR-00005: the creation buttons, in this order.
         self.index_button = IconButton(
             "create_index", "Index", "Create an index of plant linear models")

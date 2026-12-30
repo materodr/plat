@@ -11,6 +11,8 @@ from controller.index_controller import IndexController
 from controller.matlab_controller import MatlabController
 from controller.session_controller import SessionController
 from controller.table_definition_controller import TableDefinitionController
+from model.session import (
+    CUSTOM_KIND_STR, DEFINITION_KIND_STR, ENVELOPE_KIND_STR)
 from view import last_folders
 from view.analysis_panel import AnalysisView
 from view.custom_analysis_window import CustomAnalysisWindow
@@ -95,17 +97,17 @@ class App:
         # LLFR-00629: the same window as from the analysis panel.
         documentation_panel.criteria_label.open_path = self.open_custom_file
         analysis_panel.custom_label.open_path = self.open_custom_file
+        # LLFR-00767: a session of the list of recent ones.
+        top_panel.open_button.open_path = self.session_controller.open_path
         # LLFR-00004, LLFR-00005, LLFR-00239: what each button does.
         for button, action in (
                 (top_panel.new_button, self.session_controller.new_session),
                 (top_panel.save_button, self.session_controller.save_session),
                 (top_panel.open_button, self.session_controller.open_session),
                 (top_panel.index_button, self.open_index_window),
-                (top_panel.envelope_filter_button,
-                 self.open_envelope_window),
-                (top_panel.summary_table_button,
-                 self.open_definition_window),
-                (top_panel.custom_analysis_button, self.open_custom_window),
+                (top_panel.envelope_filter_button, self.edit_envelope_filter),
+                (top_panel.summary_table_button, self.edit_definition),
+                (top_panel.custom_analysis_button, self.edit_custom_file),
                 (top_panel.play_button, self.full_run_controller.start),
                 (top_panel.pause_button, self.full_run_controller.pause),
                 (top_panel.cancel_button, self.full_run_controller.cancel),
@@ -116,6 +118,49 @@ class App:
             button.connect_action(action)
         # LLFR-00013, LLFR-00518: what happens before the app closes.
         self.main_window.may_close = self.may_close
+
+    def edit_envelope_filter(self) -> None:
+        """Open the window with the filter in use (LLFR-00753).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.edit_file(ENVELOPE_KIND_STR, self.envelope_window,
+                       self.open_envelope_window, self.open_envelope_filter)
+
+    def edit_definition(self) -> None:
+        """Open the window with the definition in use (LLFR-00753).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.edit_file(DEFINITION_KIND_STR, self.definition_window,
+                       self.open_definition_window, self.open_definition)
+
+    def edit_custom_file(self) -> None:
+        """Open the window with the custom analyses in use (LLFR-00753).
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.edit_file(CUSTOM_KIND_STR, self.custom_window,
+                       self.open_custom_window, self.open_custom_file)
+
+    def edit_file(self, kind_str: str, window, open_window,
+                  open_path) -> None:
+        """Do what the button of a window does (HLFR-00242, LLFR-00754).
+
+        Inputs:
+            kind_str, open_window, open_path: see
+                SessionController.open_file_in_use.
+            window: the window, or None before its first opening.
+        Outputs: none.
+        """
+        if window is not None and window.isVisible():
+            open_window()
+        else:
+            self.session_controller.open_file_in_use(kind_str, open_window,
+                                                     open_path)
 
     def open_index_window(self) -> None:
         """Open the index creation, or bring it to the front (LLFR-00014).

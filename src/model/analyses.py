@@ -6,11 +6,14 @@ kind of response. This module has no user interface code (COR-00009).
 """
 
 import math
+import types
 
 import numpy as np
 
 from model import analysis_plots
 from model.analysis import AnalysisDefinition
+from model.criteria import (
+    DIAMOND_KPI_STR, DIAMOND_RESULT_DICT, NO_DIAMOND_STR, diamond_sizes)
 from model.linear_system import (
     ZERO_LIMIT_RADS, FrequencyResponse, LinearSystem, PolesAndZeros,
     TimeResponse, enters_diamond, in_range, least_damped_pole,
@@ -27,6 +30,27 @@ RAMP_KIND_STR = "ramp"
 MAP_KIND_STR = "poles and zeros"
 # How many digits the position of a pole has.
 POSITION_DIGITS_I = 4
+
+
+def diamond_crossing(response: FrequencyResponse, size_tuple: tuple) -> str:
+    """Say which diamond a curve crosses (HLFR-00238, LLFR-00746).
+
+    Inputs:
+        response: the frequency response of a broken loop.
+        size_tuple: what diamond_sizes gave.
+    Outputs: a text of DIAMOND_RESULT_DICT or, without criteria, one about
+        the safe margins diamond (LLFR-00747).
+    """
+    if not size_tuple:
+        size_tuple = ((DIAMOND_GAIN_DB, DIAMOND_PHASE_DEG),)
+        text_list = [f"{DIAMOND_GAIN_DB:g} dB, {DIAMOND_PHASE_DEG:g} deg "
+                     "diamond"]
+    else:
+        text_list = list(DIAMOND_RESULT_DICT)[1:]
+    # The worst one counts, and it is the last one.
+    return next((text_str for text_str, corner_tuple in reversed(
+        list(zip(text_list, size_tuple)))
+        if enters_diamond(response, *corner_tuple)), NO_DIAMOND_STR)
 
 
 class Analysis:
@@ -86,17 +110,22 @@ class Analysis:
         """
         raise NotImplementedError
 
-    def extract_kpis(self, response) -> tuple:
+    def extract_kpis(self, response,
+                     criterion_dict: dict = types.MappingProxyType({})
+                     ) -> tuple:
         """Give no KPIs, unless the class has its own (LLFR-00363).
 
         Inputs:
             response: what get_response gave.
+            criterion_dict: the Criterion of each KPI with criteria, whose
+                margins are those of the diamonds (HLFR-00238).
         Outputs: tuples (name with its unit, value).
         """
         return ()
 
     def plot(self, figure, response_list: list, siso_name_str: str,
-             result_list: list = ()) -> None:
+             result_list: list = (),
+             criterion_dict: dict = types.MappingProxyType({})) -> None:
         """Make the plot of all the linear models (LLFR-00355).
 
         Inputs:
@@ -105,6 +134,9 @@ class Analysis:
             siso_name_str: the name of the SISO system.
             result_list: the result of each linear model, or an empty
                 list for an analysis without criteria (HLFR-00195).
+            criterion_dict: the Criterion of each KPI with criteria, by
+                its name, for the regions that the plot shows
+                (HLFR-00233, HLFR-00235, HLFR-00236).
         Outputs: none.
         """
         raise NotImplementedError
@@ -137,11 +169,13 @@ class FrequencyAnalysis(Analysis):
 
     get_response = get_frequency_response
 
-    def extract_kpis(self, response: FrequencyResponse) -> tuple:
+    def extract_kpis(self, response: FrequencyResponse,
+                     criterion_dict: dict = types.MappingProxyType({})
+                     ) -> tuple:
         """Extract the lowest margins of a broken loop (LLFR-00364).
 
         Inputs:
-            response: see Analysis.
+            response, criterion_dict: see Analysis.
         Outputs: tuples (name with its unit, value).
         """
         gain_db, gain_rads = lowest_gain_margin(response)
@@ -150,8 +184,8 @@ class FrequencyAnalysis(Analysis):
                 ("gain margin frequency (rad/s)", gain_rads),
                 ("phase margin (deg)", phase_deg),
                 ("phase margin frequency (rad/s)", phase_rads),
-                ("inside the diamond", float(enters_diamond(
-                    response, DIAMOND_GAIN_DB, DIAMOND_PHASE_DEG))))
+                (DIAMOND_KPI_STR, diamond_crossing(
+                    response, diamond_sizes(criterion_dict))))
 
     def vectors(self, response: FrequencyResponse) -> dict:
         """Give the three vectors of the response (LLFR-00372).
@@ -171,12 +205,13 @@ class BodeAnalysis(FrequencyAnalysis):
     name_str = "Bode"
 
     def plot(self, figure, response_list: list, siso_name_str: str,
-             result_list: list = ()) -> None:
+             result_list: list = (),
+             criterion_dict: dict = types.MappingProxyType({})) -> None:
         """Make the Bode plot (LLFR-00375).
 
         Inputs:
-            figure, response_list, siso_name_str, result_list: see
-                Analysis.
+            figure, response_list, siso_name_str, result_list,
+                criterion_dict: see Analysis.
         Outputs: none.
         """
         analysis_plots.draw_bode(figure, response_list, siso_name_str,
@@ -189,17 +224,19 @@ class NicholsAnalysis(FrequencyAnalysis):
     name_str = "Nichols"
 
     def plot(self, figure, response_list: list, siso_name_str: str,
-             result_list: list = ()) -> None:
+             result_list: list = (),
+             criterion_dict: dict = types.MappingProxyType({})) -> None:
         """Make the Nichols plot (LLFR-00376, LLFR-00377).
 
         Inputs:
-            figure, response_list, siso_name_str, result_list: see
-                Analysis.
+            figure, response_list, siso_name_str, result_list,
+                criterion_dict: see Analysis.
         Outputs: none.
         """
         analysis_plots.draw_nichols(
             figure, response_list, siso_name_str,
-            (DIAMOND_GAIN_DB, DIAMOND_PHASE_DEG), result_list)
+            (DIAMOND_GAIN_DB, DIAMOND_PHASE_DEG), result_list,
+            criterion_dict)
 
 
 class TimeAnalysis(Analysis):
@@ -224,16 +261,17 @@ class TimeAnalysis(Analysis):
     get_response = get_time_response
 
     def plot(self, figure, response_list: list, siso_name_str: str,
-             result_list: list = ()) -> None:
+             result_list: list = (),
+             criterion_dict: dict = types.MappingProxyType({})) -> None:
         """Make the plot over the time (LLFR-00381).
 
         Inputs:
-            figure, response_list, siso_name_str, result_list: see
-                Analysis.
+            figure, response_list, siso_name_str, result_list,
+                criterion_dict: see Analysis.
         Outputs: none.
         """
         analysis_plots.draw_time(figure, response_list, siso_name_str,
-                                 self.is_ramp_b, result_list)
+                                 self.is_ramp_b, result_list, criterion_dict)
 
     def vectors(self, response: TimeResponse) -> dict:
         """Give the two vectors of the response (LLFR-00372).
@@ -250,16 +288,18 @@ class StepAnalysis(TimeAnalysis):
 
     name_str = "Step input"
 
-    def extract_kpis(self, response: TimeResponse) -> tuple:
-        """Extract the KPIs of the step (LLFR-00367 to LLFR-00370,
-        LLFR-00617).
+    def extract_kpis(self, response: TimeResponse,
+                     criterion_dict: dict = types.MappingProxyType({})
+                     ) -> tuple:
+        """Extract the KPIs of the step (LLFR-00367, LLFR-00368,
+        LLFR-00370, LLFR-00617).
 
         Inputs:
-            response: see Analysis.
+            response, criterion_dict: see Analysis.
         Outputs: tuples (name with its unit, value).
         """
         overshoot_f = undershoot_f = math.nan
-        rise_time_s = time_to_double_s = math.nan
+        rise_time_s = math.nan
         final_f = response.system.final_value()
         # LLFR-00373: the samples of the data can be too far apart.
         time_array, value_array = response.time_array, response.value_array
@@ -278,12 +318,8 @@ class StepAnalysis(TimeAnalysis):
             share_array = value_array / final_f
             rise_time_s = (first_time(time_array, share_array, 0.9)
                            - first_time(time_array, share_array, 0.1))
-        growth_f = float(response.system.pole_array.real.max(initial=0.0))
-        if growth_f > ZERO_LIMIT_RADS:
-            time_to_double_s = math.log(2.0) / growth_f
         return (("overshoot (%)", overshoot_f),
                 ("undershoot (%)", undershoot_f),
-                ("time to double (s)", time_to_double_s),
                 ("rise time (s)", rise_time_s))
 
 
@@ -319,11 +355,13 @@ class PolesMapAnalysis(Analysis):
 
     get_response = get_poles_and_zeros
 
-    def extract_kpis(self, response: PolesAndZeros) -> tuple:
+    def extract_kpis(self, response: PolesAndZeros,
+                     criterion_dict: dict = types.MappingProxyType({})
+                     ) -> tuple:
         """Extract the KPIs of the least damped pole (LLFR-00553).
 
         Inputs:
-            response: see Analysis.
+            response, criterion_dict: see Analysis.
         Outputs: tuples (name with its unit, value). They are NaN when
             the range has no pole (LLFR-00556).
         """
@@ -334,26 +372,28 @@ class PolesMapAnalysis(Analysis):
             size_rads = abs(pole)
             damping_f = -pole.real / size_rads + 0.0
             if pole.real > ZERO_LIMIT_RADS:
+                # LLFR-00369: a stable pole has none.
                 double_s = math.log(2.0) / pole.real
-        # LLFR-00554: "time to double (s)" is a KPI of the step input.
         return (("pole position", position),
                 ("lowest damping", damping_f),
                 ("lowest damping frequency (rad/s)", size_rads),
                 ("lowest damping time to double (s)", double_s))
 
     def plot(self, figure, response_list: list, siso_name_str: str,
-             result_list: list = ()) -> None:
+             result_list: list = (),
+             criterion_dict: dict = types.MappingProxyType({})) -> None:
         """Make the map (LLFR-00379).
 
         Inputs:
-            figure, response_list, siso_name_str, result_list: see
-                Analysis.
+            figure, response_list, siso_name_str, result_list,
+                criterion_dict: see Analysis.
         Outputs: none.
         """
         analysis_plots.draw_map(
             figure, response_list, siso_name_str, self.has_zeros_b,
             self.title("Pole-Zero Map" if self.has_zeros_b else "Pole Map"),
-            self.maximum_rads, result_list)
+            (self.minimum_rads, self.maximum_rads), result_list,
+            criterion_dict)
 
 
 class PoleZeroMapAnalysis(PolesMapAnalysis):

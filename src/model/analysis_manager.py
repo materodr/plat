@@ -14,7 +14,7 @@ from model.analyses import create_analysis
 from model.analysis import TYPE_ANALYSIS_DICT
 from model.analysis_plots import plot_bytes
 from model.criteria import (
-    analysis_criteria, classify_kpis, worst_result)
+    analysis_criteria, classify_kpis, diamond_sizes, worst_result)
 from model.custom_analysis import (
     TITLE_TUPLE, definition_rows, element_definitions, read_criteria)
 from model.execution import Case
@@ -40,6 +40,11 @@ CUSTOM_COLUMNS_STR = "custom_analyses"
 # LLFR-00686: the PNG files that the documents use.
 PLOT_FILES_STR = "png_files"
 PLOT_TITLE_TUPLE = ("column", "PNG file")
+# LLFR-00749: the two diamonds of the columns whose margins have criteria.
+DIAMOND_MATRIX_STR = "diamond_criteria"
+DIAMOND_TITLE_TUPLE = (
+    "column", "acceptable gain margin (dB)", "acceptable phase margin (deg)",
+    "unacceptable gain margin (dB)", "unacceptable phase margin (deg)")
 CUSTOM_TITLE_TUPLE = ("column", "siso system", *TITLE_TUPLE)
 
 
@@ -167,6 +172,8 @@ class AnalysisManager:
         for definition in self.analysis_dict[siso_name_str]:
             analysis_name_str = definition.name_str
             analysis = create_analysis(definition)
+            criterion_dict = analysis_criteria(self.criterion_tuple,
+                                               definition)
             title_str = column_title(siso_name_str, analysis_name_str)
             if (definition.original_name_str
                     not in TYPE_ANALYSIS_DICT.get(type_str, ())):
@@ -182,7 +189,8 @@ class AnalysisManager:
                 response_list = response_dict[key_tuple]
                 self.column_dict[title_str] = [
                     [list(kpi_tuple) for kpi_tuple
-                     in analysis.extract_kpis(response)] or NO_KPIS_STR
+                     in analysis.extract_kpis(
+                         response, criterion_dict)] or NO_KPIS_STR
                     for response in response_list]
                 result_list = self.classify(
                     title_str, definition, system_list, self.column_dict)
@@ -190,7 +198,8 @@ class AnalysisManager:
                     plot_dict[title_str] = plot_bytes(functools.partial(
                         analysis.plot, response_list=response_list,
                         siso_name_str=siso_name_str,
-                        result_list=result_list))
+                        result_list=result_list,
+                        criterion_dict=criterion_dict))
             except (ArithmeticError, ValueError,
                     np.linalg.LinAlgError) as error:
                 raise FileProblem(f"The {analysis_name_str} analysis of "
@@ -285,6 +294,23 @@ class AnalysisManager:
             for definition in definition_list if definition.is_custom()]
         return ({CUSTOM_COLUMNS_STR: [list(CUSTOM_TITLE_TUPLE), *row_list]}
                 if row_list else {})
+
+    def diamond_rows(self) -> list:
+        """Say which diamonds the KPIs are about (LLFR-00749).
+
+        Inputs: none.
+        Outputs: the rows of the cell matrix, the first with its titles.
+        """
+        row_list = [list(DIAMOND_TITLE_TUPLE)]
+        for siso_name_str, definition_list in self.analysis_dict.items():
+            for definition in definition_list:
+                size_tuple = diamond_sizes(analysis_criteria(
+                    self.criterion_tuple, definition))
+                if size_tuple:
+                    row_list.append([
+                        column_title(siso_name_str, definition.name_str),
+                        *size_tuple[0], *size_tuple[1]])
+        return row_list
 
     def partial_kpi_matrix(self) -> list:
         """Give the KPIs that are ready (HLFR-00123, LLFR-00361).
@@ -404,7 +430,7 @@ def run_analyses(case: Case, matrix_path_tuple: tuple,
         folder_index_dict: see siso_matrix.index_of.
         written_dict: see free_paths.
         criteria_path_str: the file with the criteria that color the PNG
-            files, or "" (LLFR-00623).
+            files and the KPIs, or "" (LLFR-00623).
     Outputs: a generator that gives, after each SISO system, how many are
         analysed (LLFR-00338). Before it ends, it writes the partial KPI
         matrix and the analysis data. Raises OSError and FileProblem when
@@ -417,8 +443,8 @@ def run_analyses(case: Case, matrix_path_tuple: tuple,
     index = index_of(case, folder_index_dict)
     # LLFR-00547: the custom analyses as their files are now.
     definition_dict = element_definitions(case.analysis_tuple)
-    criterion_tuple = (read_criteria(criteria_path_str)
-                       if options.saves_plots_b else ())
+    # LLFR-00624: the KPIs use them too, not only the PNG files.
+    criterion_tuple = read_criteria(criteria_path_str)
     # HLFR-00121: a reused matrix may have other linear models too.
     model_name_list = [os.path.basename(path_str) for path_str
                        in case_models(case.choice)]
@@ -456,6 +482,7 @@ def run_analyses(case: Case, matrix_path_tuple: tuple,
                    mat_file_bytes({
                        KPI_MATRIX_NAME_STR: manager.partial_kpi_matrix(),
                        PLOT_FILES_STR: plot_row_list,
+                       DIAMOND_MATRIX_STR: manager.diamond_rows(),
                        **manager.custom_matrices(),
                        **information_matrices(path_str),
                        **subindex_matrices(

@@ -1,18 +1,22 @@
-"""What the app keeps between launches: last folders and last session.
+"""What the app keeps between launches: last folders and sessions.
 
 The folders are in the settings that the operating system keeps for the
 app and its user. An operation is named by the title of its dialog.
 """
 
+import json
 import os
 import sys
 
 from PyQt6.QtCore import QSettings, QStandardPaths
 
+from model.recent_sessions import valid_paths, with_session
+
 APP_NAME_STR = "plat"
 FOLDER_GROUP_STR = "last_folders/"
 # LLFR-00149: the last folder of all the operations together.
 ANY_OPERATION_STR = "any"
+SESSIONS_NAME_STR = "recent_sessions"
 
 
 def open_settings() -> QSettings:
@@ -95,3 +99,40 @@ def remember_folder(operation_str: str, folder_str: str) -> None:
         for name_str in (operation_str, ANY_OPERATION_STR):
             settings.setValue(FOLDER_GROUP_STR + name_str, folder_str)
         settings.sync()
+
+
+def recent_sessions() -> list:
+    """Return the sessions last opened or saved (LLFR-00763).
+
+    Inputs: none.
+    Outputs: their paths, the most recent first. A value that can't be
+        read counts as none.
+    """
+    try:
+        return valid_paths(json.loads(
+            str(open_settings().value(SESSIONS_NAME_STR))))
+    except ValueError:
+        return []
+
+
+def keep_sessions(path_list: list) -> None:
+    """Keep the list of recent sessions (LLFR-00763, LLFR-00764).
+
+    Inputs:
+        path_list: the paths, or an empty list to forget them all.
+    Outputs: none.
+    """
+    settings = open_settings()
+    # Qt would turn a list of one text into a text.
+    settings.setValue(SESSIONS_NAME_STR, json.dumps(path_list))
+    settings.sync()
+
+
+def remember_session(path_str: str) -> None:
+    """Put a session first in the list (LLFR-00761).
+
+    Inputs:
+        path_str: the path of its file.
+    Outputs: none.
+    """
+    keep_sessions(with_session(recent_sessions(), path_str))

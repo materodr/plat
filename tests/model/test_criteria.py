@@ -340,8 +340,10 @@ class ColorTest(unittest.TestCase):
         self.assertEqual(
             [list(model_dict.values())
              for model_dict in manager.result_dict["BL_Bode"]], [
-                [SATISFACTORY_STR, ACCEPTABLE_STR],
-                [SATISFACTORY_STR] * 2, [UNACCEPTABLE_STR] * 2])
+                # LLFR-00748: only the diamonds of the criteria have one.
+                [SATISFACTORY_STR, ACCEPTABLE_STR, ACCEPTABLE_STR],
+                [SATISFACTORY_STR] * 3,
+                [UNACCEPTABLE_STR] * 2 + [SATISFACTORY_STR]])
         # LLFR-00641: only what is not skipped counts, also when unstable.
         for criterion_tuple, name_list in (
                 ((bode_only(GAIN, is_skipped_b=True), PHASE),
@@ -417,9 +419,10 @@ class CriteriaResultTest(unittest.TestCase):
         self.assertEqual(run(self.path_str), self.criterion_tuple)
         self.assertEqual(run(""), ())
         os.remove(self.path_str)
-        self.assertEqual(run(self.path_str, False), ())
-        with self.assertRaisesRegex(FileProblem, "AndCriteria_a.mat"):
-            run(self.path_str)
+        for saves_plots_b in (True, False):
+            # The diamond crossing needs the criteria too.
+            with self.assertRaisesRegex(FileProblem, "AndCriteria_a.mat"):
+                run(self.path_str, saves_plots_b)
 
     def generate(self, **field_dict) -> DocumentationRun:
         """Generate the documentation with the summary tables.
@@ -457,7 +460,7 @@ class CriteriaResultTest(unittest.TestCase):
                 in run.file_dict.items() if path_str.endswith(".xlsx")]
             workbook = openpyxl.load_workbook(io.BytesIO(table_bytes))
             self.assertEqual(workbook.sheetnames[0], "Introduction")
-            sheet = workbook["a_Index_i"]
+            sheet = workbook["Index_i"]
             return {
                 title_cell.value: cell.fill.fgColor.rgb[2:]
                 if cell.fill.fill_type else ""
@@ -473,7 +476,7 @@ class CriteriaResultTest(unittest.TestCase):
                          RESULT_FILL_DICT[UNACCEPTABLE_STR])
         self.assertEqual(color_dict["linear model"],
                          RESULT_FILL_DICT[UNACCEPTABLE_STR])
-        self.assertEqual(color_dict["BL, inside the diamond"], "")
+        self.assertEqual(color_dict["BL, diamond crossing"], "")
         self.assertEqual(set(cell_colors(self.generate()).values()), {""})
 
     @covers("LLFR-00634", "LLFR-00635", "LLFR-00636", "LLFR-00633",
