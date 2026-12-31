@@ -257,9 +257,7 @@ class IndexWindow(QWidget, FileDialogs):
         Outputs: True when it finished, False when the user cancelled
             (LLFR-00025).
         """
-        is_finished_b = bool(CreationProgress(creation, self).exec())
-        self.return_focus()
-        return is_finished_b
+        return bool(self.run_dialog(CreationProgress(creation, self).exec))
 
     def show_index_choices(self, controller) -> None:
         """Show what was chosen (LLFR-00018).
@@ -296,5 +294,4 @@ class IndexWindow(QWidget, FileDialogs):
         if path_str:
             title_str = (f"{os.path.basename(path_str)} was created with "
                          f"{model_count_i} models.")
-        WarningList(title_str, warning_list, self).exec()
-        self.return_focus()
+        self.run_dialog(WarningList(title_str, warning_list, self).exec)

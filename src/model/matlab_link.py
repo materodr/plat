@@ -31,6 +31,8 @@ START_LIMIT_S = 180.0
 ANSWER_LIMIT_S = 120.0
 POLL_TIME_S = 0.05
 LOG_FILE_STR = "matlab.log"
+# LLFR-00870: where MATLAB looks for the files of the user.
+USER_FOLDER_VARIABLE_STR = "MATLAB_USERWORKDIR"
 LOG_LINES_I = 6
 
 
@@ -203,7 +205,7 @@ class MatlabLink:
                  f"('{folder_str}')"],
                 stdin=subprocess.DEVNULL, stdout=log_file,
                 stderr=subprocess.STDOUT, cwd=self.folder_str,
-                env=clean_environment(), **option_dict)
+                env=matlab_environment(self.folder_str), **option_dict)
 
     def is_running(self) -> bool:
         """Tell whether the MATLAB of the app runs (LLFR-00200).
@@ -329,6 +331,24 @@ def clean_environment() -> dict:
             "LD_LIBRARY_PATH_ORIG"]
     elif getattr(sys, "frozen", False):
         environment_dict.pop("LD_LIBRARY_PATH", None)
+    return environment_dict
+
+
+def matlab_environment(folder_str: str,
+                       platform_str: str = sys.platform) -> dict:
+    """Return the environment of the MATLAB of the app (LLFR-00870).
+
+    The user folder of MATLAB is in Documents. macOS would ask the user to
+    let the app open it, again for each new version of the app.
+
+    Inputs:
+        folder_str: the folder that MATLAB uses in its place.
+        platform_str: the name of the system, as in sys.platform.
+    Outputs: the variables.
+    """
+    environment_dict = clean_environment()
+    if platform_str == "darwin":
+        environment_dict[USER_FOLDER_VARIABLE_STR] = folder_str
     return environment_dict
 
 

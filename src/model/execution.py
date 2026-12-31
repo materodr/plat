@@ -96,6 +96,8 @@ class ExecutionState:
         is_checking_b: True while the versions are read (LLFR-00682).
         is_part_b: True in a full run, which has a progress window of its
             own (LLFR-00710).
+        is_asking_b: True during the question about the old files, which
+            comes without a progress window (LLFR-00867).
     """
 
     # LLFR-00299: what the user can do depends on these.
@@ -108,6 +110,7 @@ class ExecutionState:
     disabled_case_tuple: tuple = ()
     is_checking_b: bool = False
     is_part_b: bool = False
+    is_asking_b: bool = False
 
     def enabled_dict(self) -> dict:
         """Leave out the disabled cases (LLFR-00398).

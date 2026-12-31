@@ -954,7 +954,6 @@ class ExecutionTest(unittest.TestCase):
         self.assertEqual(self.controller.progress_dict, old_dict)
         self.assertFalse(self.last_state().is_running_b)
         self.assertFalse(self.last_state().is_paused_b)
-        self.view.ask_old_files.assert_not_called()
         self.view.ask_changed_versions.return_value = "create"
         self.date_str = "_Jan-02-2027_00h00"
         self.run_all()
@@ -973,6 +972,114 @@ class ExecutionTest(unittest.TestCase):
                 self.run_task()
             self.view.ask_changed_versions.assert_not_called()
             self.assertFalse(self.last_state().is_running_b)
+
+    @covers("LLFR-00866", "LLFR-00867", "LLFR-00868", "LLFR-00676")
+    def test_the_old_files_are_asked_about_first(self) -> None:
+        """The question comes before the check, without any progress.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.add(self.choice(*self.name_list[:2]))
+        self.run_all()
+        self.controller.set_reuse(True)
+        old_list = self.all_names()
+        event_list = []
+
+        def ask_files(*count_tuple) -> str:
+            """Answer after a look at what the views show.
+
+            Inputs:
+                count_tuple: the numbers of the question.
+            Outputs: the answer.
+            """
+            state = self.last_state()
+            event_list.append(("files", state.is_running_b,
+                               state.is_asking_b, count_tuple))
+            return "clear"
+
+        def ask_versions(text_list: list) -> str:
+            """Answer after a look at the files.
+
+            Inputs:
+                text_list: the texts of the question.
+            Outputs: the answer.
+            """
+            event_list.append(("versions", bool(text_list),
+                               self.all_names() == old_list))
+            return self.answer_str
+
+        self.view.ask_old_files.side_effect = ask_files
+        self.view.ask_changed_versions.side_effect = ask_versions
+        self.date_str = "_Jan-02-2027_00h00"
+        self.answer_str = "cancel"
+        self.controller.start_execution()
+        # Nothing has read the versions yet.
+        self.assertEqual(event_list, [("files", False, True, (6, 2))])
+        self.assertTrue(self.last_state().is_checking_b)
+        self.assertFalse(self.last_state().is_asking_b)
+        while self.background_list:
+            self.run_task()
+        self.assertEqual(event_list[1:], [("versions", True, True)])
+        self.assertEqual(self.all_names(), old_list)
+        # The next click asks again, and the files go at the end.
+        event_list.clear()
+        self.answer_str = "reuse"
+        self.run_all()
+        self.assertEqual([event_tuple[0] for event_tuple in event_list],
+                         ["files", "versions"])
+        self.assertEqual(self.states(), [DONE_STR] * 2)
+        self.assertEqual(len(set(self.all_names()) & set(old_list)), 2)
+        # A cancel of the first question reads no version.
+        self.view.ask_old_files.side_effect = None
+        self.view.ask_old_files.return_value = "cancel"
+        old_dict = self.controller.progress_dict
+        self.controller.start_execution()
+        self.assertEqual(self.background_list, [])
+        self.assertEqual(self.controller.progress_dict, old_dict)
+        self.assertFalse(self.last_state().is_running_b)
+
+    @covers("LLFR-00415", "LLFR-00866", "LLFR-00868")
+    def test_only_the_files_of_the_question_are_cleared(self) -> None:
+        """More files to clear after the check mean another question.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for is_changed_b, count_list in (
+                (False, [(6, 2), (8, 0)]), (True, [(3, 1), (6, 2)])):
+            with self.subTest(is_changed_b=is_changed_b):
+                self.date_str = "_Jan-01-2027_00h00"
+                self.controller.set_reuse(False)
+                self.controller.change_cases(())
+                self.view.ask_old_files.return_value = "clear"
+                self.add(self.choice(*self.name_list[:2]))
+                self.run_all()
+                self.controller.set_reuse(True)
+                self.view.ask_changed_versions.return_value = (
+                    "reuse" if is_changed_b else "create")
+                first, second = self.controller.session().case_tuple
+                if is_changed_b:
+                    # Only the second case waits.
+                    self.controller.change_cases((first,))
+                    self.controller.change_cases((first, second))
+                self.view.ask_old_files.reset_mock()
+                self.view.move_to_trash.reset_mock()
+                self.date_str = "_Jan-02-2027_00h00"
+                self.controller.start_execution()
+                if is_changed_b:
+                    self.controller.change_cases((dataclasses.replace(
+                        first, analysis_tuple=first.analysis_tuple[:1]),
+                        second))
+                while self.background_list:
+                    self.run_task()
+                self.assertEqual(
+                    [call[0] for call
+                     in self.view.ask_old_files.call_args_list], count_list)
+                self.view.move_to_trash.assert_called_once()
+                self.assertEqual(
+                    len(self.view.move_to_trash.call_args[0][0]),
+                    count_list[-1][0])
 
     @covers("LLFR-00387", "LLFR-00672", "LLFR-00676")
     def test_a_case_that_changes_during_the_check(self) -> None:

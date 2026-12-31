@@ -132,6 +132,20 @@ class FullRunViewTest(unittest.TestCase):
         self.assertIsNone(self.view.progress_window)
         self.assertFalse(window.isVisible())
 
+    @covers("LLFR-00867")
+    def test_no_progress_during_the_question(self) -> None:
+        """The window hides, and comes back when the cases run.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for is_asking_b in (True, False, True, False):
+            self.view.show_full_run(FullRunState(
+                ExecutionState(is_running_b=not is_asking_b, is_part_b=True,
+                               is_asking_b=is_asking_b), FREE, True))
+            self.assertEqual(self.view.progress_window.isVisible(),
+                             not is_asking_b)
+
     @covers("LLFR-00698")
     def test_the_answers_about_the_png_files(self) -> None:
         """Each button gives its answer.
