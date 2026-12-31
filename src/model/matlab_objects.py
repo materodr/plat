@@ -121,7 +121,10 @@ def read_cells(block_bytes: bytes) -> list:
     reader.read_file_header()
     header, _ = reader.read_var_header()
     wrapper_array = reader.read_var_array(header, True)["MCOS"][0, 0]
-    return list(np.asarray(wrapper_array).ravel()[0]["arr"].ravel())
+    wrapper = np.asarray(wrapper_array).ravel()[0]
+    # The cells are in the last field, whose name depends on the version of
+    # SciPy: "arr" in 1.13 and "_ObjectMetadata" in 1.18.
+    return list(wrapper[wrapper.dtype.names[-1]].ravel())
 
 
 def property_blocks(number_array) -> list:
