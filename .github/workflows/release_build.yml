@@ -69,8 +69,9 @@ jobs:
       - name: Build the app
         run: python .claude/skills/rebuild/build_app.py dist
 
-      # An app that can't start stops at once. The runner of Linux has no
-      # screen.
+      # An app that can't start stops at once on macOS and Linux. On
+      # Windows it waits with a message of the error, so the title of its
+      # window is checked too. The runner of Linux has no screen.
       - name: Start the app
         env:
           EXECUTABLE: dist/${{ matrix.executable }}
@@ -84,7 +85,15 @@ jobs:
           try:
               sys.exit(f"The app stopped with the code {app.wait(30)}.")
           except subprocess.TimeoutExpired:
+              title = "Plat"
+              if sys.platform == "win32":
+                  title = subprocess.run(
+                      ["powershell", "-Command",
+                       f"(Get-Process -Id {app.pid}).MainWindowTitle"],
+                      capture_output=True, text=True).stdout.strip()
               app.kill()
+              if not title.startswith("Plat"):
+                  sys.exit(f"The app shows the window {title!r}.")
               print("The app was still running after 30 s.")
           END
 
