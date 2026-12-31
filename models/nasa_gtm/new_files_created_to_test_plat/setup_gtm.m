@@ -26,7 +26,7 @@ function [trimcond,err,folder] = setup_gtm(target)
 %     the gear up.
 %  2. gtm_design_plat.slx: a third output has the positions of the 17 control
 %     surfaces (deg) and of the 2 throttles (%).
-%  3. linmodel.m: the corrected file of this folder, with those outputs.
+%  3. linmodel.m: the corrected file of create_linear_models, with those outputs.
 
 if nargin < 1, target = struct('eas',75,'gamma',0); end
 model = 'gtm_design';
@@ -42,7 +42,7 @@ fetch_nasa_model(here);
     fullfile(here,'..','GTM_DesignSim','gtm_design'),folder);
 assert(copied,'setup_gtm:copyFailed','NASA''s folder was not copied: %s',message);
 copyfile(fullfile(here,'gtm_design_plat.slx'),fullfile(folder,'gtm_design.slx'),'f');
-copyfile(fullfile(here,'linmodel.m'),fullfile(folder,'mfiles','linmodel.m'),'f');
+copyfile(fullfile(here,'create_linear_models','linmodel.m'),fullfile(folder,'mfiles','linmodel.m'),'f');
 % Take the copy of an earlier run out of the search path
 on_path = strsplit(path,pathsep);
 earlier = on_path(contains(on_path,'_plat_gtm'));
