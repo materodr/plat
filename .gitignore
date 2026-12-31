@@ -237,6 +237,8 @@ test_matrix_local.md
 # MATLAB data files, such as the linear models that linearization_batch.m
 # writes
 *.mat
+# The linear models that the rebuild skill puts in bin/files_for_test
+!.claude/skills/rebuild/files_for_test/**/*.mat
 
 # Files that MATLAB and Simulink generate when a model is simulated or
 # edited
