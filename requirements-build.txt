@@ -1,4 +1,4 @@
-# Build tools for the standalone executable (build_executable.py). They
+# Build tools for the standalone executable (build_app.py). They
 # are not runtime libraries of the app (COR-00012), so they are kept out
 # of requirements.txt.
 pyinstaller>=6.0
