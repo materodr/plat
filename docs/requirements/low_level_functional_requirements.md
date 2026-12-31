@@ -3579,9 +3579,37 @@ Each value of HLFR-00254 must have the light green, yellow or red background of 
 ### LLFR-00799 Skipped criteria above a plot
 The line of LLFR-00797 must leave out the skipped criteria.
 
-Note: A plot without criteria has nothing above it.
+Note: A plot without criteria has no such line.
 
 *Parent: HLFR-00254, HLFR-00204*
+
+### LLFR-00884 Text of the frequency range above a plot
+The specification of HLFR-00268 must be the frequency range of the custom analysis, without the limits that the user left at 0 or `Inf`.
+
+Note: For example, `0.01 to 30 rad/s`, `≥ 1 rad/s` or `≤ 10 rad/s`. The frequency range is all that the user can specify today. The suffix is in the title of the plot. Without a limit there is no text.
+
+*Parent: HLFR-00268*
+
+### LLFR-00885 Place of the specification above a plot
+The specification of HLFR-00268 must be in a line of its own, centered between the line of LLFR-00797 and the plot.
+
+Note: It is there also when the plot has no criteria.
+
+*Parent: HLFR-00268*
+
+### LLFR-00886 Text of the unstable closed loop above a plot
+The line of LLFR-00797 of a Bode or Nichols plot must end with the text "unstable" on the light red background, after a comma.
+
+Note: It is there whether a linear model is unstable or not. The owner decided this on 2026-12-31.
+
+*Parent: HLFR-00269*
+
+### LLFR-00887 Unstable closed loop without criteria
+The text of LLFR-00886 must appear only while a margin of the plot has criteria that aren't skipped.
+
+Note: Without them, an unstable closed loop has no color (LLFR-00641).
+
+*Parent: HLFR-00269*
 
 ### LLFR-00376 Limits of the Nichols plot
 The Nichols plot must show the gains from -40 dB to 40 dB.
@@ -4553,6 +4581,68 @@ The message about missing PNG files must ask the user to tick the option of the 
 
 *Parent: HLFR-00219*
 
+### LLFR-00871 Criteria that are compared
+For each analysis of a case, the app must compare the criteria of the file chosen in the documentation panel with those of HLFR-00255.
+
+Note: The two values, the NaN and the infinite value are compared. Skipped criteria count as none (LLFR-00641), so criteria that only one side has are different too.
+
+*Parent: HLFR-00267*
+
+### LLFR-00872 Moment of the warning
+The warning of HLFR-00267 must come before the generation creates its files.
+
+*Parent: HLFR-00267*
+
+### LLFR-00873 Contents of the warning
+The warning of HLFR-00267 must name each case with its analyses whose criteria are different.
+
+Note: It also says that the documents need a new execution.
+
+*Parent: HLFR-00267*
+
+### LLFR-00874 Answers of the warning
+The warning of HLFR-00267 must have the buttons "Create only the summary tables" and "Cancel", except as in LLFR-00876 and LLFR-00877.
+
+*Parent: HLFR-00267*
+
+### LLFR-00875 Cancel of the warning
+When the user cancels the warning of HLFR-00267, the app must end the generation without creating a file.
+
+*Parent: HLFR-00267*
+
+### LLFR-00876 Documents of the other managers
+Different criteria must stop only the documents of their own analysis model manager.
+
+Note: When other managers still get their documents, the button that goes on has the text "Create the other files".
+
+*Parent: HLFR-00267*
+
+### LLFR-00877 Warning with nothing left to create
+When the different criteria leave no file to create, the warning must be a message without a choice.
+
+Note: For example, while the summary tables are unticked.
+
+*Parent: HLFR-00267*
+
+### LLFR-00878 Generation without documents
+The app must compare the criteria of LLFR-00871 only while a format of the documents is ticked.
+
+Note: The summary tables don't use the plots.
+
+*Parent: HLFR-00267*
+
+### LLFR-00879 Results that don't say their criteria
+The app must treat results without the matrix of HLFR-00255 as results with the criteria of the documentation.
+
+Note: They were saved before that matrix was added.
+
+*Parent: HLFR-00267*
+
+### LLFR-00880 Progress window during the warning
+While the app shows the warning of HLFR-00267, the progress window of the documentation must be hidden.
+
+*Parent: HLFR-00267, HLFR-00146*
+
 ## Full run
 
 ### LLFR-00695 What the full run needs
@@ -4576,6 +4666,25 @@ When the user starts a full run while a format is ticked and the option of the P
 Note: The documents need these files (HLFR-00217). The answers are to tick it and start, to start without it and to cancel. The question doesn't come again after a pause.
 
 *Parent: HLFR-00220*
+
+### LLFR-00881 Different criteria at the start of a full run
+When the user starts a full run while the files of the analysis panel and of the documentation panel have different criteria for the analyses of its cases, the app must show the warning of HLFR-00267 before the execution.
+
+Note: The full run then never waits for the user in the middle. The warning doesn't come again after a pause.
+
+*Parent: HLFR-00267, HLFR-00220*
+
+### LLFR-00882 Full run without the warning accepted
+When the user cancels the warning of LLFR-00881 or it leaves no file to create, the app must leave everything as it was before the click on the play button.
+
+*Parent: HLFR-00267, HLFR-00220*
+
+### LLFR-00883 Different criteria at the end of a full run
+At the end of the full run, the app must name the cases whose documents it left out because of different criteria.
+
+Note: For example, older cases of the results folder.
+
+*Parent: HLFR-00267, HLFR-00220*
 
 ### LLFR-00699 Full run after a pause
 After a pause of the full run, the play button of the execute panel must continue it as that of the top panel does.

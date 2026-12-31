@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 import docx
+import numpy as np
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
@@ -23,11 +24,12 @@ from model.analyses import ANALYSIS_CLASS_DICT
 from model.analysis import AnalysisDefinition, AnalysisElement
 from model.analysis_manager import AnalysisManager, SisoMatrix, run_analyses
 from model.analysis_plots import (
-    FIGURE_SIZE_TUPLE, VALUE_COLOR_DICT, write_criteria)
+    FIGURE_SIZE_TUPLE, VALUE_COLOR_DICT, draw_with_header)
 from model.criteria import (
     ACCEPTABLE_STR, DIAMOND_KPI_STR, RESULT_TUPLE, SATISFACTORY_STR,
     UNACCEPTABLE_STR, Criterion)
-from model.custom_analysis import CustomContent, write_custom_file
+from model.custom_analysis import (
+    CustomContent, specification_text, write_custom_file)
 from model.documentation import DocumentationRun
 from model.execution import Case
 from model.failed_models import missed_criterion, value_text
@@ -117,9 +119,11 @@ class FailedListTest(unittest.TestCase):
             criterion_tuple: the criteria.
         Outputs: none.
         """
-        criteria_str = os.path.join(self.root_str,
-                                    "CustomAnalysisAndCriteria_a.mat")
-        write_custom_file(criteria_str, CustomContent((), criterion_tuple))
+        # HLFR-00267: the documents need the same criteria.
+        self.criteria_str = os.path.join(
+            self.root_str, "CustomAnalysisAndCriteria_a.mat")
+        write_custom_file(self.criteria_str,
+                          CustomContent((), criterion_tuple))
         case = Case(
             FilterChoice("/models",
                          os.path.join(self.root_str, "Index_i.mat")),
@@ -128,10 +132,8 @@ class FailedListTest(unittest.TestCase):
         with passing_models():
             for _ in run_analyses(case, (self.matrix_str,),
                                   ExecutionOptions(), DATE_STR, {}, {},
-                                  criteria_str):
+                                  self.criteria_str):
                 pass
-        # LLFR-00805: the documents don't need this file.
-        os.remove(criteria_str)
 
     def generate(self, format_str: str) -> bytes:
         """Generate the document.
@@ -142,7 +144,8 @@ class FailedListTest(unittest.TestCase):
         """
         run = DocumentationRun(DocumentationChoice(
             self.root_str, creates_tables_b=False,
-            format_tuple=(format_str,)),
+            format_tuple=(format_str,),
+            criteria_path_str=self.criteria_str),
             "_Jan-02-2027_08h00")
         for _ in run.steps():
             pass
@@ -228,7 +231,7 @@ class FailedListTest(unittest.TestCase):
 
     @covers("HLFR-00251", "HLFR-00253", "LLFR-00800", "LLFR-00810")
     def test_the_pages_of_the_pdf(self) -> None:
-        """The introduction, 3 plots, 2 pages of lists and the names.
+        """2 pages of introduction, 3 plots, 2 lists and the names.
 
         Inputs: none.
         Outputs: none.
@@ -248,7 +251,7 @@ class FailedListTest(unittest.TestCase):
 
         with mock.patch.object(document_files, "Paragraph", keep_text):
             content_bytes = self.generate(PDF_FORMAT_STR)
-        self.assertEqual(content_bytes.count(b"/Type /Page\n"), 7)
+        self.assertEqual(content_bytes.count(b"/Type /Page\n"), 8)
         self.assertEqual(text_list.count("Acceptable (2)"), 2)
         self.assertEqual(text_list[-4:], [
             "Index_i, linear models", "2 linear models", "plm_a", "plm_b"])
@@ -281,18 +284,21 @@ class FailedListTest(unittest.TestCase):
 class PlotCriteriaTest(unittest.TestCase):
     """The criteria above a plot."""
 
-    def line_of(self, criterion_dict: dict) -> tuple:
+    def line_of(self, criterion_dict: dict,
+                specification_str: str = "") -> tuple:
         """Write the criteria above an empty plot.
 
         Inputs:
             criterion_dict: the Criterion of each KPI.
+            specification_str: that of a custom analysis.
         Outputs: a tuple (the box of the axes, a list of the boxes of
             each text, and the box and the color of each painted value).
         """
         figure = Figure(figsize=FIGURE_SIZE_TUPLE, layout="constrained")
         FigureCanvasAgg(figure)
-        axes = figure.subplots()
-        write_criteria(axes, criterion_dict)
+        draw_with_header(figure, lambda figure: figure.subplots(),
+                         criterion_dict, specification_str)
+        axes, = figure.axes
         figure.canvas.draw()
         text_dict = {}
         for text in axes.texts:
@@ -330,14 +336,14 @@ class PlotCriteriaTest(unittest.TestCase):
         Outputs: none.
         """
         for criterion_dict, count_i in (
-                ({}, 0), ({GAIN_STR: GAIN, PHASE_STR: PHASE}, 6),
+                ({}, 0), ({GAIN_STR: GAIN, PHASE_STR: PHASE}, 7),
                 ({GAIN_STR: dataclasses.replace(
-                    GAIN, unacceptable_f=6.0)}, 2)):
+                    GAIN, unacceptable_f=6.0)}, 3)):
             axes_box, text_dict, value_list = self.line_of(criterion_dict)
             with self.subTest(count=count_i):
                 self.assertEqual(len(value_list), count_i)
                 self.assertEqual(len(text_dict.get(",", ())),
-                                 max(0, len(criterion_dict) - 1))
+                                 len(criterion_dict))
                 if not criterion_dict:
                     self.assertEqual(text_dict, {})
                     continue
@@ -352,8 +358,9 @@ class PlotCriteriaTest(unittest.TestCase):
         _, text_dict, value_list = self.line_of(
             {GAIN_STR: GAIN, PHASE_STR: PHASE})
         text_tuple = (GAIN_STR, "≥ 6", "≥ 3 and < 6", "< 3", ",", PHASE_STR,
-                      "≥ 45", "≥ 30 and < 45", "< 30")
+                      "≥ 45", "≥ 30 and < 45", "< 30", "unstable")
         place_list = [text_dict[text_str][0].x0 for text_str in text_tuple]
+        self.assertGreater(text_dict[","][1].x0, place_list[-2])
         self.assertEqual(place_list, sorted(place_list))
         for text_str, (box, _) in zip(
                 [*text_tuple[1:4], *text_tuple[6:]], value_list):
@@ -363,7 +370,73 @@ class PlotCriteriaTest(unittest.TestCase):
         self.assertEqual(
             [color_str for _, color_str in value_list],
             [VALUE_COLOR_DICT[result_str].lower()
-             for result_str in RESULT_TUPLE] * 2)
+             for result_str in (*RESULT_TUPLE * 2, UNACCEPTABLE_STR)])
+
+    @covers("HLFR-00269", "LLFR-00886", "LLFR-00887")
+    def test_the_unstable_closed_loop(self) -> None:
+        """Only the margins have it, also when one of them is skipped.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for criterion_dict, count_i in (
+                ({}, 0), ({PHASE_STR: PHASE}, 1),
+                ({DAMPING.kpi_str: DAMPING}, 0),
+                ({OVERSHOOT.kpi_str: OVERSHOOT}, 0)):
+            _, text_dict, value_list = self.line_of(criterion_dict)
+            with self.subTest(criteria=list(criterion_dict)):
+                self.assertEqual(len(text_dict.get("unstable", ())), count_i)
+                self.assertEqual(len(text_dict.get(",", ())), count_i)
+                if count_i:
+                    self.assertEqual(
+                        value_list[-1][1],
+                        VALUE_COLOR_DICT[UNACCEPTABLE_STR].lower())
+
+    @covers("HLFR-00268", "LLFR-00885")
+    def test_the_place_of_the_specification(self) -> None:
+        """It is centered between the criteria and the plot.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for criterion_dict in ({}, {GAIN_STR: GAIN}):
+            axes_box, text_dict, value_list = self.line_of(
+                criterion_dict, "1 to 10 rad/s")
+            with self.subTest(criteria=list(criterion_dict)):
+                box, = text_dict["1 to 10 rad/s"]
+                self.assertGreater(box.y0, axes_box.y1)
+                self.assertAlmostEqual(box.x0 + box.x1,
+                                       axes_box.x0 + axes_box.x1, delta=4)
+                for value_box, _ in value_list:
+                    self.assertGreater(value_box.y0, box.y1)
+
+    @covers("HLFR-00268", "LLFR-00884")
+    def test_the_text_of_the_specification(self) -> None:
+        """Only the limits that the user set, in the plots of a case.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for name_str, minimum_rads, maximum_rads, text_str in (
+                ("Bode a", 0.01, 30.0, "0.01 to 30 rad/s"),
+                ("Bode a", 1.0, math.inf, "≥ 1 rad/s"),
+                ("Bode a", 0.0, 10.0, "≤ 10 rad/s"),
+                ("Bode a", 0.0, math.inf, ""), ("Bode", 0.0, math.inf, "")):
+            definition = AnalysisDefinition(name_str, "Bode", minimum_rads,
+                                            maximum_rads)
+            matrix_array = np.empty(4, dtype=object)
+            matrix_array[:] = LOOP_TUPLE
+            with self.subTest(text=text_str), mock.patch(
+                    "model.analysis_manager.draw_with_header",
+                    side_effect=lambda figure, **_: None) as header:
+                self.assertEqual(specification_text(definition), text_str)
+                AnalysisManager(
+                    SisoMatrix(("plm_a.mat",),
+                               {"BL": "broken loop"},
+                               {(0, "BL"): matrix_array}),
+                    {"BL": [definition]}).run_system("BL", ExecutionOptions())
+                self.assertEqual(
+                    header.call_args[1]["specification_str"], text_str)
 
     @covers("LLFR-00814")
     def test_the_name_of_the_damping(self) -> None:

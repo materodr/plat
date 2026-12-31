@@ -695,6 +695,12 @@ The background of a step input plot with criteria must show in light green, yell
 ### HLFR-00254 Criteria above a plot
 Each plot with criteria must show above it the satisfactory, acceptable and unacceptable values of its KPIs, in the colors of the results.
 
+### HLFR-00268 Definition of a custom analysis above a plot
+Each plot of a custom analysis must show above it, below the criteria, what the user specified for that analysis.
+
+### HLFR-00269 Unstable closed loop above a plot
+The criteria above each Bode and Nichols plot must say that an unstable closed loop is unacceptable.
+
 ### HLFR-00128 Plot of an analysis
 Each plot must show one analysis of one SISO system with the curves of all the linear models of the case.
 
@@ -788,6 +794,9 @@ The app must create a summary table file only when all its cases have their part
 
 ### HLFR-00219 Warning about missing results
 When PNG files or partial KPI matrices are missing, the app must name their cases and ask the user to run the execution again.
+
+### HLFR-00267 Criteria that changed after the execution
+When the criteria of the documentation are different from those of the plots, the app must warn the user and, if the user proceeds, create only the summary tables.
 
 ### HLFR-00164 Columns of a summary table
 The columns of a summary table must be the name of the linear model, the variables of its definition and the KPIs of each SISO system, in this order.
