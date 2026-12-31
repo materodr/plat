@@ -561,8 +561,7 @@ class EnvelopeWindow(CreationWindow):
             preview_list: the ImagePreview objects.
         Outputs: none.
         """
-        PreviewDialog(title_str, preview_list, self).exec()
-        self.return_focus()
+        self.run_dialog(PreviewDialog(title_str, preview_list, self).exec)
 
     def ask_filter_to_save(self, path_str: str) -> str:
         """Ask for the file in which the filter is saved (LLFR-00080).
@@ -593,6 +592,5 @@ class EnvelopeWindow(CreationWindow):
         """
         dialog = CopyDialog(target_str, text_list, self)
         position_i = dialog.source_list.currentRow
-        is_chosen_b = bool(dialog.exec())
-        self.return_focus()
+        is_chosen_b = bool(self.run_dialog(dialog.exec))
         return position_i() if is_chosen_b and position_i() >= 0 else None

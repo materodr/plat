@@ -92,6 +92,8 @@ class ExecutionController:
         when_refused: a function without inputs, called when the user
             cancels a question of the start, or None. The full run sets it
             for its first click (LLFR-00676).
+        old_files_answer_str: what the user answered about the old files
+            since the click on play, or "" (LLFR-00866).
         is_settling_b: True while the user is asked about the old files,
             before the execution runs (HLFR-00136).
         run_i: the number of the current run. What an earlier run still
@@ -118,6 +120,7 @@ class ExecutionController:
         self.when_ended = None
         self.when_refused = None
         self.is_settling_b = False
+        self.old_files_answer_str = ""
         self.execution_listener_list = []
         self.busy_reason = str
         self.folder_index_dict = {}
@@ -226,7 +229,8 @@ class ExecutionController:
             self.progress_dict, bool(self.new_cases()),
             not self.missing_list(), self.is_running_b, self.is_paused_b,
             self.model_count_dict, self.session().disabled_case_tuple,
-            self.check_tuple is not None, self.when_ended is not None)
+            self.check_tuple is not None, self.when_ended is not None,
+            self.is_settling_b)
 
     def waiting_list(self) -> list:
         """List what the execution still has to run (LLFR-00290).
@@ -296,6 +300,7 @@ class ExecutionController:
         run_list = run_list or self.enabled_list()
         if not continues_b:
             self.accepted_dict = {}
+            self.old_files_answer_str = ""
         if self.session().reuses_matrices_b:
             # LLFR-00350: what was reused may not match any more.
             self.take_saved(run_list)
@@ -320,6 +325,10 @@ class ExecutionController:
             and self.accepted_dict.get(case)
             != self.progress_dict[case].matrix_path_tuple}
         if path_dict:
+            # LLFR-00866: the check may have to wait for MATLAB.
+            if not continues_b and not self.asks_first(run_list,
+                                                       old_progress_dict):
+                return
             self.check_versions(path_dict, run_list, old_progress_dict,
                                 continues_b)
         else:
@@ -421,9 +430,7 @@ class ExecutionController:
         finally:
             self.is_settling_b = False
         if not can_run_b:
-            self.progress_dict = self.current_progress(old_progress_dict)
-            self.show()
-            self.refuse()
+            self.stay_as_before(old_progress_dict)
             return
         self.when_refused = None
         # LLFR-00335: the files may have changed since the last count.
@@ -437,6 +444,35 @@ class ExecutionController:
         self.is_paused_b = False
         self.run_next()
 
+    def asks_first(self, run_list: list, old_progress_dict: dict) -> bool:
+        """Ask about the old files before the versions (LLFR-00866).
+
+        Inputs:
+            run_list, old_progress_dict: see begin_run.
+        Outputs: False when the user cancels. The files stay until the
+            cases run (LLFR-00868).
+        """
+        self.is_settling_b = True
+        try:
+            is_answered_b = self.ask_old_files(
+                *self.old_files(run_list, old_progress_dict))
+        finally:
+            self.is_settling_b = False
+        if not is_answered_b:
+            self.stay_as_before(old_progress_dict)
+        return is_answered_b
+
+    def stay_as_before(self, old_progress_dict: dict) -> None:
+        """Go back to before the click on play (LLFR-00411).
+
+        Inputs:
+            old_progress_dict: see begin_run.
+        Outputs: none.
+        """
+        self.progress_dict = self.current_progress(old_progress_dict)
+        self.show()
+        self.refuse()
+
     def refuse(self) -> None:
         """Tell that the user cancelled the start (LLFR-00676).
 
@@ -447,14 +483,14 @@ class ExecutionController:
         if when_refused is not None:
             when_refused()
 
-    def settle_old_files(self, run_list: list,
-                         old_progress_dict: dict) -> bool:
-        """Ask about the files of earlier executions (HLFR-00136).
+    def old_files(self, run_list: list, old_progress_dict: dict) -> tuple:
+        """Find the files of earlier executions (LLFR-00408).
 
         Inputs:
             run_list: the cases that will run.
             old_progress_dict: the progress before the click on play.
-        Outputs: True when the execution can start (LLFR-00411).
+        Outputs: the paths that can be cleared and the number of SISO
+            matrices that are reused.
         """
         # LLFR-00412: what the other cases show stays there.
         kept_set = set()
@@ -470,13 +506,42 @@ class ExecutionController:
             path_str for path_str
             in find_results(self.session().output_folder_path_str)
             if path_str not in kept_set | reused_set]
-        if not clear_list:
+        return clear_list, len(reused_set)
+
+    def ask_old_files(self, clear_list: list, reused_count_i: int) -> bool:
+        """Ask about the old files, once for each click (HLFR-00136).
+
+        Inputs:
+            clear_list, reused_count_i: see old_files.
+        Outputs: False when the user cancels.
+        """
+        if not clear_list or self.old_files_answer_str:
             return True
+        # LLFR-00867: the progress window of the check goes away.
+        self.show()
         answer_str = self.view.ask_old_files(
-            len(clear_list), len(reused_set)
+            len(clear_list), reused_count_i
             if self.session().reuses_matrices_b else None)
-        if answer_str != CLEAR_ANSWER_STR:
-            return answer_str == KEEP_ANSWER_STR
+        if answer_str not in (CLEAR_ANSWER_STR, KEEP_ANSWER_STR):
+            return False
+        self.old_files_answer_str = answer_str
+        return True
+
+    def settle_old_files(self, run_list: list,
+                         old_progress_dict: dict) -> bool:
+        """Do what the user wants with the old files (LLFR-00868).
+
+        Inputs:
+            run_list, old_progress_dict: see old_files.
+        Outputs: True when the execution can start (LLFR-00411).
+        """
+        # LLFR-00675: a matrix that is created again isn't reused now.
+        clear_list, reused_count_i = self.old_files(run_list,
+                                                    old_progress_dict)
+        if not self.ask_old_files(clear_list, reused_count_i):
+            return False
+        if self.old_files_answer_str != CLEAR_ANSWER_STR or not clear_list:
+            return True
         failed_list = self.view.move_to_trash(clear_list)
         remove_empty_folders(clear_list)
         if failed_list:

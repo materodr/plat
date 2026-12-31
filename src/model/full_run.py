@@ -39,10 +39,12 @@ class FullRunState:
         """Tell whether the full run works now (LLFR-00710).
 
         Inputs: none.
-        Outputs: False after a pause and outside a full run.
+        Outputs: False after a pause, outside a full run and during the
+            question about the old files (LLFR-00867).
         """
-        return self.is_active_b and (self.is_documenting_b
-                                     or not self.execution.is_paused_b)
+        return self.is_active_b and (
+            self.is_documenting_b or not (self.execution.is_paused_b
+                                          or self.execution.is_asking_b))
 
     def can_pause_b(self) -> bool:
         """Tell whether the pause button is available (LLFR-00707).

@@ -13,7 +13,8 @@ from model import matlab_link, matlab_program
 from model.analysis import SisoModel
 from model.files import FileProblem
 from model.matlab_link import (
-    MatlabLink, MatlabProblem, check_class_file, clean_environment)
+    MatlabLink, MatlabProblem, check_class_file, clean_environment,
+    matlab_environment)
 from model.matlab_program import find_program, usual_folder
 from model.matlab_server_code import SERVER_CODE_STR
 
@@ -317,6 +318,21 @@ class MatlabLinkTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {
                 "LD_LIBRARY_PATH": "/app", "LD_LIBRARY_PATH_ORIG": "/own"}):
             self.assertEqual(clean_environment()["LD_LIBRARY_PATH"], "/own")
+
+    @covers("LLFR-00870")
+    def test_the_user_folder_of_matlab(self) -> None:
+        """Only macOS asks for the access to Documents.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        name_str = "MATLAB_USERWORKDIR"
+        with mock.patch.dict(os.environ, {name_str: "/own"}):
+            for platform_str, folder_str in (
+                    ("darwin", "/exchange"), ("win32", "/own"),
+                    ("linux", "/own")):
+                self.assertEqual(matlab_environment(
+                    "/exchange", platform_str)[name_str], folder_str)
 
 
 if __name__ == "__main__":

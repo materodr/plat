@@ -227,6 +227,65 @@ class IndexWindowTest(CreationWindowTest):
             self.assertFalse(
                 flags & Qt.WindowType.WindowFullscreenButtonHint)
 
+    @covers("LLFR-00869")
+    def test_the_window_is_attached_during_a_dialog(self) -> None:
+        """It is attached before the dialog and let go after it.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        event_list = []
+        with mock.patch("view.file_dialogs.attach_window",
+                        lambda widget: event_list.append("attach")), \
+                mock.patch("view.file_dialogs.detach_window",
+                           lambda widget: event_list.append("detach")):
+            answer = self.window.run_dialog(
+                lambda: event_list.append("dialog") or "answer")
+            self.assertEqual(answer, "answer")
+            self.assertEqual(event_list, ["attach", "dialog"])
+            self.window.come_to_front()
+            self.assertEqual(event_list, ["attach", "dialog", "detach"])
+
+    @covers("LLFR-00869")
+    def test_the_messages_of_macos(self) -> None:
+        """Only a window that isn't attached yet is attached.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from view import window_order
+        self.window.show()
+        for is_attached_b in (False, True):
+            call_list = []
+
+            def send(receiver, method_bytes: bytes, *value_tuple):
+                """Answer as macOS would.
+
+                Inputs:
+                    receiver, method_bytes, value_tuple: see send.
+                Outputs: an address, or None.
+                """
+                call_list.append(method_bytes)
+                if method_bytes == b"parentWindow":
+                    return 7 if is_attached_b else None
+                return 5
+            with mock.patch.object(window_order, "send", send), \
+                    mock.patch.object(window_order.QGuiApplication,
+                                      "platformName", return_value="cocoa"):
+                window_order.attach_window(self.window)
+                self.assertEqual(b"addChildWindow:ordered:" in call_list,
+                                 not is_attached_b)
+                window_order.detach_window(self.window)
+                self.assertEqual(b"removeChildWindow:" in call_list,
+                                 is_attached_b)
+        # Without the windows of macOS, nothing is called.
+        with mock.patch.object(window_order, "send") as send_mock, \
+                mock.patch.object(window_order.QGuiApplication,
+                                  "platformName", return_value="windows"):
+            window_order.attach_window(self.window)
+            window_order.detach_window(self.window)
+            send_mock.assert_not_called()
+
     @covers("LLFR-00655", "LLFR-00661", "LLFR-00850")
     def test_the_focus_returns_after_each_dialog(self) -> None:
         """Every dialog and message gives it back to the window.
