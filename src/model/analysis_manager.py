@@ -12,13 +12,14 @@ import numpy as np
 
 from model.analyses import create_analysis
 from model.analysis import TYPE_ANALYSIS_DICT
-from model.analysis_plots import plot_bytes
+from model.analysis_plots import draw_with_header, plot_bytes
 from model.case_images import case_images
 from model.criteria import (
     CRITERIA_MATRIX_STR, GROUP_DICT, GROUP_KPI_DICT, analysis_criteria,
     classify_kpis, criteria_name, criteria_rows, diamond_sizes, worst_result)
 from model.custom_analysis import (
-    TITLE_TUPLE, definition_rows, element_definitions, read_criteria)
+    TITLE_TUPLE, definition_rows, element_definitions, read_criteria,
+    specification_text)
 from model.execution import Case
 from model.files import FileProblem, write_file
 from model.linear_system import LinearSystem
@@ -202,9 +203,12 @@ class AnalysisManager:
                     title_str, definition, system_list, self.column_dict)
                 if options.saves_plots_b:
                     plot_dict[title_str] = plot_bytes(functools.partial(
-                        analysis.plot, response_list=response_list,
-                        result_list=result_list,
-                        criterion_dict=criterion_dict))
+                        draw_with_header, draw=functools.partial(
+                            analysis.plot, response_list=response_list,
+                            result_list=result_list,
+                            criterion_dict=criterion_dict),
+                        criterion_dict=criterion_dict,
+                        specification_str=specification_text(definition)))
             except (ArithmeticError, ValueError,
                     np.linalg.LinAlgError) as error:
                 raise FileProblem(f"The {analysis_name_str} analysis of "

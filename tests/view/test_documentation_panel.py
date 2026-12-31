@@ -246,6 +246,24 @@ class DocumentationPanelTest(unittest.TestCase):
             action.trigger()
         self.assertEqual(shown_list, [label.path_str])
 
+    @covers("LLFR-00880")
+    def test_the_progress_during_the_warning(self) -> None:
+        """The window is hidden, and comes when the user goes on.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.change_choice(results_folder_path_str=self.root_str)
+        self.panel.play_button.click()
+        self.assertTrue(self.view.progress_window.isVisible())
+        self.controller.is_asking_b = True
+        self.controller.show()
+        self.assertIsNone(self.view.progress_window)
+        self.assertFalse(self.panel.play_button.isEnabled())
+        self.controller.is_asking_b = False
+        self.controller.show()
+        self.assertTrue(self.view.progress_window.isVisible())
+
     @covers("LLFR-00656", "LLFR-00657", "LLFR-00660",
             "LLFR-00478", "LLFR-00479", "LLFR-00480", "LLFR-00481",
             "LLFR-00483", "LLFR-00506", "LLFR-00507", "LLFR-00508")

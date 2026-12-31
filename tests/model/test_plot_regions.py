@@ -417,6 +417,8 @@ class ManagerPlotsTest(unittest.TestCase):
             tuple(criterion_list))
         with mock.patch.object(ANALYSIS_CLASS_DICT["Step input"], "plot",
                                autospec=True) as plot:
+            # The line of the criteria needs the axes of a plot.
+            plot.side_effect = lambda _, figure, **__: figure.subplots()
             manager.run_system("cmd", ExecutionOptions(saves_plots_b=True))
         self.assertEqual(plot.call_args.kwargs["criterion_dict"],
                          {"overshoot (%)": criterion_list[0]})

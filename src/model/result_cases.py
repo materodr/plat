@@ -54,6 +54,8 @@ class ResultCase:
             (HLFR-00255), or () in a file that doesn't say.
         image_tuple: tuples (name of the PNG file, text) of its envelope
             images (LLFR-00843).
+        tells_criteria_b: False when the file doesn't say which criteria
+            the execution used (LLFR-00879).
     """
 
     name_str: str
@@ -70,6 +72,7 @@ class ResultCase:
     diamond_tuple: tuple = ()
     criterion_tuple: tuple = ()
     image_tuple: tuple = ()
+    tells_criteria_b: bool = True
 
     def split_title(self, title) -> tuple:
         """Find what a column of KPIs is about (LLFR-00558).
@@ -341,7 +344,8 @@ def read_case(kpi_path_str: str, prefix_str: str = "") -> ResultCase:
         criteria_of_cells(
             content_dict.get(CRITERIA_MATRIX_STR),
             [definition for _, definition in custom_dict.values()]),
-        read_image_files(content_dict.get(IMAGE_FILES_STR)))
+        read_image_files(content_dict.get(IMAGE_FILES_STR)),
+        CRITERIA_MATRIX_STR in content_dict)
 
 
 def read_plot(case: ResultCase, title_str: str) -> bytes:

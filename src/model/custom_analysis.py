@@ -105,6 +105,26 @@ def frequency_text(value_rads: float) -> str:
     return "Inf" if math.isinf(value_rads) else f"{value_rads:.12g}"
 
 
+def specification_text(definition: AnalysisDefinition) -> str:
+    """Write what the user specified for an analysis (LLFR-00884).
+
+    Inputs:
+        definition: the analysis.
+    Outputs: a short text such as "0.01 to 30 rad/s", or "" for an
+        original analysis and for one without limits.
+    """
+    if not definition.is_custom():
+        return ""
+    low_str = frequency_text(definition.minimum_rads)
+    high_str = frequency_text(definition.maximum_rads)
+    if definition.minimum_rads <= 0.0:
+        return ("" if math.isinf(definition.maximum_rads)
+                else f"≤ {high_str} rad/s")
+    if math.isinf(definition.maximum_rads):
+        return f"≥ {low_str} rad/s"
+    return f"{low_str} to {high_str} rad/s"
+
+
 def find_problems(definition_list: list) -> list:
     """Find what keeps custom analyses from being saved (LLFR-00539).
 
