@@ -391,6 +391,35 @@ class FullRunTest(unittest.TestCase):
         self.assertEqual(self.documents(self.folders()[1]),
                          ["SummaryTable"])
 
+    @covers("LLFR-00876", "LLFR-00877", "LLFR-00881")
+    def test_the_documents_of_another_manager(self) -> None:
+        """The full run goes on for them, also without the tables.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.full_view.confirm.return_value = False
+        for creates_tables_b in (True, False):
+            self.documentation.change_choice(
+                creates_tables_b=creates_tables_b)
+            for has_documents_b in (True, False):
+                self.full_view.reset_mock()
+                with self.subTest(tables=creates_tables_b,
+                                  documents=has_documents_b), mock.patch(
+                        "controller.full_run_controller.session_changes",
+                        return_value=({"a, models": ["Bode"]},
+                                      has_documents_b)):
+                    self.full_run.start()
+                if has_documents_b or creates_tables_b:
+                    self.assertEqual(
+                        self.full_view.confirm.call_args[0][2],
+                        "Create the other files" if has_documents_b
+                        else "Create only the summary tables")
+                else:
+                    self.full_view.confirm.assert_not_called()
+                    self.full_view.show_problem.assert_called_once()
+                self.assertFalse(self.full_run.is_active_b)
+
     @covers("LLFR-00881", "LLFR-00883")
     def test_criteria_that_change_during_a_full_run(self) -> None:
         """The end names the cases, and nothing asks in the middle.

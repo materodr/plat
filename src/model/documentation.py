@@ -8,7 +8,7 @@ import os
 
 from model.analysis_manager import (
     AnalysisManager, column_title, read_siso_matrix)
-from model.changed_criteria import changed_analyses
+from model.changed_criteria import add_changes, changed_analyses
 from model.criteria import DIAMOND_KPI_STR
 from model.custom_analysis import read_criteria
 from model.documents import (
@@ -221,7 +221,7 @@ class DocumentationRun:
                 case.criterion_tuple, self.criterion_tuple,
                 definition_list)
             if name_list:
-                self.changed_dict[case.name_str] = name_list
+                add_changes(self.changed_dict, case.name_str, name_list)
                 self.no_document_set.add(case.manager_path_str)
 
     def has_documents_left(self) -> bool:

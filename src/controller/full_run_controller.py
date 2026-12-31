@@ -13,7 +13,8 @@ from controller.documentation_controller import (
 from controller.execution_controller import ExecutionController
 from controller.session_controller import SessionController
 from model.changed_criteria import (
-    ONLY_TABLES_STR, WARNING_TITLE_STR, panels_text, session_changes)
+    ONLY_TABLES_STR, OTHER_FILES_STR, WARNING_TITLE_STR, panels_text,
+    session_changes)
 from model.execution import DONE_STR
 from model.files import FileProblem, reason_of
 from model.full_run import FullRunState, create_folder
@@ -138,7 +139,7 @@ class FullRunController:
         """
         session = self.session_controller.session
         try:
-            changed_dict = session_changes(
+            changed_dict, has_documents_b = session_changes(
                 session, self.execution_controller.enabled_list())
         except (OSError, FileProblem):
             # The cases or the documentation say what is wrong.
@@ -146,12 +147,14 @@ class FullRunController:
         if not changed_dict:
             return True
         text_str = panels_text(changed_dict)
-        if not session.documentation.creates_tables_b:
+        if not (has_documents_b or session.documentation.creates_tables_b):
             # LLFR-00877: there is no choice without a file.
             self.view.show_problem(WARNING_TITLE_STR, text_str)
             return False
-        return self.view.confirm(WARNING_TITLE_STR, text_str,
-                                 ONLY_TABLES_STR)
+        # LLFR-00876: another manager can still get its documents.
+        return self.view.confirm(
+            WARNING_TITLE_STR, text_str,
+            OTHER_FILES_STR if has_documents_b else ONLY_TABLES_STR)
 
     def settle_plots(self) -> bool:
         """Ask about the PNG files of the documents (LLFR-00698).

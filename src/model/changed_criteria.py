@@ -5,6 +5,7 @@ This module is pure Python and has no user interface code (COR-00009).
 
 from model.criteria import analysis_criteria
 from model.custom_analysis import element_definitions, read_criteria
+from model.files import FileProblem
 from model.session import Session
 from model.siso_matrix import case_text
 
@@ -29,31 +30,57 @@ def changed_analyses(used_tuple: tuple, chosen_tuple: tuple,
         != analysis_criteria(chosen_tuple, definition)))
 
 
-def session_changes(session: Session, case_list: list) -> dict:
+def add_changes(changed_dict: dict, name_str: str, name_list: list) -> None:
+    """Keep the analyses of a case (LLFR-00873).
+
+    Inputs:
+        changed_dict: the names of the analyses, by the name of the case,
+            to which they are added. Several cases can have one name.
+        name_str: the name of the case.
+        name_list: the names of its analyses with different criteria.
+    Outputs: none.
+    """
+    if name_list:
+        changed_dict[name_str] = list(dict.fromkeys(
+            changed_dict.get(name_str, []) + name_list))
+
+
+def session_changes(session: Session, case_list: list) -> tuple:
     """Compare the criteria of the two panels (LLFR-00881).
 
     Inputs:
         session: the choices of the user.
         case_list: the Case objects that the full run has.
-    Outputs: the names of the analyses with different criteria, by the
-        name of the case. Raises OSError and FileProblem when a file can't
-        be used.
+    Outputs: a tuple (the names of the analyses with different criteria,
+        by the name of the case, and True when another manager still gets
+        its documents, LLFR-00876). Raises OSError and FileProblem when a
+        file with criteria can't be used.
     """
     used_str = session.custom_path_str
     chosen_str = session.documentation.criteria_path_str
     # LLFR-00878: only the documents have the plots.
     if used_str == chosen_str or not session.documentation.format_tuple:
-        return {}
+        return {}, True
     used_tuple = read_criteria(used_str)
     chosen_tuple = read_criteria(chosen_str)
     changed_dict = {}
+    manager_set = set()
+    changed_manager_set = set()
     for case in case_list:
-        name_list = changed_analyses(
-            used_tuple, chosen_tuple,
-            list(element_definitions(case.analysis_tuple).values()))
-        if name_list:
-            changed_dict[case_text(case)] = name_list
-    return changed_dict
+        try:
+            definition_dict = element_definitions(case.analysis_tuple)
+        except FileProblem:
+            # The execution says why this case fails.
+            continue
+        name_list = changed_analyses(used_tuple, chosen_tuple,
+                                     list(definition_dict.values()))
+        add_changes(changed_dict, case_text(case), name_list)
+        # LLFR-00684: an older case can have several managers.
+        for element, definition in definition_dict.items():
+            manager_set.add(element.manager_path_str)
+            if definition.name_str in name_list:
+                changed_manager_set.add(element.manager_path_str)
+    return changed_dict, bool(manager_set - changed_manager_set)
 
 
 def case_lines(changed_dict: dict) -> str:
@@ -91,7 +118,7 @@ def panels_text(changed_dict: dict) -> str:
     Outputs: why the documents won't be created, and what to do.
     """
     return ("The analysis panel and the documentation panel have different "
-            "criteria for these cases. The PDF and Word documents can't be "
-            f"created then:\n{case_lines(changed_dict)}\n\nTo get the "
-            "documents, choose the same custom analysis and criteria file "
-            "in both panels.")
+            "criteria for these cases. The PDF and Word documents of their "
+            "managers can't be created then:\n"
+            f"{case_lines(changed_dict)}\n\nTo get the documents, choose "
+            "the same custom analysis and criteria file in both panels.")
