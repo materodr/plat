@@ -12,6 +12,8 @@ from tests.support import covers
 
 from controller.documentation_controller import DocumentationController
 from controller.full_run_controller import FullRunController
+from model.criteria import Criterion
+from model.custom_analysis import CustomContent, write_custom_file
 from model.execution import DONE_STR, FAILED_STR, WAITING_STR
 from model.full_run import create_folder
 from model.siso_matrix import case_text
@@ -334,6 +336,113 @@ class FullRunTest(unittest.TestCase):
         self.full_run.start()
         self.assertEqual(self.full_view.ask_plots.call_count, count_i + 1)
         self.full_run.cancel()
+
+    def choose_criteria(self, *panel_tuple) -> None:
+        """Choose a file with criteria for the margins.
+
+        Inputs:
+            panel_tuple: the panels that use it, "analysis" and
+                "documentation"; the others use none.
+        Outputs: none.
+        """
+        path_str = os.path.join(self.root_str,
+                                "CustomAnalysisAndCriteria_a.mat")
+        write_custom_file(path_str, CustomContent((), (Criterion(
+            "Bode, Nichols", "gain margin (dB)", 6.0, 3.0),)))
+        session = self.session_controller.session
+        self.session_controller.change_session(dataclasses.replace(
+            session,
+            custom_path_str=path_str if "analysis" in panel_tuple else "",
+            documentation=dataclasses.replace(
+                session.documentation, criteria_path_str=(
+                    path_str if "documentation" in panel_tuple else ""))))
+
+    @covers("HLFR-00267", "LLFR-00881", "LLFR-00882")
+    def test_the_warning_about_the_criteria(self) -> None:
+        """It comes before the execution, once, and only when it matters.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.choose_criteria("analysis")
+        self.full_view.confirm.return_value = False
+        self.full_run.start()
+        self.assertFalse(self.full_run.is_active_b)
+        self.assertEqual(self.folders(), ("", ""))
+        self.assertEqual(self.background_list, [])
+        case = self.controller.enabled_list()[0]
+        self.assertIn(f"{case_text(case)}: Bode",
+                      self.full_view.confirm.call_args[0][1])
+        # Without the summary tables there is nothing to choose.
+        self.full_view.confirm.reset_mock()
+        self.documentation.change_choice(creates_tables_b=False)
+        self.full_run.start()
+        self.full_view.confirm.assert_not_called()
+        self.full_view.show_problem.assert_called_once()
+        self.assertFalse(self.full_run.is_active_b)
+        self.documentation.change_choice(creates_tables_b=True)
+        self.full_view.confirm.return_value = True
+        self.full_run.start()
+        self.full_run.pause()
+        self.full_run.start()
+        self.finish()
+        self.full_view.confirm.assert_called_once()
+        self.documentation_view.confirm.assert_not_called()
+        self.assertEqual(self.documents(self.folders()[1]),
+                         ["SummaryTable"])
+
+    @covers("LLFR-00876", "LLFR-00877", "LLFR-00881")
+    def test_the_documents_of_another_manager(self) -> None:
+        """The full run goes on for them, also without the tables.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.full_view.confirm.return_value = False
+        for creates_tables_b in (True, False):
+            self.documentation.change_choice(
+                creates_tables_b=creates_tables_b)
+            for has_documents_b in (True, False):
+                self.full_view.reset_mock()
+                with self.subTest(tables=creates_tables_b,
+                                  documents=has_documents_b), mock.patch(
+                        "controller.full_run_controller.session_changes",
+                        return_value=({"a, models": ["Bode"]},
+                                      has_documents_b)):
+                    self.full_run.start()
+                if has_documents_b or creates_tables_b:
+                    self.assertEqual(
+                        self.full_view.confirm.call_args[0][2],
+                        "Create the other files" if has_documents_b
+                        else "Create only the summary tables")
+                else:
+                    self.full_view.confirm.assert_not_called()
+                    self.full_view.show_problem.assert_called_once()
+                self.assertFalse(self.full_run.is_active_b)
+
+    @covers("LLFR-00881", "LLFR-00883")
+    def test_criteria_that_change_during_a_full_run(self) -> None:
+        """The end names the cases, and nothing asks in the middle.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.choose_criteria("analysis", "documentation")
+        self.full_run.start()
+        self.full_view.confirm.assert_not_called()
+        self.run_until_documentation()
+        self.assertEqual(self.states(), [DONE_STR, DONE_STR])
+        self.documentation.cancel_generation()
+        self.full_run.start()
+        self.full_run.execution_controller.pause_execution()
+        self.choose_criteria("analysis")
+        self.full_run.start()
+        self.finish()
+        self.full_view.confirm.assert_not_called()
+        self.documentation_view.confirm.assert_not_called()
+        self.assertIn(": Bode", self.full_view.show_problem.call_args[0][1])
+        self.assertEqual(self.documents(self.folders()[1]),
+                         ["SummaryTable"])
 
     @covers("LLFR-00695", "LLFR-00698", "LLFR-00817")
     def test_a_full_run_without_documents(self) -> None:

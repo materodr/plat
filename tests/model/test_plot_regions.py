@@ -288,8 +288,7 @@ class PlotSizeTest(unittest.TestCase):
         return DocumentContent("title", (("a", "b"),), (DocumentSection(
             "case", (("a", "b"),), tuple(
                 DocumentPlot(f"plot {place_i}", content_bytes)
-                for place_i, content_bytes in enumerate(content_tuple))),),
-            (("a", "b"),))
+                for place_i, content_bytes in enumerate(content_tuple))),))
 
     @covers("HLFR-00231", "LLFR-00744", "LLFR-00745", "LLFR-00752")
     def test_the_width_of_the_plots(self) -> None:
@@ -418,6 +417,8 @@ class ManagerPlotsTest(unittest.TestCase):
             tuple(criterion_list))
         with mock.patch.object(ANALYSIS_CLASS_DICT["Step input"], "plot",
                                autospec=True) as plot:
+            # The line of the criteria needs the axes of a plot.
+            plot.side_effect = lambda _, figure, **__: figure.subplots()
             manager.run_system("cmd", ExecutionOptions(saves_plots_b=True))
         self.assertEqual(plot.call_args.kwargs["criterion_dict"],
                          {"overshoot (%)": criterion_list[0]})

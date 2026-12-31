@@ -111,19 +111,19 @@ The app must show, after an index is created, a list of the skipped models with 
 ## Envelope filter creation
 
 ### HLFR-00019 Envelope window
-The envelope filter creation button must open the envelope filter creation in a separate window.
+The envelope filter button must open the envelope filter window.
 
 ### HLFR-00020 New filter
-The envelope filter creation window must let the user start an empty envelope filter.
+The envelope filter window must let the user start an empty envelope filter.
 
 ### HLFR-00021 Open filter
-The envelope filter creation window must let the user open a saved envelope filter file.
+The envelope filter window must let the user open a saved envelope filter file.
 
 ### HLFR-00022 Opened filter contents
-The envelope filter creation window must fill the configuration variable list, the flight envelope variable list, the configuration menu and the limits table from the envelope filter file that the user opens.
+The envelope filter window must fill the configuration variable list, the flight envelope variable list, the configuration menu and the limits table from the envelope filter file that the user opens.
 
 ### HLFR-00023 Opened filter editing
-The envelope filter creation window must let the user edit an opened envelope filter.
+The envelope filter window must let the user edit an opened envelope filter.
 
 ### HLFR-00024 Envelope index
 The envelope filter creation must list the variables of the index file that the user chooses.
@@ -168,10 +168,10 @@ The envelope filter creation must let the user copy to a configuration the limit
 The envelope filter creation must round every limit and configuration value to three decimals.
 
 ### HLFR-00038 Rounding notice
-The envelope filter creation window must tell the user that values are rounded to three decimals.
+The envelope filter window must tell the user that values are rounded to three decimals.
 
 ### HLFR-00039 Save filter
-The envelope filter creation window must let the user save the envelope filter to a file.
+The envelope filter window must let the user save the envelope filter to a file.
 
 ### HLFR-00040 Complete limits
 The app must save an envelope filter only when every limit of every configuration is filled.
@@ -189,10 +189,30 @@ Each cell matrix of a configuration must hold the flight envelope variables in i
 The name of an envelope filter file must be `EnvFilter_` followed by the name that the user chooses.
 
 ### HLFR-00157 Name of the opened filter
-The envelope filter creation window must show the name of its envelope filter file at its top.
+The envelope filter window must show the name of its envelope filter file at its top.
 
 ### HLFR-00045 DELETED
 DELETED
+
+## Envelope images
+
+### HLFR-00257 Tabs of the window
+The envelope filter window must have one tab for the filter creation and one for the envelope images.
+
+### HLFR-00258 Envelope images
+The envelope images tab must let the user choose up to two images for each aircraft configuration.
+
+### HLFR-00259 Variables of an image
+The envelope images tab must let the user choose, from the variables of the chosen index, the variable of the x-axis and that of the y-axis of each image.
+
+### HLFR-00260 Lines of the images
+The envelope images tab must show one line for each aircraft configuration, with the name and the two variables of each of its images.
+
+### HLFR-00261 Preview of the images
+The envelope images tab must let the user preview the images of an aircraft configuration with one point for each linear model, at the values that the model has in the chosen index.
+
+### HLFR-00262 Images in the filter file
+The envelope filter file must also hold the envelope images, with their variables and their scales.
 
 ## Summary table definition
 
@@ -332,7 +352,7 @@ The filtering panel must show the names of the chosen model folder, index file a
 The app must let the user open the folder of a chosen file, or a chosen folder, in the file manager of the operating system.
 
 ### HLFR-00156 Click on an envelope filter
-A click on the name of a chosen envelope filter or sub-filter must open that filter in the envelope filter creation window.
+A click on the name of a chosen envelope filter or sub-filter must open that filter in the envelope filter window.
 
 ## Filter set
 
@@ -675,6 +695,12 @@ The background of a step input plot with criteria must show in light green, yell
 ### HLFR-00254 Criteria above a plot
 Each plot with criteria must show above it the satisfactory, acceptable and unacceptable values of its KPIs, in the colors of the results.
 
+### HLFR-00268 Definition of a custom analysis above a plot
+Each plot of a custom analysis must show above it, below the criteria, what the user specified for that analysis.
+
+### HLFR-00269 Unstable closed loop above a plot
+The criteria above each Bode and Nichols plot must say that an unstable closed loop is unacceptable.
+
 ### HLFR-00128 Plot of an analysis
 Each plot must show one analysis of one SISO system with the curves of all the linear models of the case.
 
@@ -731,7 +757,13 @@ Each document must have one section for each case, with the plots of its analyse
 The app must create a document only from the PNG files that the execution saved, with none of them missing.
 
 ### HLFR-00231 Width of the plots
-Each plot in a document must take 90% of the width of the page.
+Each plot of an analysis and each envelope image in a document must take 90% of the width of the page.
+
+### HLFR-00263 Envelope images of a case
+The section of each case whose envelope filter has images for its configuration must start with those images, each on a page of its own, with one point for each linear model that the execution analysed.
+
+### HLFR-00264 Files of the envelope images
+The execution must save the envelope images of each case, with their points, as PNG files.
 
 ### HLFR-00251 Linear models that did not pass
 Below each plot with criteria, a document must list the acceptable linear models and the unacceptable ones, in two separate lists.
@@ -749,7 +781,10 @@ The navigation panel of the PDF reader and of Word must list the sections of the
 Each document must start with an introduction that has the version of plat and the origin of the results.
 
 ### HLFR-00152 Summary table files
-The app must create one summary table file for each analysis model manager, with one tab for each case besides that of HLFR-00199.
+The app must create one summary table file for each analysis model manager, with one tab for each case besides those of HLFR-00199 and HLFR-00265.
+
+### HLFR-00265 Envelope images in a summary table file
+Each summary table file must have a tab named `envelope_images` with the envelope images of all its cases, the images of each case side by side below its name.
 
 ### HLFR-00241 Names of the sections and tabs
 The sections of a document and the tabs of a summary table file must have the names of the envelope filter and of the aircraft configuration of their cases.
@@ -759,6 +794,9 @@ The app must create a summary table file only when all its cases have their part
 
 ### HLFR-00219 Warning about missing results
 When PNG files or partial KPI matrices are missing, the app must name their cases and ask the user to run the execution again.
+
+### HLFR-00267 Criteria that changed after the execution
+When the criteria of the documentation are different from those of the plots, the app must warn the user and, if the user proceeds, create only the summary tables.
 
 ### HLFR-00164 Columns of a summary table
 The columns of a summary table must be the name of the linear model, the variables of its definition and the KPIs of each SISO system, in this order.
@@ -771,6 +809,9 @@ The name of each linear model in a summary table must have the color of the wors
 
 ### HLFR-00199 Information of a summary table file
 Each summary table file must also have a tab with the information of the introduction of the documents.
+
+### HLFR-00266 Look of the introduction of a summary table file
+The introduction of a summary table file must have the same tables, with the same look, as the introduction of the documents.
 
 ### HLFR-00200 Explanation of the criteria
 The introduction of the documents and the tab of HLFR-00199 must explain the criteria and the colors of each analysis.

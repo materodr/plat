@@ -337,7 +337,9 @@ class DocumentationView(FileDialogs):
         self.panel.show_documentation(choice, state)
         self.parent_widget.lock_documentation(state.is_running_b)
         # LLFR-00710: the full run has a window of its own.
-        is_shown_b = state.is_running_b and not state.is_part_b
+        # LLFR-00880: the warning comes before the progress.
+        is_shown_b = (state.is_running_b and not state.is_part_b
+                      and not state.is_asking_b)
         if is_shown_b and self.progress_window is None:
             # LLFR-00508: the same as the button of the panel.
             self.progress_window = DocumentationWindow(

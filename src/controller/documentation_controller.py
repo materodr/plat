@@ -10,6 +10,8 @@ import functools
 
 from controller.execution_controller import ExecutionController
 from controller.session_controller import SessionController
+from model.changed_criteria import (
+    ONLY_TABLES_STR, OTHER_FILES_STR, WARNING_TITLE_STR, results_text)
 from model.custom_analysis import read_custom_file
 from model.documentation import DocumentationRun, DocumentationState
 from model.envelope_filter_file import read_envelope_filter
@@ -51,6 +53,7 @@ class DocumentationController:
         when_ended: what the full run does when the generation ends, a
             function of the title and the text about what is missing, or
             None outside a full run (HLFR-00220).
+        is_asking_b: True while the user is warned (LLFR-00880).
         run_i: the number of the current run. What an earlier run still
             gives is ignored.
     """
@@ -72,6 +75,8 @@ class DocumentationController:
         self.documentation_listener_list = []
         self.when_ended = None
         self.run_i = 0
+        self.is_asking_b = False
+        self.is_warned_b = False
         self.shown_folder_str = ""
         session_controller.session_listener_list.append(self.show)
         execution_controller.execution_listener_list.append(self.show)
@@ -139,7 +144,7 @@ class DocumentationController:
             len(name_list),
             name_list[done_i] if done_i < len(name_list) else "",
             self.created_tuple, sum(count_list[:done_i]), sum(count_list),
-            self.when_ended is not None)
+            self.when_ended is not None, self.is_asking_b)
 
     def show_all(self) -> None:
         """Show also whether the execution can start (LLFR-00479).
@@ -253,6 +258,7 @@ class DocumentationController:
             self.choice(), date_text(datetime.datetime.now()))
         self.step_iterator = self.run.steps()
         self.created_tuple = ()
+        self.is_warned_b = False
         self.show_all()
         self.run_step()
 
@@ -288,9 +294,41 @@ class DocumentationController:
                 else reason_of(error))
         elif has_step_b is None:
             self.end_generation()
-        else:
+        elif self.may_go_on():
             self.show()
             self.run_step()
+
+    def may_go_on(self) -> bool:
+        """Warn once about criteria that changed (LLFR-00872, LLFR-00874).
+
+        Inputs: none.
+        Outputs: False when the generation ended here (LLFR-00875). A full
+            run tells it at its end (LLFR-00883).
+        """
+        run = self.run
+        if (self.is_warned_b or not run.changed_dict
+                or self.when_ended is not None):
+            return True
+        self.is_warned_b = True
+        text_str = results_text(run.changed_dict)
+        if not run.has_files_left():
+            self.leave_generation(WARNING_TITLE_STR, text_str)
+            return False
+        self.is_asking_b = True
+        self.show()
+        try:
+            goes_on_b = self.view.confirm(
+                WARNING_TITLE_STR, text_str,
+                OTHER_FILES_STR if run.has_documents_left()
+                else ONLY_TABLES_STR)
+        finally:
+            self.is_asking_b = False
+        if self.run is not run:
+            # The generation was cancelled meanwhile.
+            return False
+        if not goes_on_b:
+            self.cancel_generation()
+        return goes_on_b
 
     def cancel_generation(self) -> None:
         """End the generation without its files (LLFR-00474).
@@ -324,6 +362,9 @@ class DocumentationController:
         problem_list += [f"{name_str} was left out:\n{reason_str}"
                          for name_str, reason_str in run.left_out_list]
         problem_list += missing_result_texts(run)
+        if run.changed_dict and self.when_ended is not None:
+            # LLFR-00883: outside a full run, the user was asked before.
+            problem_list.append(results_text(run.changed_dict))
         if run.missing_list:
             # The same case can come from several managers.
             problem_list.append("\n".join([
@@ -383,6 +424,9 @@ def missing_result_texts(run: DocumentationRun) -> list:
     if run.no_plot_list:
         text_list.append("\n".join([
             "The documents of the managers of these cases weren't created, "
+            "because PNG files are missing:" if run.choice.format_tuple
+            # LLFR-00861: the tab says where each image is missing.
+            else "The summary tables lack envelope images of these cases, "
             "because PNG files are missing:",
             *(f"{name_str}: {missing_i} of {total_i} missing"
               for name_str, missing_i, total_i in run.no_plot_list),

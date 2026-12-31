@@ -23,16 +23,16 @@ from reportlab.platypus import (
     CondPageBreak, HRFlowable, Image, PageBreak, Paragraph,
     SimpleDocTemplate, Table)
 
-from model.criteria import (
-    ACCEPTABLE_STR, RESULT_TUPLE, SATISFACTORY_STR, UNACCEPTABLE_STR,
-    Criterion, result_ranges)
 from model.document_fonts import document_fonts
 from model.documents import (
     CASES_TITLE_STR, CRITERIA_NOTE_STR, CRITERIA_TITLE_STR,
-    CRITERION_HEADER_TUPLE, DETAIL_HEADER_TUPLE, GREATER_TITLE_STR,
-    FAILED_END_STR, INTRODUCTION_STR, LOWER_TITLE_STR, MODELS_END_STR,
-    NO_CRITERIA_STR, NO_MODELS_STR, SKIPPED_STR, DocumentContent,
-    document_text)
+    CRITERION_HEADER_TUPLE, DETAIL_HEADER_TUPLE, FAILED_END_STR,
+    INTRODUCTION_STR, MODELS_END_STR, NO_CRITERIA_STR, NO_MODELS_STR,
+    DocumentContent, document_text)
+from model.introduction_tables import (
+    CRITERION_WIDTH_TUPLE, DETAIL_WIDTH_TUPLE, HEADER_COLOR_STR,
+    HEADING_TUPLE, LINE_COLOR_STR, RESULT_COLOR_DICT, RULE_COLOR_STR,
+    TITLE_COLOR_STR, criteria_parts, criteria_table_rows, row_colors)
 
 # HLFR-00256: both formats have these sizes, in millimeters.
 PAGE_TUPLE = (297.0, 210.0)
@@ -48,29 +48,13 @@ TEXT_SIZE_PT_F = 10.0
 # HLFR-00231, LLFR-00744: the width and the height of a plot, as shares of
 # the width of the page.
 PLOT_SHARE_TUPLE = (0.9, 0.9 / 1.54)
-# The columns of names and of texts, in millimeters.
-DETAIL_WIDTH_TUPLE = (65, 200)
-# The blues of the titles of Word, and the size of each level in points.
-TITLE_COLOR_STR = "17365D"
-RULE_COLOR_STR = "4F81BD"
-HEADING_TUPLE = ((14.0, "365F91"), (13.0, "4F81BD"))
 # Word gives a line these shares of the size of its letters: those of a
 # title, of a list and of any other text.
 TITLE_LINE_F, LIST_LINE_F, TEXT_LINE_F = 1.22, 1.17, 1.35
 # The space that a title and the first rows of its table need, in points.
 TABLE_START_PT_F = 90.0
 PART_START_PT_F = 130.0
-# LLFR-00777: the colors of the blue table style of Excel.
-HEADER_COLOR_STR = "5B9BD5"
-BAND_COLOR_STR = "DDEBF7"
-LINE_COLOR_STR = "9BC2E6"
-NO_COLOR_STR = "FFFFFF"
 FOOTER_COLOR_STR = "808080"
-# LLFR-00781: light, so that the texts are easy to read.
-RESULT_COLOR_DICT = {SATISFACTORY_STR: "D5EDCB", ACCEPTABLE_STR: "FFF2B8",
-                     UNACCEPTABLE_STR: "FFCFC9"}
-# The columns of the tables of criteria, in millimeters.
-CRITERION_WIDTH_TUPLE = (65, 40, 40, 40, 40, 40)
 
 
 class OutlinedDocument(SimpleDocTemplate):
@@ -117,6 +101,18 @@ def plot_size(content_bytes: bytes, page_width_f: float) -> tuple:
     """
     width_f, height_f = (share_f * page_width_f
                          for share_f in PLOT_SHARE_TUPLE)
+    return fitted_size(content_bytes, width_f, height_f)
+
+
+def fitted_size(content_bytes: bytes, width_f: float,
+                height_f: float) -> tuple:
+    """Fit a picture in a space, without deforming it (LLFR-00745).
+
+    Inputs:
+        content_bytes: the content of its PNG file.
+        width_f, height_f: the space, in any unit.
+    Outputs: its width and its height, in the same unit.
+    """
     pixel_tuple = ImageReader(io.BytesIO(content_bytes)).getSize()
     scale_f = min(width_f / pixel_tuple[0], height_f / pixel_tuple[1])
     return pixel_tuple[0] * scale_f, pixel_tuple[1] * scale_f
@@ -322,7 +318,7 @@ class PdfStory:
         """
         self.part_list.append(PageBreak())
         self.add_heading(section.title_str, 1, (0, section.title_str))
-        for plot_i, plot in enumerate(section.plot_tuple):
+        for plot_i, plot in enumerate(section.page_plots()):
             if plot_i > 0:
                 self.part_list.append(PageBreak())
             self.add_heading(plot.title_str, 2, (1, plot.title_str))
@@ -429,76 +425,6 @@ def add_element(parent, name_str: str, **value_dict):
         element.set(qn(f"w:{key_str}"), value_str)
     parent.append(element)
     return element
-
-
-def criterion_cells(criterion: Criterion) -> tuple:
-    """Give the row of a KPI in a table of criteria (LLFR-00780).
-
-    Inputs:
-        criterion: its criteria.
-    Outputs: a tuple (texts, colors) of its cells. Skipped criteria have
-        only two cells, the second one without color (LLFR-00782).
-    """
-    if criterion.is_skipped_b:
-        return (criterion.kpi_str, SKIPPED_STR), (NO_COLOR_STR,) * 2
-    range_dict = result_ranges(criterion)
-    # HLFR-00191: a NaN and an infinite value have the color of a result.
-    special_tuple = (criterion.nan_result_str, criterion.infinite_result_str)
-    color_list = [RESULT_COLOR_DICT[result_str] if range_dict[result_str]
-                  else NO_COLOR_STR for result_str in RESULT_TUPLE]
-    return ((criterion.kpi_str, *range_dict.values(),
-             *(result_str.capitalize() for result_str in special_tuple)),
-            (NO_COLOR_STR, *color_list,
-             *(RESULT_COLOR_DICT[result_str]
-               for result_str in special_tuple)))
-
-
-def criteria_table_rows(criterion_list: list) -> list:
-    """Give the rows of a table of criteria (LLFR-00780).
-
-    Inputs:
-        criterion_list: the Criterion objects of the table.
-    Outputs: tuples (texts, colors), with the name of each analysis in a
-        row of only one cell, above its KPIs.
-    """
-    analysis_dict = {}
-    for criterion in criterion_list:
-        analysis_dict.setdefault(criterion.analysis_name_str,
-                                 []).append(criterion_cells(criterion))
-    row_list = []
-    for name_str, cells_list in analysis_dict.items():
-        row_list += [((name_str,), (BAND_COLOR_STR,)), *cells_list]
-    return row_list
-
-
-def criteria_parts(content: DocumentContent) -> list:
-    """Split the criteria into their two tables (LLFR-00780).
-
-    Inputs:
-        content: what the document has.
-    Outputs: tuples (title, Criterion objects), without the empty ones.
-    """
-    part_list = [
-        (title_str, [criterion for criterion in content.criterion_tuple
-                     if criterion.is_greater_better() == is_greater_b])
-        for title_str, is_greater_b in ((GREATER_TITLE_STR, True),
-                                        (LOWER_TITLE_STR, False))]
-    return [part for part in part_list if part[1]]
-
-
-def row_colors(row_i: int, count_i: int, color_list: list) -> tuple:
-    """Choose the colors of a row below the header (LLFR-00777).
-
-    Inputs:
-        row_i: its number, 1 for the first one.
-        count_i: how many cells it has.
-        color_list: the colors of each row (LLFR-00781), or None.
-    Outputs: the color of each cell.
-    """
-    if color_list is not None:
-        return color_list[row_i - 1]
-    # The first row below the header has the color, as in Excel.
-    return (BAND_COLOR_STR if row_i % 2 else NO_COLOR_STR,) * count_i
 
 
 def style_table(table, color_list: list = None) -> None:
@@ -770,7 +696,7 @@ def word_bytes(content: DocumentContent) -> bytes:
     for section in content.section_tuple:
         heading = add_title(section.title_str, 1)
         heading.paragraph_format.page_break_before = True
-        for plot_i, plot in enumerate(section.plot_tuple):
+        for plot_i, plot in enumerate(section.page_plots()):
             plot_title = add_title(plot.title_str, 2)
             # After short lists, the page has room for the title only.
             plot_title.paragraph_format.page_break_before = plot_i > 0

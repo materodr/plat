@@ -2,7 +2,7 @@
 
 import os
 
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
     QApplication, QDialog, QDialogButtonBox, QFileDialog, QLabel,
     QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget)
@@ -18,9 +18,11 @@ from model.table_definition import DEFINITION_PREFIX_STR
 from view import theme
 from view.last_folders import (
     last_folder, own_last_folder, remember_folder)
+from view.window_order import attach_window, detach_window
 
 MAT_FILTER_STR = "MATLAB data (*.mat)"
 # LLFR-00182, LLFR-00183: only the files that the app names this way.
+FIGURE_FILTER_STR = "MATLAB figures (*.fig)"
 INDEX_FILTER_STR = f"Indexes ({INDEX_PREFIX_STR}*.mat)"
 ENVELOPE_FILTER_STR = f"Envelope filters ({ENVELOPE_PREFIX_STR}*.mat)"
 # LLFR-00193: only MATLAB code can be an analysis model manager.
@@ -44,6 +46,16 @@ MOVED_OPERATION_STR = "Moved files"
 MESSAGE_LINES_I = 12
 # LLFR-00655: when the dialog of the system is surely gone.
 FOCUS_TIME_MS_I = 250
+# LLFR-00850: when its fading has surely ended too.
+FRONT_TIME_MS_I = 700
+# LLFR-00849: without the full screen button, macOS shows the window over a
+# main window in full screen. With it, the window gets a space of its own,
+# which macOS leaves when a dialog closes.
+CREATION_FLAGS = (
+    Qt.WindowType.Window | Qt.WindowType.CustomizeWindowHint
+    | Qt.WindowType.WindowTitleHint | Qt.WindowType.WindowSystemMenuHint
+    | Qt.WindowType.WindowMinMaxButtonsHint
+    | Qt.WindowType.WindowCloseButtonHint)
 
 
 class FileDialogs:
@@ -63,6 +75,23 @@ class FileDialogs:
         """
         self.parent_widget = parent_widget
 
+    def run_dialog(self, show_dialog):
+        """Show a dialog and keep its window in front (LLFR-00869).
+
+        Inputs:
+            show_dialog: a function without inputs that shows the dialog
+                and returns when it closes.
+        Outputs: what show_dialog returned.
+        """
+        if self.parent_widget is self:
+            # macOS raises the main window before the dialog is gone, too
+            # early for any correction that comes after it.
+            attach_window(self)
+        try:
+            return show_dialog()
+        finally:
+            self.return_focus()
+
     def return_focus(self) -> None:
         """Keep the focus on a creation window (HLFR-00209, LLFR-00655).
 
@@ -75,6 +104,7 @@ class FileDialogs:
             self.take_focus()
             # macOS may choose another window until the dialog is gone.
             QTimer.singleShot(FOCUS_TIME_MS_I, self.take_focus)
+            QTimer.singleShot(FRONT_TIME_MS_I, self.come_to_front)
 
     def take_focus(self) -> None:
         """Give the focus to the window while it is open (LLFR-00655).
@@ -82,11 +112,32 @@ class FileDialogs:
         Inputs: none.
         Outputs: none. The window isn't raised: macOS fades its dialogs
             out, and a window that comes over one of them flickers
-            (LLFR-00661). It is over the main window anyway.
+            (LLFR-00661). come_to_front raises it later.
         """
         if (self.isVisible() and not self.isActiveWindow()
                 and QApplication.activeModalWidget() is None):
             self.activateWindow()
+
+    def come_to_front(self) -> None:
+        """Show the window over the main window (LLFR-00850).
+
+        Inputs: none.
+        Outputs: none. A window that is closed, or that has another dialog,
+            stays as it is.
+        """
+        owner = dialog = QApplication.activeModalWidget()
+        while owner is not None and owner is not self:
+            owner = owner.parentWidget()
+        if owner is None:
+            # A dialog of this window keeps it attached until it ends.
+            detach_window(self)
+        if dialog is not None:
+            return
+        if self.isVisible():
+            if self.isMinimized():
+                self.showNormal()
+            self.raise_()
+            self.take_focus()
 
     def ask_unsaved(self, subject_str: str) -> str:
         """Ask what to do with unsaved changes.
@@ -111,8 +162,8 @@ class FileDialogs:
                                        | buttons.Cancel)
         message_box.setDefaultButton(buttons.Save)
         answer_dict = {buttons.Save: "save", buttons.Discard: "discard"}
-        answer_str = answer_dict.get(buttons(message_box.exec()), "cancel")
-        self.return_focus()
+        answer_str = answer_dict.get(
+            buttons(self.run_dialog(message_box.exec)), "cancel")
         return answer_str
 
     def ask_save_path(self, title_str: str, filter_str: str,
@@ -137,8 +188,7 @@ class FileDialogs:
         if folder_str:
             dialog.setDirectory(folder_str)
         dialog.selectFile(name_str)
-        is_chosen_b = bool(dialog.exec())
-        self.return_focus()
+        is_chosen_b = bool(self.run_dialog(dialog.exec))
         if not is_chosen_b:
             return ""
         path_str = dialog.selectedFiles()[0]
@@ -158,10 +208,8 @@ class FileDialogs:
         # LLFR-00147: the dialog starts in the last folder.
         start_str = (own_last_folder(title_str) or first_folder_str
                      or last_folder(title_str))
-        path_str = QFileDialog.getOpenFileName(
-            self.parent_widget, title_str, start_str,
-            filter_str)[0]
-        self.return_focus()
+        path_str = self.run_dialog(lambda: QFileDialog.getOpenFileName(
+            self.parent_widget, title_str, start_str, filter_str))[0]
         remember_folder(title_str, os.path.dirname(path_str))
         return path_str
 
@@ -172,10 +220,9 @@ class FileDialogs:
             title_str, filter_str: see ask_save_path.
         Outputs: the paths chosen; empty when the user cancels.
         """
-        path_list = QFileDialog.getOpenFileNames(
+        path_list = self.run_dialog(lambda: QFileDialog.getOpenFileNames(
             self.parent_widget, title_str, last_folder(title_str),
-            filter_str)[0]
-        self.return_focus()
+            filter_str))[0]
         if path_list:
             remember_folder(title_str, os.path.dirname(path_list[0]))
         return path_list
@@ -187,9 +234,9 @@ class FileDialogs:
             title_str: the title of the dialog.
         Outputs: the path chosen, or "" when the user cancels.
         """
-        folder_str = QFileDialog.getExistingDirectory(
-            self.parent_widget, title_str, last_folder(title_str))
-        self.return_focus()
+        folder_str = self.run_dialog(
+            lambda: QFileDialog.getExistingDirectory(
+                self.parent_widget, title_str, last_folder(title_str)))
         remember_folder(title_str, folder_str)
         return folder_str
 
@@ -250,8 +297,7 @@ class FileDialogs:
         cancel_button = message_box.addButton(
             QMessageBox.StandardButton.Cancel)
         message_box.setDefaultButton(cancel_button)
-        message_box.exec()
-        self.return_focus()
+        self.run_dialog(message_box.exec)
         return message_box.clickedButton() is go_on_button
 
     def ask_remove_all(self, list_name_str: str, count_i: int) -> bool:
@@ -292,8 +338,7 @@ class FileDialogs:
         message_box.setText(f"\"{os.path.basename(path_str)}\" can't be "
                             "used.")
         message_box.setInformativeText(reason_str)
-        message_box.exec()
-        self.return_focus()
+        self.run_dialog(message_box.exec)
 
     def show_problem(self, title_str: str, text_str: str) -> None:
         """Tell the user why something isn't possible.
@@ -310,8 +355,7 @@ class FileDialogs:
             message_box.setWindowTitle(title_str)
             message_box.setText(title_str)
             message_box.setInformativeText(text_str)
-            message_box.exec()
-            self.return_focus()
+            self.run_dialog(message_box.exec)
             return
         dialog = QDialog(self.parent_widget)
         dialog.setWindowTitle(title_str)
@@ -324,5 +368,4 @@ class FileDialogs:
         dialog_layout.addWidget(QLabel(title_str))
         dialog_layout.addWidget(text_box)
         dialog_layout.addWidget(button_box)
-        dialog.exec()
-        self.return_focus()
+        self.run_dialog(dialog.exec)

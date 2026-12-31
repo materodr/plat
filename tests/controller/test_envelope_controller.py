@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 from tests.mat_samples import write_sample_filter, write_sample_index
-from tests.support import covers
+from tests.support import REPOSITORY_ROOT_STR, covers
 
 from controller.envelope_controller import EnvelopeController
 from model.envelope_filter import EnvelopeFilter
@@ -57,6 +57,93 @@ class EnvelopeControllerTest(unittest.TestCase):
         self.controller.set_limit("Alt", 0, "1")
         self.controller.set_limit("Alt", 1, "2")
         return self.controller.envelope_filter
+
+    def choose_image(self, name_str: str) -> None:
+        """Choose a sample figure as the first image of flap 10.
+
+        Inputs:
+            name_str: its name without `.fig`.
+        Outputs: none.
+        """
+        self.view.ask_image.return_value = os.path.join(
+            REPOSITORY_ROOT_STR, "tests", "figures", f"{name_str}.fig")
+        self.controller.choose_image((10.0,), 0)
+
+    @covers("LLFR-00824", "LLFR-00825", "LLFR-00840")
+    def test_the_images_of_a_configuration(self) -> None:
+        """Another image keeps the variables, and a bad one changes nothing.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        envelope_filter = self.make_filter()
+        self.choose_image("env_eas_alt")
+        self.controller.set_image_variable((10.0,), 0, 0, "Mach")
+        self.controller.set_image_variable((10.0,), 0, 1, "Alt")
+        self.choose_image("contour")
+        image = envelope_filter.images_of((10.0,))[0]
+        self.assertEqual((image.name_str, image.variable_tuple),
+                         ("contour.fig", ("Mach", "Alt")))
+        self.choose_image("surf")
+        self.view.show_file_problem.assert_called_once()
+        self.view.ask_image.return_value = ""
+        self.controller.choose_image((10.0,), 0)
+        self.assertIs(envelope_filter.images_of((10.0,))[0], image)
+        self.controller.remove_image((10.0,), 0)
+        self.assertEqual(envelope_filter.image_dict, {})
+
+    @covers("LLFR-00826", "LLFR-00836", "LLFR-00837")
+    def test_what_the_preview_needs(self) -> None:
+        """The message says what is missing, and then the preview opens.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.make_filter()
+        self.choose_image("env_eas_alt")
+
+        def reason() -> str:
+            """Try the preview and return the reason of the problem.
+
+            Inputs: none.
+            Outputs: the text of the message.
+            """
+            self.view.show_problem.reset_mock()
+            self.controller.preview_images((10.0,))
+            self.view.show_preview.assert_not_called()
+            return self.view.show_problem.call_args.args[1]
+
+        self.assertIn("env_eas_alt.fig", reason())
+        self.controller.set_image_variable((10.0,), 0, 0, "Mach")
+        self.controller.set_image_variable((10.0,), 0, 1, "other")
+        self.assertIn("other", reason())
+        index, self.controller.index = self.controller.index, None
+        self.assertIn("index", reason())
+        self.assertFalse(self.controller.can_choose_variable())
+        self.controller.index = index
+        self.assertTrue(self.controller.can_choose_variable())
+        self.controller.set_image_variable((10.0,), 0, 1, "Alt")
+        self.controller.preview_images((10.0,))
+        title_str, preview_list = self.view.show_preview.call_args.args
+        self.assertEqual(title_str, "Preview of flap 10")
+        # The two models have one of flap 10, at Mach 10: outside.
+        self.assertIn("0 of 1 linear models shown, 1 outside",
+                      preview_list[0].text_str)
+
+    @covers("LLFR-00827")
+    def test_the_images_are_asked_about(self) -> None:
+        """A change of the configuration variables asks before it clears.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.controller.add_configuration_variables(["flap"])
+        self.controller.autofill_breakpoints("flap")
+        self.choose_image("env_eas_alt")
+        self.view.confirm.return_value = False
+        self.controller.add_configuration_variables(["slat"])
+        self.view.confirm.assert_called_once()
+        self.assertTrue(self.controller.envelope_filter.image_dict)
 
     @covers("LLFR-00046", "LLFR-00049")
     def test_the_available_variables(self) -> None:

@@ -13,7 +13,8 @@ import scipy
 from model.analysis import ANALYSIS_NAME_TUPLE, AnalysisDefinition
 from model.analysis_manager import (
     CUSTOM_COLUMNS_STR, CUSTOM_TITLE_TUPLE, DIAMOND_MATRIX_STR,
-    KPI_MATRIX_NAME_STR, PLOT_FILES_STR, column_title,
+    IMAGE_FILES_STR, IMAGE_FILE_TITLE_TUPLE, KPI_MATRIX_NAME_STR,
+    PLOT_FILES_STR, column_title,
     information_matrices, plot_name)
 from model.criteria import CRITERIA_MATRIX_STR, criteria_of_cells
 from model.custom_analysis import definition_of_row
@@ -51,6 +52,10 @@ class ResultCase:
             criteria (LLFR-00749).
         criterion_tuple: the Criterion objects that the execution used
             (HLFR-00255), or () in a file that doesn't say.
+        image_tuple: tuples (name of the PNG file, text) of its envelope
+            images (LLFR-00843).
+        tells_criteria_b: False when the file doesn't say which criteria
+            the execution used (LLFR-00879).
     """
 
     name_str: str
@@ -66,6 +71,8 @@ class ResultCase:
     section_str: str = ""
     diamond_tuple: tuple = ()
     criterion_tuple: tuple = ()
+    image_tuple: tuple = ()
+    tells_criteria_b: bool = True
 
     def split_title(self, title) -> tuple:
         """Find what a column of KPIs is about (LLFR-00558).
@@ -290,7 +297,7 @@ def read_case(kpi_path_str: str, prefix_str: str = "") -> ResultCase:
     content_dict = read_mat_file(kpi_path_str, [
         KPI_MATRIX_NAME_STR, SUBINDEX_NAME_STR, INFORMATION_NAME_STR,
         MANAGER_INFORMATION_STR, CUSTOM_COLUMNS_STR, PLOT_FILES_STR,
-        DIAMOND_MATRIX_STR, CRITERIA_MATRIX_STR])
+        DIAMOND_MATRIX_STR, CRITERIA_MATRIX_STR, IMAGE_FILES_STR])
     kpi_array = content_dict.get(KPI_MATRIX_NAME_STR)
     kpi_list = cell_rows(kpi_array)
     if len(kpi_list) < 2 or len(kpi_list[0]) < 2:
@@ -336,7 +343,9 @@ def read_case(kpi_path_str: str, prefix_str: str = "") -> ResultCase:
             content_dict.get(DIAMOND_MATRIX_STR))[1:]),
         criteria_of_cells(
             content_dict.get(CRITERIA_MATRIX_STR),
-            [definition for _, definition in custom_dict.values()]))
+            [definition for _, definition in custom_dict.values()]),
+        read_image_files(content_dict.get(IMAGE_FILES_STR)),
+        CRITERIA_MATRIX_STR in content_dict)
 
 
 def read_plot(case: ResultCase, title_str: str) -> bytes:
@@ -348,8 +357,6 @@ def read_plot(case: ResultCase, title_str: str) -> bytes:
     Outputs: the content of the file that the execution of these results
         saved, or b"" when it is missing or damaged (LLFR-00688).
     """
-    # LLFR-00734: not needed to open the app.
-    from PIL import Image
     if case.plot_dict is not None:
         name_list = [case.plot_dict.get(title_str, "")]
     else:
@@ -360,6 +367,36 @@ def read_plot(case: ResultCase, title_str: str) -> bytes:
             plot_name(title_str + end_str) + kpi_str[len(start_str):]
             + ".png" for end_str in (
                 f"_{base_name(case.manager_path_str)}", "")]
+    return read_png(case, name_list)
+
+
+def read_image_files(value) -> tuple:
+    """Read which envelope images a file has (LLFR-00843).
+
+    Inputs:
+        value: the cell matrix as SciPy reads it, or None.
+    Outputs: tuples (name of the PNG file, text). Raises FileProblem when
+        a row is damaged.
+    """
+    # The first row has the titles.
+    row_tuple = tuple(map(tuple, cell_rows(value)[1:]))
+    if not all(len(row) == len(IMAGE_FILE_TITLE_TUPLE)
+               and all(isinstance(text, str) for text in row)
+               for row in row_tuple):
+        raise FileProblem("Its envelope images are damaged.")
+    return row_tuple
+
+
+def read_png(case: ResultCase, name_list: list) -> bytes:
+    """Read a PNG file of an execution (LLFR-00688, LLFR-00844).
+
+    Inputs:
+        case: the results.
+        name_list: the names that the file can have.
+    Outputs: the content of the first one that can be read, or b"".
+    """
+    # LLFR-00734: not needed to open the app.
+    from PIL import Image
     for name_str in filter(None, name_list):
         try:
             with open(os.path.join(os.path.dirname(case.kpi_path_str),

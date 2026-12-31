@@ -11,7 +11,8 @@ from PyQt6.QtWidgets import (
 
 from model.model_index import INDEX_PREFIX_STR, IndexCreation
 from view import theme
-from view.file_dialogs import MAT_FILTER_STR, FileDialogs
+from view.file_dialogs import (
+    CREATION_FLAGS, MAT_FILTER_STR, FileDialogs)
 from view.last_folders import own_last_folder
 from view.widgets import (
     NOTHING_CHOSEN_STR, ElidedLabel, action_button, titled_label)
@@ -169,7 +170,7 @@ class IndexWindow(QWidget, FileDialogs):
             parent_widget: see the class.
         Outputs: none.
         """
-        QWidget.__init__(self, parent_widget, Qt.WindowType.Window)
+        QWidget.__init__(self, parent_widget, CREATION_FLAGS)
         self.parent_widget = self
         self.controller = None
         self.setObjectName("creation_window")
@@ -256,9 +257,7 @@ class IndexWindow(QWidget, FileDialogs):
         Outputs: True when it finished, False when the user cancelled
             (LLFR-00025).
         """
-        is_finished_b = bool(CreationProgress(creation, self).exec())
-        self.return_focus()
-        return is_finished_b
+        return bool(self.run_dialog(CreationProgress(creation, self).exec))
 
     def show_index_choices(self, controller) -> None:
         """Show what was chosen (LLFR-00018).
@@ -295,5 +294,4 @@ class IndexWindow(QWidget, FileDialogs):
         if path_str:
             title_str = (f"{os.path.basename(path_str)} was created with "
                          f"{model_count_i} models.")
-        WarningList(title_str, warning_list, self).exec()
-        self.return_focus()
+        self.run_dialog(WarningList(title_str, warning_list, self).exec)

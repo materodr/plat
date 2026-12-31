@@ -30,21 +30,21 @@ from model.analysis_manager import (
 from model.analysis_plots import RESULT_COLOR_DICT, curve_style
 from model.criteria import (
     ACCEPTABLE_STR, GROUP_TUPLE, SATISFACTORY_STR, UNACCEPTABLE_STR,
-    Criterion, criterion_text, find_criteria_problems, limit_from_text,
+    Criterion, find_criteria_problems, limit_from_text,
     new_criteria, worst_result)
 from model.custom_analysis import (
     CustomContent, content_problems, read_criteria, read_custom_file,
     with_new_prefix, write_custom_file)
 from model.document_files import word_bytes
 from model.documentation import DocumentationRun
-from model.documents import DocumentContent
+from model.documents import DocumentContent, DocumentSection
 from model.execution import Case
 from model.files import FileProblem
 from model.linear_system import LinearSystem
 from model.mat_cells import mat_file_bytes
 from model.session import (
     WORD_FORMAT_STR, DocumentationChoice, ExecutionOptions, FilterChoice)
-from model.summary_table import RESULT_FILL_DICT
+from model.summary_table import RESULT_FILL_DICT, workbook_bytes
 
 GAIN = Criterion("Bode, Nichols", "gain margin (dB)", 6.0, 3.0,
                  infinite_result_str=SATISFACTORY_STR)
@@ -362,8 +362,6 @@ class ColorTest(unittest.TestCase):
             else:
                 self.assertEqual(manager.result_dict["BL_Bode"][2],
                                  dict.fromkeys(name_list, UNACCEPTABLE_STR))
-        self.assertIn("skipped", criterion_text(
-            bode_only(PHASE, is_skipped_b=True)))
 
 
 class CriteriaResultTest(unittest.TestCase):
@@ -482,59 +480,59 @@ class CriteriaResultTest(unittest.TestCase):
         self.assertEqual(color_dict["BL, diamond crossing"], "")
         self.assertEqual(set(cell_colors(self.generate()).values()), {""})
 
-    @covers("LLFR-00634", "LLFR-00635", "LLFR-00636", "LLFR-00633",
-            "LLFR-00693")
+    @covers("LLFR-00634", "LLFR-00636", "LLFR-00633", "HLFR-00266",
+            "LLFR-00642", "LLFR-00857")
     def test_the_introduction(self) -> None:
-        """The document and the table explain the same criteria.
+        """Word and the summary table have the same texts and colors.
 
         Inputs: none.
         Outputs: none.
         """
-        write_results(self.root_str)
-        for path_str in (self.path_str, ""):
-            run = self.generate(criteria_path_str=path_str,
-                                format_tuple=(WORD_FORMAT_STR,))
-            byte_dict = {os.path.splitext(file_str)[1]: content_bytes
-                         for file_str, content_bytes
-                         in run.file_dict.items()}
-            document = docx.Document(io.BytesIO(byte_dict[".docx"]))
+        content_tuple = (
+            "Linear analysis: a", (("Version", "=1"), ("Date", "x" * 250)),
+            (DocumentSection("case", (("Index", "i.mat"),), ()),))
+        for criterion_tuple in (
+                (GAIN, bode_only(PHASE, is_skipped_b=True), OVERSHOOT), ()):
+            content = DocumentContent(*content_tuple, criterion_tuple)
+            document = docx.Document(io.BytesIO(word_bytes(content)))
+            text_list, color_list = [], []
+            for element in document.element.body:
+                if element.tag.endswith("}p"):
+                    if element.xpath(".//w:pageBreakBefore"):
+                        break
+                    text_list.append([element.xpath("string(.)")])
+                for row in element.xpath("./w:tr"):
+                    text_list.append([cell.xpath("string(.//w:p)")
+                                      for cell in row.xpath("./w:tc")])
+                    color_list.append(row.xpath(
+                        "./w:tc/w:tcPr/w:shd/@w:fill"))
+            sheet = openpyxl.load_workbook(io.BytesIO(workbook_bytes(
+                [], content)))["Introduction"]
             row_list = [
-                tuple(cell.text for cell in row.cells)
-                for table in document.tables if len(table.columns) == 2
-                for row in table.rows[1:]]
-            sheet = openpyxl.load_workbook(io.BytesIO(
-                byte_dict[".xlsx"]))["Introduction"]
-            sheet_list = [row_tuple for row_tuple in sheet.values
-                          if row_tuple[1] is not None]
-            # LLFR-00780: Word has only the tables of the criteria.
-            text_dict = dict(sheet_list)
-            self.assertLess(set(row_list), set(sheet_list))
-            self.assertFalse([name_str for name_str, _ in row_list
-                              if "olor" in name_str or ": " in name_str])
-            self.assertEqual(len(document.tables), 4 if path_str else 2)
+                [cell for cell in row if cell.value is not None]
+                for row in sheet.rows]
+            row_list = [row for row in row_list if row]
+            self.assertEqual([[cell.value for cell in row]
+                              for row in row_list], text_list)
             self.assertEqual(
-                "No KPI has criteria, so the summary tables have no colors."
-                in [paragraph.text for paragraph in document.paragraphs],
-                not path_str)
-            self.assertEqual(
-                any(paragraph.text.startswith("* No criteria:")
-                    for paragraph in document.paragraphs), bool(path_str))
-            if path_str:
-                self.assertEqual(
-                    text_dict["Criteria of the summary tables"], path_str)
-                self.assertEqual(
-                    text_dict["Bode, Nichols: gain margin (dB)"],
-                    "green: 6 or more; yellow: from 3 up to 6; red: less "
-                    "than 3; NaN: red; Inf: green")
-                self.assertIn("unstable", text_dict["Color of a KPI"])
-            else:
-                self.assertIn("no colors",
-                              text_dict["Colors of the summary tables"])
-            self.assertIn("criteria that it used",
-                          text_dict["Colors of the plots"])
-        self.assertEqual(
-            criterion_text(bode_only(OVERSHOOT, unacceptable_f=10.0)),
-            "green: 10 or less; red: more than 10; NaN: red; Inf: red")
+                [[cell.fill.fgColor.rgb[2:] for cell in row]
+                 for row in row_list if row[0].fill.fill_type], color_list)
+            self.assertFalse([cell for row in row_list for cell in row
+                              if cell.data_type == "f"])
+            # A short row takes the width of all the columns.
+            self.assertIn("B4:F4", map(str, sheet.merged_cells.ranges))
+            header_cell = sheet["A4"]
+            self.assertEqual(header_cell.font.color.rgb[2:], "FFFFFF")
+            self.assertTrue(header_cell.font.bold)
+            self.assertEqual(sheet["F4"].border.right.color.rgb[2:],
+                             "9BC2E6")
+            # A long text has more than one line.
+            self.assertGreater(sheet.row_dimensions[6].height,
+                               2 * sheet.row_dimensions[5].height)
+            note_str = ("* No criteria: blue" if criterion_tuple else
+                        "No KPI has criteria, so the summary tables have")
+            self.assertTrue([row for row in text_list
+                             if row[0].startswith(note_str)])
 
     @covers("LLFR-00780", "LLFR-00781", "LLFR-00782", "LLFR-00786",
             "LLFR-00787")
@@ -545,7 +543,7 @@ class CriteriaResultTest(unittest.TestCase):
         Outputs: none.
         """
         good_str, middle_str, bad_str = "D5EDCB", "FFF2B8", "FFCFC9"
-        content = DocumentContent("title", (("a", "b"),), (), (), (
+        content = DocumentContent("title", (("a", "b"),), (), (
             GAIN, bode_only(PHASE, is_skipped_b=True, satisfactory_f=None),
             OVERSHOOT, bode_only(DAMPING, unacceptable_f=0.5,
                                  nan_result_str=ACCEPTABLE_STR)))

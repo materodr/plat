@@ -13,6 +13,8 @@ from tests.support import covers
 from controller.documentation_controller import DocumentationController
 from controller.session_controller import SessionController
 from controller.table_definition_controller import TableDefinitionController
+from model.criteria import Criterion
+from model.custom_analysis import CustomContent, write_custom_file
 from model.session import Session
 from model.table_definition import read_definition, write_definition
 
@@ -181,6 +183,110 @@ class GenerationTest(unittest.TestCase):
         self.controller.start_generation()
         self.run_all()
         self.assertEqual(self.documents(), ["Documentation", "SummaryTable"])
+
+    def choose_criteria(self, unacceptable_f: float = 0.1) -> str:
+        """Choose a file with criteria for the damping of the maps.
+
+        Inputs:
+            unacceptable_f: its unacceptable value.
+        Outputs: the path of the file.
+        """
+        path_str = os.path.join(self.root_str,
+                                "CustomAnalysisAndCriteria_a.mat")
+        write_custom_file(path_str, CustomContent((), (Criterion(
+            "Maps", "lowest damping", 0.5, unacceptable_f),)))
+        self.controller.change_choice(criteria_path_str=path_str)
+        return path_str
+
+    @covers("HLFR-00267", "LLFR-00872", "LLFR-00873", "LLFR-00874",
+            "LLFR-00875", "LLFR-00880")
+    def test_the_warning_about_changed_criteria(self) -> None:
+        """Only the summary tables are created, or nothing.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.choose_folder()
+        self.choose_criteria()
+        self.controller.set_format("word", True)
+
+        def answer(goes_on_b: bool) -> bool:
+            """Look at what is there during the warning.
+
+            Inputs:
+                goes_on_b: the answer of the user.
+            Outputs: the same.
+            """
+            self.assertEqual(self.documents(), [])
+            self.assertTrue(self.state().is_asking_b)
+            return goes_on_b
+
+        for goes_on_b, document_list in ((False, []),
+                                         (True, ["SummaryTable"])):
+            with self.subTest(goes_on=goes_on_b):
+                self.view.confirm.reset_mock()
+                self.view.confirm.side_effect = (
+                    lambda *_, goes_on_b=goes_on_b: answer(goes_on_b))
+                self.controller.start_generation()
+                self.run_all()
+                self.view.confirm.assert_called_once()
+                _, text_str, button_str = self.view.confirm.call_args[0]
+                for name_str in ("a_Index_1", "a_Index_2"):
+                    self.assertIn(f"{name_str}: Poles map\n", text_str)
+                self.assertEqual(button_str,
+                                 "Create only the summary tables")
+                self.assertEqual(self.documents(), document_list)
+                self.assertFalse(self.state().is_running_b)
+                self.assertFalse(self.state().is_asking_b)
+        # The user already knows why there are no documents.
+        self.view.show_problem.assert_not_called()
+
+    @covers("LLFR-00877", "LLFR-00878")
+    def test_the_warning_without_summary_tables(self) -> None:
+        """Nothing is left, and without a format there is no warning.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.choose_folder()
+        self.choose_criteria()
+        self.controller.change_choice(creates_tables_b=False)
+        self.controller.start_generation()
+        self.run_all()
+        self.view.confirm.assert_not_called()
+        self.assertIn("a_Index_1: Poles map",
+                      self.view.show_problem.call_args[0][1])
+        self.assertFalse(self.state().is_running_b)
+        self.assertEqual(self.documents(), [])
+        self.view.show_problem.reset_mock()
+        self.controller.set_format("pdf", False)
+        self.controller.change_choice(creates_tables_b=True)
+        self.controller.start_generation()
+        self.run_all()
+        self.view.confirm.assert_not_called()
+        self.view.show_problem.assert_not_called()
+        self.assertEqual(self.documents(), ["SummaryTable"])
+
+    @covers("LLFR-00876")
+    def test_the_documents_of_another_manager(self) -> None:
+        """A manager whose plots have the criteria keeps its document.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.choose_folder()
+        write_results(self.root_str, "/x/b.m", "Index_3.mat",
+                      [("BL", "Poles map")],
+                      criteria_path_str=self.choose_criteria())
+        self.controller.change_choice(creates_tables_b=False)
+        self.controller.start_generation()
+        self.run_all()
+        _, text_str, button_str = self.view.confirm.call_args[0]
+        self.assertNotIn("b_Index_3", text_str)
+        self.assertEqual(button_str, "Create the other files")
+        self.assertEqual([os.path.basename(path_str)[:16] for path_str
+                          in self.state().created_tuple],
+                         ["Documentation_b_"])
 
     @covers("LLFR-00694")
     def test_the_warnings_about_missing_results(self) -> None:

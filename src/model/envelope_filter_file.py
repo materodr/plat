@@ -3,8 +3,11 @@
 import math
 import re
 
+import numpy as np
+
 from model.envelope_filter import (
-    EnvelopeFilter, has_empty_limit, has_wrong_order)
+    IMAGE_COUNT_I, EnvelopeFilter, has_empty_limit, has_wrong_order)
+from model.envelope_image import EnvelopeImage
 from model.files import FileProblem, write_file
 from model.mat_cells import cell_rows, mat_file_bytes, read_mat_file
 from model.numbers import number_text, rounded
@@ -13,6 +16,14 @@ ENVELOPE_PREFIX_STR = "EnvFilter_"
 CONFIGURATIONS_NAME_STR = "configurations"
 FIRST_CELL_STR = "configuration"
 MATLAB_NAME_LENGTH_I = 63
+# LLFR-00834: the matrix with the images and the one with their figures.
+IMAGES_NAME_STR = "envelope_images"
+FIGURES_NAME_STR = "envelope_figures"
+# LLFR-00848: the first files could have a third image.
+SAVED_IMAGE_COUNT_I = 3
+IMAGE_TITLE_TUPLE = ("configuration", "image", "name", "x variable",
+                     "y variable", "figure")
+FIGURE_TITLE_STR = "content"
 
 
 def value_in_name(value_f: float) -> str:
@@ -129,6 +140,7 @@ def write_envelope_filter(path_str: str,
         matrix_dict[name_str] = [
             [variable_str, *row_dict[variable_str]]
             for variable_str in envelope_filter.envelope_list]
+    matrix_dict.update(image_matrices(envelope_filter, name_dict))
     write_file(path_str, mat_file_bytes(matrix_dict))
 
 
@@ -188,6 +200,7 @@ def read_envelope_filter(path_str: str) -> tuple:
     envelope_filter.limit_dict = {
         configuration_tuple: limit_dict[configuration_tuple]
         for configuration_tuple in envelope_filter.configurations()}
+    read_images(content_dict, envelope_filter, name_dict)
     return envelope_filter, {
         configuration_tuple: name_dict[configuration_tuple]
         for configuration_tuple in envelope_filter.limit_dict}
@@ -225,3 +238,73 @@ def read_limits(content_dict: dict, name_str: str) -> dict:
                           "aren't numbers.")
     return {variable_str: (rounded(lower_f), rounded(upper_f))
             for variable_str, lower_f, upper_f in row_list}
+
+
+def image_matrices(envelope_filter: EnvelopeFilter, name_dict: dict) -> dict:
+    """Write the envelope images (HLFR-00262, LLFR-00834).
+
+    Inputs:
+        envelope_filter: the filter.
+        name_dict: from each configuration to the name of its matrix.
+    Outputs: the two cell matrices by their names, or {} without images.
+        A figure that several images use is there only once.
+    """
+    row_list = []
+    figure_dict = {}
+    for configuration_tuple, name_str in name_dict.items():
+        for place_i, image in enumerate(
+                envelope_filter.images_of(configuration_tuple)):
+            if image is not None:
+                figure_i = figure_dict.setdefault(image.content_bytes,
+                                                  len(figure_dict) + 1)
+                row_list.append([
+                    name_str, float(place_i + 1), image.name_str,
+                    *image.variable_tuple, float(figure_i)])
+    if not row_list:
+        return {}
+    return {IMAGES_NAME_STR: [list(IMAGE_TITLE_TUPLE), *row_list],
+            FIGURES_NAME_STR: [[FIGURE_TITLE_STR], *(
+                [np.frombuffer(content_bytes, np.uint8)]
+                for content_bytes in figure_dict)]}
+
+
+def read_images(content_dict: dict, envelope_filter: EnvelopeFilter,
+                name_dict: dict) -> None:
+    """Read the envelope images into a filter (HLFR-00262, LLFR-00835).
+
+    Inputs:
+        content_dict: the variables of the file.
+        envelope_filter: the filter, with its configurations.
+        name_dict: from each configuration to the name of its matrix.
+    Outputs: none. A file without images leaves the filter without them.
+        Raises FileProblem when they are damaged.
+    """
+    if IMAGES_NAME_STR not in content_dict:
+        return
+    problem = FileProblem("Its envelope images are damaged.")
+    row_list = cell_rows(content_dict[IMAGES_NAME_STR])
+    figure_array = content_dict.get(FIGURES_NAME_STR)
+    if (not row_list or tuple(row_list[0]) != IMAGE_TITLE_TUPLE
+            or not cell_rows(figure_array)):
+        raise problem
+    configuration_dict = {name_str: configuration_tuple for
+                          configuration_tuple, name_str in name_dict.items()}
+    # The first row is the title.
+    content_list = [np.asarray(row[0]) for row in figure_array[1:]]
+    for name, place, file_name, x_variable, y_variable, figure in row_list[
+            1:]:
+        if (name not in configuration_dict
+                or place not in range(1, SAVED_IMAGE_COUNT_I + 1)
+                or figure not in range(1, len(content_list) + 1)
+                or not all(isinstance(text, str) for text in (
+                    file_name, x_variable, y_variable))):
+            raise problem
+        content_array = content_list[int(figure) - 1]
+        if content_array.dtype != np.uint8 or not content_array.size:
+            raise problem
+        if place > IMAGE_COUNT_I:
+            continue
+        envelope_filter.set_image(
+            configuration_dict[name], int(place) - 1, EnvelopeImage(
+                file_name, content_array.tobytes(),
+                (x_variable, y_variable)))

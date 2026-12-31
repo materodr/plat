@@ -8,11 +8,11 @@ import os
 
 from model.analysis_manager import (
     AnalysisManager, column_title, read_siso_matrix)
-from model.criteria import DIAMOND_KPI_STR, criterion_text
+from model.changed_criteria import add_changes, changed_analyses
+from model.criteria import DIAMOND_KPI_STR
 from model.custom_analysis import read_criteria
 from model.documents import (
-    NO_CRITERIA_STR, DocumentContent, DocumentPlot, DocumentSection,
-    introduction_rows)
+    DocumentContent, DocumentImage, DocumentPlot, DocumentSection)
 from model.envelope_filter_file import read_envelope_filter
 from model.failed_models import failed_models
 from model.files import FileProblem, reason_of
@@ -21,7 +21,8 @@ from model.matrix_versions import CONTROL_TUPLE, KIND_TUPLE
 from model.numbers import number_text
 from model.result_cases import (
     ResultCase, case_name, count_kpi_models, dict_of, find_kpi_files,
-    find_missing_kpis, folder_prefixes, read_case, read_plot)
+    find_missing_kpis, folder_prefixes, read_case, read_plot,
+    read_png)
 from model.result_files import MONTH_TUPLE, date_of
 from model.session import (
     PDF_FORMAT_STR, WORD_FORMAT_STR, DocumentationChoice)
@@ -39,31 +40,6 @@ DOCUMENT_TYPE_DICT = {PDF_FORMAT_STR: ".pdf", WORD_FORMAT_STR: ".docx"}
 TABLE_PREFIX_STR = "SummaryTable_"
 NOTHING_STR = "none"
 NOT_VERSIONED_STR = "Not versioned"
-# LLFR-00635: how each color of the results is chosen.
-COLOR_RULE_TUPLE = (
-    ("Color of a KPI",
-     "Green when it is satisfactory, yellow when it is acceptable and red "
-     "when it is unacceptable. A margin counts without its sign, and is "
-     "always red when the closed loop of its SISO system is unstable."),
-    ("Color of the diamond crossing",
-     "The two diamonds around the critical point have the satisfactory and "
-     "the unacceptable margins of the criteria that the execution used. "
-     "Green when the curve crosses none, yellow when it crosses only the "
-     "acceptable diamond and red when it crosses the unacceptable one. "
-     "Without criteria for both margins, the diamond has 6 dB and 45 deg, "
-     "and the KPI has no color."),
-    ("Color of the name of a linear model",
-     "In a summary table, the worst color among all its KPIs with criteria."))
-# LLFR-00693: the documents show the PNG files as they are.
-PLOT_RULE_TUPLE = (
-    "Colors of the plots",
-    "The plots are the PNG files that the execution saved, with the "
-    "criteria that it used. Each curve has the worst color among the KPIs "
-    "with criteria of its linear model in that analysis. The curves of an "
-    "analysis without criteria are blue. The light colors behind the curves "
-    "show the limits of the margins, of the damping, of the overshoot and of "
-    "the undershoot. The undershoot is measured from the highest value of "
-    "the response, so a curve can go down into another color after it.")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -80,6 +56,8 @@ class DocumentationState:
             done_i and of total_i (LLFR-00711).
         is_part_b: True in a full run, which has a progress window of its
             own (LLFR-00710).
+        is_asking_b: True while the user is warned about the criteria
+            (LLFR-00880).
     """
 
     can_start_b: bool
@@ -91,6 +69,7 @@ class DocumentationState:
     done_model_i: int = 0
     total_model_i: int = 0
     is_part_b: bool = False
+    is_asking_b: bool = False
 
 
 class DocumentationRun:
@@ -115,6 +94,9 @@ class DocumentationRun:
             (LLFR-00690).
         no_plot_list: tuples (case, how many PNG files are missing, how
             many it needs) of those without all of them (HLFR-00217).
+        changed_dict: the names of the analyses whose criteria changed
+            after the execution, by the name of the case. It is known
+            after the first step (HLFR-00267).
     """
 
     def __init__(self, choice: DocumentationChoice, date_str: str) -> None:
@@ -136,6 +118,8 @@ class DocumentationRun:
         self.missing_list = []
         self.no_kpi_list = []
         self.no_plot_list = []
+        self.changed_dict = {}
+        self.manager_set = set()
         # By the path of each manager (LLFR-00452).
         self.case_dict = {}
         self.section_dict = {}
@@ -181,6 +165,8 @@ class DocumentationRun:
                           for path_str in path_list]
         self.model_count_list = [count_kpi_models(path_str)
                                  for path_str in path_list]
+        if choice.format_tuple:
+            self.find_changes(path_list)
         yield True
         for path_str in path_list:
             try:
@@ -210,10 +196,51 @@ class DocumentationRun:
                     manager_str not in self.no_table_set):
                 self.file_dict[os.path.join(
                     folder_str, f"{TABLE_PREFIX_STR}{end_str}.xlsx")] = (
-                        workbook_bytes(
-                            self.table_dict[manager_str],
-                            introduction_rows(self.content(manager_str))))
+                        workbook_bytes(self.table_dict[manager_str],
+                                       self.content(manager_str)))
                 yield True
+
+    def find_changes(self, path_list: list) -> None:
+        """Give up the documents with other criteria (LLFR-00876).
+
+        Inputs:
+            path_list: the paths of the partial KPI matrix files.
+        Outputs: none. A case that can't be read is told later
+            (LLFR-00476).
+        """
+        for path_str in path_list:
+            try:
+                case = read_case(path_str, self.prefix_dict[path_str])
+                definition_list = sum(case.analysis_dict().values(), [])
+            except (OSError, FileProblem, TypeError, ValueError,
+                    LookupError, AttributeError):
+                continue
+            self.manager_set.add(case.manager_path_str)
+            # LLFR-00879: older results don't say their criteria.
+            name_list = case.tells_criteria_b and changed_analyses(
+                case.criterion_tuple, self.criterion_tuple,
+                definition_list)
+            if name_list:
+                add_changes(self.changed_dict, case.name_str, name_list)
+                self.no_document_set.add(case.manager_path_str)
+
+    def has_documents_left(self) -> bool:
+        """Tell whether a manager still gets documents (LLFR-00876).
+
+        Inputs: none.
+        Outputs: False when all of them lack something.
+        """
+        return bool(self.manager_set - self.no_document_set)
+
+    def has_files_left(self) -> bool:
+        """Tell whether there is a file to create (LLFR-00877).
+
+        Inputs: none.
+        Outputs: False when neither a document nor a table is left.
+        """
+        return self.has_documents_left() or (
+            self.choice.creates_tables_b
+            and bool(self.manager_set - self.no_table_set))
 
     def leave_out(self, missing_dict: dict) -> None:
         """Give up the files of cases without KPIs (LLFR-00691).
@@ -255,14 +282,21 @@ class DocumentationRun:
                 for other in self.case_dict.get(manager_str, [])):
             # LLFR-00751: the whole name tells them apart.
             case = dataclasses.replace(case, section_str=case.name_str)
-        # LLFR-00817: only the documents need the PNG files.
-        plot_tuple, missing_i = (case_plots(case) if self.choice.format_tuple
-                                 else ((), 0))
+        # LLFR-00817: only the documents need the PNG files of the plots.
+        plot_tuple = case_plots(case) if self.choice.format_tuple else ()
+        # HLFR-00265: the summary tables show the envelope images too.
+        image_tuple = tuple(
+            DocumentImage(read_png(case, [name_str]), text_str)
+            for name_str, text_str in case.image_tuple)
+        # LLFR-00844: the envelope images are needed too.
+        picture_tuple = plot_tuple + image_tuple
+        missing_i = sum(not picture.content_bytes
+                        for picture in picture_tuple)
         section = DocumentSection(
             case.section_str, case_details(case), plot_tuple,
             # LLFR-00804: neither the folder nor the extension.
             tuple(base_name(str(row[0]))
-                  for row in cell_rows(case.kpi_array)[1:]))
+                  for row in cell_rows(case.kpi_array)[1:]), image_tuple)
         if self.choice.creates_tables_b:
             try:
                 self.table_dict.setdefault(manager_str, []).append(
@@ -274,7 +308,7 @@ class DocumentationRun:
         if missing_i:
             self.no_document_set.add(manager_str)
             self.no_plot_list.append((case.name_str, missing_i,
-                                      len(plot_tuple)))
+                                      len(picture_tuple)))
         self.case_dict.setdefault(manager_str, []).append(case)
         self.section_dict.setdefault(manager_str, []).append(section)
 
@@ -338,8 +372,9 @@ class DocumentationRun:
 
         Inputs:
             manager_str: the path of the manager.
-        Outputs: the content of its document, whose introduction is also
-            in its summary table file (HLFR-00199).
+        Outputs: the content of its document, whose introduction and
+            envelope images are also in its summary table file
+            (HLFR-00199, HLFR-00265).
         """
         detail_list = [
             ("Version of plat", read_version()),
@@ -350,8 +385,6 @@ class DocumentationRun:
         return DocumentContent(
             f"Linear analysis: {base_name(manager_str)}",
             tuple(detail_list), tuple(self.section_dict[manager_str]),
-            criteria_details(self.choice.criteria_path_str,
-                             self.criterion_tuple),
             self.criterion_tuple)
 
 
@@ -421,25 +454,6 @@ def version_text(control_str, link_str, revision) -> str:
                       if value not in (None, ""))
 
 
-def criteria_details(path_str: str, criterion_tuple: tuple) -> tuple:
-    """Explain the criteria and the colors (LLFR-00634, LLFR-00635).
-
-    Inputs:
-        path_str: the path of the file of the criteria, or "".
-        criterion_tuple: its Criterion objects.
-    Outputs: tuples (name, text). Without criteria, they only say that
-        the summary tables have no colors (LLFR-00636).
-    """
-    file_tuple = ("Criteria of the summary tables", text_of(path_str))
-    if not criterion_tuple:
-        return (PLOT_RULE_TUPLE, file_tuple, (
-            "Colors of the summary tables", NO_CRITERIA_STR))
-    return (PLOT_RULE_TUPLE, file_tuple, *(
-        (f"{criterion.analysis_name_str}: {criterion.kpi_str}",
-         criterion_text(criterion)) for criterion in criterion_tuple),
-        *COLOR_RULE_TUPLE)
-
-
 def read_choice(read, path_str: str):
     """Read a file that the panel chose (LLFR-00440, LLFR-00495).
 
@@ -461,9 +475,9 @@ def case_plots(case: ResultCase) -> tuple:
 
     Inputs:
         case: the results.
-    Outputs: a tuple (a DocumentPlot for each analysis, how many of their
-        PNG files are missing). Raises OSError and FileProblem when the
-        SISO matrix can't be used.
+    Outputs: a DocumentPlot for each analysis, without content when its
+        PNG file is missing. Raises OSError and FileProblem when the SISO
+        matrix can't be used.
     """
     # LLFR-00805: the criteria of the curves, not those of the tables.
     result_dict = case_results(case, case.criterion_tuple)
@@ -475,8 +489,7 @@ def case_plots(case: ResultCase) -> tuple:
                 f"{siso_str}, {definition.name_str}",
                 read_plot(case, title_str),
                 failed_models(case, definition, title_str, result_dict)))
-    return tuple(plot_list), sum(not plot.content_bytes
-                                 for plot in plot_list)
+    return tuple(plot_list)
 
 
 def case_results(case: ResultCase, criterion_tuple: tuple) -> dict:

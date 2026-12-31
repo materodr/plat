@@ -11,7 +11,7 @@ import re
 from model.analysis_manager import column_title
 from model.criteria import (
     ACCEPTABLE_STR, SATISFACTORY_STR, UNACCEPTABLE_STR, worst_result)
-from model.documents import INTRODUCTION_STR
+from model.documents import INTRODUCTION_STR, DocumentContent
 from model.envelope_filter import EnvelopeFilter
 from model.files import FileProblem
 from model.filtering import FilterData, filter_columns, filter_values
@@ -19,6 +19,8 @@ from model.mat_cells import cell_rows
 from model.model_index import ModelIndex
 from model.result_cases import ResultCase
 from model.siso_matrix import base_name
+from model.summary_sheets import (
+    IMAGES_TAB_STR, write_images, write_introduction)
 
 # LLFR-00462: the limit of Excel, and what the name of a tab can't have.
 TAB_LENGTH_I = 31
@@ -28,8 +30,6 @@ HEADER_COLOR_STR = "E4E8EC"
 # HLFR-00194: the text must be read over them.
 RESULT_FILL_DICT = {SATISFACTORY_STR: "A9D99B", ACCEPTABLE_STR: "FFE680",
                     UNACCEPTABLE_STR: "FF9C94"}
-NAME_WIDTH_I = 42
-TEXT_WIDTH_I = 110
 MINIMUM_WIDTH_I = 12
 HEADER_WIDTH_I = 18
 # Three decimals would show less than one digit of a smaller number.
@@ -199,52 +199,35 @@ def number_format(value) -> str:
     return "General" if is_general_b else "0.000"
 
 
-def write_introduction(sheet, row_list: list) -> None:
-    """Write the tab of the introduction (HLFR-00199, LLFR-00633).
-
-    Inputs:
-        sheet: the empty sheet of openpyxl.
-        row_list: rows with a name and a text, or with only a title.
-    Outputs: none.
-    """
-    # LLFR-00734: not needed to open the app.
-    from openpyxl.styles import Alignment, Font
-    for row_i, row in enumerate(row_list, 1):
-        for column_i, text_str in enumerate(row, 1):
-            cell = sheet.cell(row_i, column_i, text_str)
-            # A name that starts with "=" isn't a formula.
-            cell.data_type = "s"
-            cell.alignment = Alignment(wrap_text=len(row) > 1,
-                                       vertical="top")
-            if column_i == 1:
-                # A title is bigger than the names below it.
-                cell.font = Font(bold=True, size=11 if len(row) > 1 else 13)
-    for letter_str, width_i in (("A", NAME_WIDTH_I), ("B", TEXT_WIDTH_I)):
-        sheet.column_dimensions[letter_str].width = width_i
-
-
-def workbook_bytes(table_list: list, introduction_list: list) -> bytes:
+def workbook_bytes(table_list: list, content: DocumentContent) -> bytes:
     """Build a summary table file (HLFR-00152).
 
     Inputs:
         table_list: the CaseTable of each case.
-        introduction_list: the rows of the introduction (HLFR-00199).
+        content: what the document of the same cases has, for the
+            introduction and the envelope images.
     Outputs: the content of the .xlsx file (LLFR-00509).
     """
     # LLFR-00734: not needed to open the app.
     import openpyxl
-    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter
     workbook = openpyxl.Workbook()
     workbook.remove(workbook.active)
-    first_str, *tab_list = tab_names([
-        INTRODUCTION_STR, *(table.name_str for table in table_list)])
-    write_introduction(workbook.create_sheet(first_str), introduction_list)
+    first_str, second_str, *tab_list = tab_names([
+        INTRODUCTION_STR, IMAGES_TAB_STR,
+        *(table.name_str for table in table_list)])
+    write_introduction(workbook.create_sheet(first_str), content)
+    write_images(workbook.create_sheet(second_str), content)
+    # LLFR-00864: all the written cells of a case have black borders.
+    line = Side("thin", color="000000")
+    border = Border(line, line, line, line)
     for tab_str, table in zip(tab_list, table_list):
         sheet = workbook.create_sheet(tab_str)
         for row_i, row in enumerate(table.row_list, 1):
             for column_i, value in enumerate(row, 1):
                 cell = sheet.cell(row_i, column_i, excel_value(value))
+                cell.border = border
                 result_str = table.result_list[row_i - 1][column_i - 1]
                 if result_str:
                     # HLFR-00197: each cell has its own color.
@@ -269,6 +252,9 @@ def workbook_bytes(table_list: list, introduction_list: list) -> bytes:
                                               len(title_str) + 2)))
         # The titles and the names stay in sight.
         sheet.freeze_panes = "B2"
+    for sheet in workbook:
+        # LLFR-00863: Excel shows only the borders of the cells.
+        sheet.sheet_view.showGridLines = False
     buffer = io.BytesIO()
     workbook.save(buffer)
     return buffer.getvalue()

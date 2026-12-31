@@ -78,6 +78,11 @@ INDEX_WINDOW_WIDTH_I = 560
 INDEX_WINDOW_MINIMUM_WIDTH_I = 472
 ENVELOPE_WINDOW_WIDTH_I = 1120
 ENVELOPE_WINDOW_HEIGHT_I = 720
+# LLFR-00839: the preview with one and two images.
+PREVIEW_WIDTH_TUPLE = (760, 1120)
+PREVIEW_HEIGHT_TUPLE = (640, 560)
+PREVIEW_MINIMUM_I = 180
+IMAGE_COLUMN_MINIMUM_I = 40
 DEFINITION_WINDOW_WIDTH_I = 720
 DEFINITION_WINDOW_HEIGHT_I = 560
 CUSTOM_WINDOW_WIDTH_I = 1070
@@ -198,6 +203,10 @@ def style_sheet() -> str:
             font-weight: 600;
             padding: 5px 4px;
         }}
+        QHeaderView#divided_header::section {{
+            border-right: 1px solid {DISABLED_TEXT_COLOR_STR};
+        }}
+        QHeaderView#divided_header::section:last {{ border-right: none; }}
         QTableWidget#limits_table QHeaderView::section:last {{
             padding-left: 16px;
         }}

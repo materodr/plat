@@ -12,12 +12,14 @@ import numpy as np
 
 from model.analyses import create_analysis
 from model.analysis import TYPE_ANALYSIS_DICT
-from model.analysis_plots import plot_bytes
+from model.analysis_plots import draw_with_header, plot_bytes
+from model.case_images import case_images
 from model.criteria import (
     CRITERIA_MATRIX_STR, GROUP_DICT, GROUP_KPI_DICT, analysis_criteria,
     classify_kpis, criteria_name, criteria_rows, diamond_sizes, worst_result)
 from model.custom_analysis import (
-    TITLE_TUPLE, definition_rows, element_definitions, read_criteria)
+    TITLE_TUPLE, definition_rows, element_definitions, read_criteria,
+    specification_text)
 from model.execution import Case
 from model.files import FileProblem, write_file
 from model.linear_system import LinearSystem
@@ -25,8 +27,8 @@ from model.mat_cells import (
     cell_rows, mat_file_bytes, read_mat_file, saved_bytes)
 from model.model_index import subindex_matrices
 from model.result_files import (
-    DATA_PREFIX_STR, KPI_PREFIX_STR, MATRIX_PREFIX_STR, with_date,
-    without_date)
+    DATA_PREFIX_STR, IMAGE_PREFIX_STR, KPI_PREFIX_STR, MATRIX_PREFIX_STR,
+    with_date, without_date)
 from model.session import ExecutionOptions
 from model.siso_matrix import (
     FILTER_ROW_STR, FOLDER_ROW_STR, INDEX_ROW_STR, INFORMATION_NAME_STR,
@@ -42,6 +44,9 @@ CUSTOM_COLUMNS_STR = "custom_analyses"
 # LLFR-00686: the PNG files that the documents use.
 PLOT_FILES_STR = "png_files"
 PLOT_TITLE_TUPLE = ("column", "PNG file")
+# LLFR-00843: the envelope images of the case, with their points.
+IMAGE_FILES_STR = "envelope_image_files"
+IMAGE_FILE_TITLE_TUPLE = ("PNG file", "text")
 # LLFR-00749: the two diamonds of the columns whose margins have criteria.
 DIAMOND_MATRIX_STR = "diamond_criteria"
 DIAMOND_TITLE_TUPLE = (
@@ -198,9 +203,12 @@ class AnalysisManager:
                     title_str, definition, system_list, self.column_dict)
                 if options.saves_plots_b:
                     plot_dict[title_str] = plot_bytes(functools.partial(
-                        analysis.plot, response_list=response_list,
-                        result_list=result_list,
-                        criterion_dict=criterion_dict))
+                        draw_with_header, draw=functools.partial(
+                            analysis.plot, response_list=response_list,
+                            result_list=result_list,
+                            criterion_dict=criterion_dict),
+                        criterion_dict=criterion_dict,
+                        specification_str=specification_text(definition)))
             except (ArithmeticError, ValueError,
                     np.linalg.LinAlgError) as error:
                 raise FileProblem(f"The {analysis_name_str} analysis of "
@@ -474,6 +482,9 @@ def run_analyses(case: Case, matrix_path_tuple: tuple,
                        in case_models(case.choice)]
     information_list = [information_matrices(path_str)
                         for path_str in matrix_path_tuple]
+    # HLFR-00111, HLFR-00264: only with the option of the PNG files.
+    image_list = (case_images(case.choice, index, model_name_list)
+                  if options.saves_plots_b else [])
     analysed_i = 0
     manager_list = []
     for part, path_str, end_str in zip(part_list, matrix_path_tuple,
@@ -488,7 +499,17 @@ def run_analyses(case: Case, matrix_path_tuple: tuple,
             analysis_dict, criterion_tuple)
         # LLFR-00686: the documents use these files.
         plot_row_list = [list(PLOT_TITLE_TUPLE)]
-        manager_list.append((manager, path_str, plot_row_list))
+        image_row_list = [list(IMAGE_FILE_TITLE_TUPLE)]
+        for image_i, image in enumerate(image_list, 1):
+            image_path_str, = free_paths(
+                os.path.dirname(path_str),
+                [plot_name(f"{IMAGE_PREFIX_STR}{image_i}{end_str}")],
+                ".png", date_str, case, written_dict)
+            write_file(image_path_str, image.content_bytes)
+            image_row_list.append([os.path.basename(image_path_str),
+                                   image.note_str])
+        manager_list.append((manager, path_str, plot_row_list,
+                             image_row_list))
         for siso_name_str in analysis_dict:
             for title_str, content_bytes in manager.run_system(
                     siso_name_str, options).items():
@@ -501,14 +522,15 @@ def run_analyses(case: Case, matrix_path_tuple: tuple,
                                       os.path.basename(plot_path_str)])
             analysed_i += 1
             yield analysed_i
-    for (manager, path_str, plot_row_list), information_dict in zip(
-            manager_list, information_list):
+    for ((manager, path_str, plot_row_list, image_row_list),
+         information_dict) in zip(manager_list, information_list):
         kpi_path_str, data_path_str = result_paths(path_str, date_str,
                                                    case, written_dict)
         write_file(kpi_path_str,
                    mat_file_bytes({
                        KPI_MATRIX_NAME_STR: manager.partial_kpi_matrix(),
                        PLOT_FILES_STR: plot_row_list,
+                       IMAGE_FILES_STR: image_row_list,
                        DIAMOND_MATRIX_STR: manager.diamond_rows(),
                        CRITERIA_MATRIX_STR: criteria_rows(
                            manager.used_criteria()),

@@ -61,6 +61,9 @@ class FullRunView(FileDialogs):
         # A window that the user closed comes back only after a pause.
         if state.is_running_b() and not self.was_running_b:
             self.progress_window.show()
+        if state.execution.is_asking_b:
+            # LLFR-00867: the question comes before the progress.
+            self.progress_window.hide()
         self.was_running_b = state.is_running_b()
         self.progress_window.show_progress(state)
 

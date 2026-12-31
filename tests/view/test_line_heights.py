@@ -1,6 +1,7 @@
 """Tests of the lines of every list and table at several widths."""
 
 import unittest
+from unittest import mock
 
 from tests.support import (
     covers, get_qt_application, requires_qt, wait_until)
@@ -40,6 +41,8 @@ class LineHeightTest(unittest.TestCase):
         for window_class in (EnvelopeWindow, DefinitionWindow,
                              CustomAnalysisWindow):
             window = window_class(None)
+            # A list alone gets the focus, and its row asks for contents.
+            window.controller = mock.MagicMock()
             self.addCleanup(window.close_without_question)
             self.window_list.append(window)
         name_tuple = (LONG_TEXT_STR, LONG_TEXT_STR)
