@@ -8,6 +8,7 @@ import os
 
 from model.analysis_manager import (
     AnalysisManager, column_title, read_siso_matrix)
+from model.changed_criteria import add_changes, changed_analyses
 from model.criteria import DIAMOND_KPI_STR
 from model.custom_analysis import read_criteria
 from model.documents import (
@@ -55,6 +56,8 @@ class DocumentationState:
             done_i and of total_i (LLFR-00711).
         is_part_b: True in a full run, which has a progress window of its
             own (LLFR-00710).
+        is_asking_b: True while the user is warned about the criteria
+            (LLFR-00880).
     """
 
     can_start_b: bool
@@ -66,6 +69,7 @@ class DocumentationState:
     done_model_i: int = 0
     total_model_i: int = 0
     is_part_b: bool = False
+    is_asking_b: bool = False
 
 
 class DocumentationRun:
@@ -90,6 +94,9 @@ class DocumentationRun:
             (LLFR-00690).
         no_plot_list: tuples (case, how many PNG files are missing, how
             many it needs) of those without all of them (HLFR-00217).
+        changed_dict: the names of the analyses whose criteria changed
+            after the execution, by the name of the case. It is known
+            after the first step (HLFR-00267).
     """
 
     def __init__(self, choice: DocumentationChoice, date_str: str) -> None:
@@ -111,6 +118,8 @@ class DocumentationRun:
         self.missing_list = []
         self.no_kpi_list = []
         self.no_plot_list = []
+        self.changed_dict = {}
+        self.manager_set = set()
         # By the path of each manager (LLFR-00452).
         self.case_dict = {}
         self.section_dict = {}
@@ -156,6 +165,8 @@ class DocumentationRun:
                           for path_str in path_list]
         self.model_count_list = [count_kpi_models(path_str)
                                  for path_str in path_list]
+        if choice.format_tuple:
+            self.find_changes(path_list)
         yield True
         for path_str in path_list:
             try:
@@ -188,6 +199,48 @@ class DocumentationRun:
                         workbook_bytes(self.table_dict[manager_str],
                                        self.content(manager_str)))
                 yield True
+
+    def find_changes(self, path_list: list) -> None:
+        """Give up the documents with other criteria (LLFR-00876).
+
+        Inputs:
+            path_list: the paths of the partial KPI matrix files.
+        Outputs: none. A case that can't be read is told later
+            (LLFR-00476).
+        """
+        for path_str in path_list:
+            try:
+                case = read_case(path_str, self.prefix_dict[path_str])
+                definition_list = sum(case.analysis_dict().values(), [])
+            except (OSError, FileProblem, TypeError, ValueError,
+                    LookupError, AttributeError):
+                continue
+            self.manager_set.add(case.manager_path_str)
+            # LLFR-00879: older results don't say their criteria.
+            name_list = case.tells_criteria_b and changed_analyses(
+                case.criterion_tuple, self.criterion_tuple,
+                definition_list)
+            if name_list:
+                add_changes(self.changed_dict, case.name_str, name_list)
+                self.no_document_set.add(case.manager_path_str)
+
+    def has_documents_left(self) -> bool:
+        """Tell whether a manager still gets documents (LLFR-00876).
+
+        Inputs: none.
+        Outputs: False when all of them lack something.
+        """
+        return bool(self.manager_set - self.no_document_set)
+
+    def has_files_left(self) -> bool:
+        """Tell whether there is a file to create (LLFR-00877).
+
+        Inputs: none.
+        Outputs: False when neither a document nor a table is left.
+        """
+        return self.has_documents_left() or (
+            self.choice.creates_tables_b
+            and bool(self.manager_set - self.no_table_set))
 
     def leave_out(self, missing_dict: dict) -> None:
         """Give up the files of cases without KPIs (LLFR-00691).

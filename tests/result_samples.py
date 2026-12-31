@@ -40,7 +40,8 @@ def write_results(folder_str: str, manager_str: str = "/x/a.m",
                   analysis_list: list = None, date_str: str = DATE_STR,
                   manager_row_list: list = None,
                   saves_plots_b: bool = True,
-                  filter_tuple: tuple = ()) -> str:
+                  filter_tuple: tuple = (),
+                  criteria_path_str: str = "") -> str:
     """Write the results of a case as an execution does.
 
     Inputs:
@@ -56,6 +57,7 @@ def write_results(folder_str: str, manager_str: str = "/x/a.m",
         saves_plots_b: the option of the PNG files.
         filter_tuple: a tuple (path of the envelope filter, name of the
             configuration), or () for a case without a filter.
+        criteria_path_str: the file with the criteria of the plots, or "".
     Outputs: the path of the SISO matrix file.
     """
     os.makedirs(folder_str, exist_ok=True)
@@ -91,6 +93,6 @@ def write_results(folder_str: str, manager_str: str = "/x/a.m",
     with passing_models():
         for _ in run_analyses(case, (path_str,),
                               ExecutionOptions(saves_plots_b=saves_plots_b),
-                              date_str, {}, {}):
+                              date_str, {}, {}, criteria_path_str):
             pass
     return path_str

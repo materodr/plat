@@ -12,8 +12,11 @@ from controller.documentation_controller import (
     NO_FILES_STR, DocumentationController)
 from controller.execution_controller import ExecutionController
 from controller.session_controller import SessionController
+from model.changed_criteria import (
+    ONLY_TABLES_STR, OTHER_FILES_STR, WARNING_TITLE_STR, panels_text,
+    session_changes)
 from model.execution import DONE_STR
-from model.files import reason_of
+from model.files import FileProblem, reason_of
 from model.full_run import FullRunState, create_folder
 from model.result_files import date_text
 from model.siso_matrix import case_text
@@ -33,6 +36,8 @@ class FullRunController:
             show_full_run(state) -> none, with a FullRunState;
             ask_plots() -> "tick", "without" or "cancel";
             desktop_folder() -> the path of the desktop;
+            confirm(title_str, question_str, button_str) -> True when the
+                user goes on;
             show_problem(title_str, text_str) and
             show_file_problem(path_str, reason_str) -> none.
 
@@ -115,7 +120,8 @@ class FullRunController:
                                    "\n".join(missing_list))
             return
         # LLFR-00698: a full run that was paused already has its answer.
-        if self.is_active_b or (self.settle_plots()
+        if self.is_active_b or (self.settle_criteria()
+                                and self.settle_plots()
                                 and self.settle_folders()):
             # LLFR-00676: a refused start leaves a full run that was
             # paused as it was.
@@ -124,6 +130,31 @@ class FullRunController:
             self.is_active_b = True
             self.execution_controller.when_ended = self.execution_ended
             self.execution_controller.start_execution()
+
+    def settle_criteria(self) -> bool:
+        """Warn about different criteria in the panels (LLFR-00881).
+
+        Inputs: none.
+        Outputs: True when the full run can start (LLFR-00882).
+        """
+        session = self.session_controller.session
+        try:
+            changed_dict, has_documents_b = session_changes(
+                session, self.execution_controller.enabled_list())
+        except (OSError, FileProblem):
+            # The cases or the documentation say what is wrong.
+            return True
+        if not changed_dict:
+            return True
+        text_str = panels_text(changed_dict)
+        if not (has_documents_b or session.documentation.creates_tables_b):
+            # LLFR-00877: there is no choice without a file.
+            self.view.show_problem(WARNING_TITLE_STR, text_str)
+            return False
+        # LLFR-00876: another manager can still get its documents.
+        return self.view.confirm(
+            WARNING_TITLE_STR, text_str,
+            OTHER_FILES_STR if has_documents_b else ONLY_TABLES_STR)
 
     def settle_plots(self) -> bool:
         """Ask about the PNG files of the documents (LLFR-00698).

@@ -12,7 +12,7 @@ import types
 import numpy as np
 
 from model.criteria import (
-    ACCEPTABLE_STR, DAMPING_STR, OVERSHOOT_STR, RESULT_TUPLE,
+    ACCEPTABLE_STR, DAMPING_STR, MARGIN_TUPLE, OVERSHOOT_STR, RESULT_TUPLE,
     SATISFACTORY_STR, UNACCEPTABLE_STR, UNDERSHOOT_STR, diamond_sizes,
     result_ranges)
 
@@ -32,6 +32,9 @@ VALUE_COLOR_DICT = {SATISFACTORY_STR: "#D5EDCB", ACCEPTABLE_STR: "#FFF2B8",
 CRITERIA_HEIGHT_PT_F = 8.0
 CRITERIA_WIDTH_PT_F = 620.0
 CRITERION_MARGIN_PT_F = 4.0
+# LLFR-00885: how much higher the line is above a specification.
+SPECIFICATION_HEIGHT_PT_F = 15.0
+UNSTABLE_STR = "unstable"
 # HLFR-00233, HLFR-00237: the line and the inside of the two diamonds.
 OUTER_COLOR_TUPLE = ("#F28C00", "#FFE9C7")
 INNER_COLOR_TUPLE = ("#D62728", "#FBE0DE")
@@ -89,6 +92,31 @@ def plot_bytes(draw) -> bytes:
     return buffer.getvalue()
 
 
+def draw_with_header(figure, draw, criterion_dict: dict,
+                     specification_str: str) -> None:
+    """Draw a plot and what is above it (HLFR-00254, HLFR-00268).
+
+    Inputs:
+        figure: the empty matplotlib Figure.
+        draw: a function that receives the figure and draws the plot.
+        criterion_dict: the Criterion of each KPI, none of them skipped.
+        specification_str: what the user specified for a custom analysis,
+            or "" (LLFR-00884).
+    Outputs: none.
+    """
+    draw(figure)
+    axes = figure.axes[0]
+    height_f = CRITERIA_HEIGHT_PT_F
+    if specification_str:
+        # LLFR-00885: between the line of the criteria and the plot.
+        axes.annotate(specification_str, (0.5, 1.0), (0.0, height_f),
+                      xycoords="axes fraction", textcoords="offset points",
+                      ha="center", va="baseline", fontsize=8,
+                      annotation_clip=False)
+        height_f += SPECIFICATION_HEIGHT_PT_F
+    write_criteria(axes, criterion_dict, height_f)
+
+
 def curve_style(place_i: int, result_list: list, order_f: float) -> dict:
     """Choose the color of a curve and what it covers (HLFR-00195).
 
@@ -107,12 +135,14 @@ def curve_style(place_i: int, result_list: list, order_f: float) -> dict:
             "zorder": order_f + 0.1 * (1 + RESULT_TUPLE.index(result_str))}
 
 
-def write_criteria(axes, criterion_dict: dict) -> None:
+def write_criteria(axes, criterion_dict: dict,
+                   height_f: float = CRITERIA_HEIGHT_PT_F) -> None:
     """Write the criteria in one line above a plot (LLFR-00797, LLFR-00798).
 
     Inputs:
         axes: the axes below the line.
         criterion_dict: the Criterion of each KPI, none of them skipped.
+        height_f: how far above the axes the line is, in points.
     Outputs: none. Nothing is written without criteria (LLFR-00799).
     """
     if not criterion_dict:
@@ -124,23 +154,27 @@ def write_criteria(axes, criterion_dict: dict) -> None:
     transform = (Affine2D().scale(1 / 72) + figure.dpi_scale_trans
                  + ScaledTranslation(0.5, 1.0, axes.transAxes))
     # Each part of the line, its result or "", and the space after it.
-    part_list = []
-    for place_i, criterion in enumerate(criterion_dict.values(), start=1):
+    line_list = []
+    for criterion in criterion_dict.values():
         range_dict = {result_str: text_str for result_str, text_str
                       in result_ranges(criterion).items() if text_str}
         # LLFR-00814: the regions of a map are those of any damping.
         kpi_str = ("damping" if criterion.kpi_str == DAMPING_STR
                    else criterion.kpi_str)
-        text_list = [(kpi_str, "", 4.0), *(
+        line_list += [(kpi_str, "", 4.0), *(
             (text_str, result_str, 2.0)
-            for result_str, text_str in range_dict.items())]
-        if place_i < len(criterion_dict):
-            text_list.append((",", "", 6.0))
-        part_list += [
-            (axes.text(0.0, CRITERIA_HEIGHT_PT_F, text_str, ha="center",
-                       va="baseline", fontsize=8, parse_math=False,
-                       transform=transform), result_str, space_f)
-            for text_str, result_str, space_f in text_list]
+            for result_str, text_str in range_dict.items()), (",", "", 6.0)]
+    if any(kpi_str in criterion_dict for kpi_str in MARGIN_TUPLE):
+        # LLFR-00886, LLFR-00887: good margins don't make it green.
+        line_list.append((UNSTABLE_STR, UNACCEPTABLE_STR, 0.0))
+    else:
+        # The last comma separates nothing.
+        line_list.pop()
+    part_list = [
+        (axes.text(0.0, height_f, text_str, ha="center",
+                   va="baseline", fontsize=8, parse_math=False,
+                   transform=transform), result_str, space_f)
+        for text_str, result_str, space_f in line_list]
     width_list = [
         text.get_window_extent().width * 72 / figure.dpi
         + (2 * CRITERION_MARGIN_PT_F if result_str else 0.0)
@@ -155,7 +189,7 @@ def write_criteria(axes, criterion_dict: dict) -> None:
         text.set_x(left_f + width_f / 2)
         if result_str:
             axes.add_patch(Rectangle(
-                (left_f, CRITERIA_HEIGHT_PT_F - 3.5 * scale_f), width_f,
+                (left_f, height_f - 3.5 * scale_f), width_f,
                 13.0 * scale_f, transform=transform, clip_on=False,
                 linewidth=0, facecolor=VALUE_COLOR_DICT[result_str]))
         left_f += width_f + space_f * scale_f
@@ -195,7 +229,6 @@ def draw_bode(figure, response_list: list, result_list: list = (),
     gain_axes.set_ylabel("Magnitude (dB)")
     phase_axes.set_ylabel("Phase (deg)")
     phase_axes.set_xlabel("Frequency (rad/s)")
-    write_criteria(figure.axes[0], criterion_dict)
 
 
 def phase_step(span_deg: float) -> float:
@@ -247,7 +280,6 @@ def draw_nichols(figure, response_list: list, diamond_tuple: tuple,
         draw_diamond(axes, diamond_tuple, DIAMOND_COLOR_STR)
     axes.set_xlabel("Open-Loop Phase (deg)")
     axes.set_ylabel("Open-Loop Gain (dB)")
-    write_criteria(axes, criterion_dict)
 
 
 def wrapped_curve(phase_array, gain_array) -> tuple:
@@ -413,7 +445,6 @@ def draw_time(figure, response_list: list, is_ramp_b: bool,
     axes.set_axisbelow(True)
     axes.set_xlabel("Time (seconds)")
     axes.set_ylabel("Amplitude")
-    write_criteria(axes, criterion_dict)
 
 
 def draw_step_regions(axes, criterion_dict: dict) -> None:
@@ -509,7 +540,6 @@ def draw_map(figure, response_list: list, has_zeros_b: bool,
                   linestyle=(0, (6, 3, 1, 3)), zorder=2)
     axes.set_xlabel("Real Axis (seconds$^{-1}$)")
     axes.set_ylabel("Imaginary Axis (seconds$^{-1}$)")
-    write_criteria(figure.axes[0], criterion_dict)
 
 
 def draw_damping_regions(axes, criterion, range_tuple: tuple) -> None:
