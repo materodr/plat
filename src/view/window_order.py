@@ -56,10 +56,14 @@ def attach_window(widget: QWidget) -> None:
             or widget.parentWidget() is None or not widget.isVisible()
             or widget.isMinimized()):
         return
-    window = native_window(widget)
-    main_window = native_window(widget.parentWidget().window())
-    if window and main_window and not send(window, b"parentWindow"):
-        send(main_window, b"addChildWindow:ordered:", window, ABOVE_I)
+    try:
+        window = native_window(widget)
+        main_window = native_window(widget.parentWidget().window())
+        if window and main_window and not send(window, b"parentWindow"):
+            send(main_window, b"addChildWindow:ordered:", window, ABOVE_I)
+    except (OSError, AttributeError, TypeError):
+        # The dialog opens anyway; only the order may change.
+        return
 
 
 def detach_window(widget: QWidget) -> None:

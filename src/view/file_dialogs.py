@@ -125,9 +125,14 @@ class FileDialogs:
         Outputs: none. A window that is closed, or that has another dialog,
             stays as it is.
         """
-        if QApplication.activeModalWidget() is not None:
+        owner = dialog = QApplication.activeModalWidget()
+        while owner is not None and owner is not self:
+            owner = owner.parentWidget()
+        if owner is None:
+            # A dialog of this window keeps it attached until it ends.
+            detach_window(self)
+        if dialog is not None:
             return
-        detach_window(self)
         if self.isVisible():
             if self.isMinimized():
                 self.showNormal()

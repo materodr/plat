@@ -1039,6 +1039,48 @@ class ExecutionTest(unittest.TestCase):
         self.assertEqual(self.controller.progress_dict, old_dict)
         self.assertFalse(self.last_state().is_running_b)
 
+    @covers("LLFR-00415", "LLFR-00866", "LLFR-00868")
+    def test_only_the_files_of_the_question_are_cleared(self) -> None:
+        """More files to clear after the check mean another question.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        for is_changed_b, count_list in (
+                (False, [(6, 2), (8, 0)]), (True, [(3, 1), (6, 2)])):
+            with self.subTest(is_changed_b=is_changed_b):
+                self.date_str = "_Jan-01-2027_00h00"
+                self.controller.set_reuse(False)
+                self.controller.change_cases(())
+                self.view.ask_old_files.return_value = "clear"
+                self.add(self.choice(*self.name_list[:2]))
+                self.run_all()
+                self.controller.set_reuse(True)
+                self.view.ask_changed_versions.return_value = (
+                    "reuse" if is_changed_b else "create")
+                first, second = self.controller.session().case_tuple
+                if is_changed_b:
+                    # Only the second case waits.
+                    self.controller.change_cases((first,))
+                    self.controller.change_cases((first, second))
+                self.view.ask_old_files.reset_mock()
+                self.view.move_to_trash.reset_mock()
+                self.date_str = "_Jan-02-2027_00h00"
+                self.controller.start_execution()
+                if is_changed_b:
+                    self.controller.change_cases((dataclasses.replace(
+                        first, analysis_tuple=first.analysis_tuple[:1]),
+                        second))
+                while self.background_list:
+                    self.run_task()
+                self.assertEqual(
+                    [call[0] for call
+                     in self.view.ask_old_files.call_args_list], count_list)
+                self.view.move_to_trash.assert_called_once()
+                self.assertEqual(
+                    len(self.view.move_to_trash.call_args[0][0]),
+                    count_list[-1][0])
+
     @covers("LLFR-00387", "LLFR-00672", "LLFR-00676")
     def test_a_case_that_changes_during_the_check(self) -> None:
         """The app goes on with the cases that the list has now.

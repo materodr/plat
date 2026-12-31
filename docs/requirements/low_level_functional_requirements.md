@@ -1857,7 +1857,7 @@ Note: The app closes it with itself, when the user chooses another MATLAB (LLFR-
 ### LLFR-00870 MATLAB without the Documents folder
 On macOS, the app must start MATLAB with the temporary folder of the app as its user folder.
 
-Note: MATLAB opens its user folder when it starts, which is usually in Documents, and macOS then asks the user to let plat open Documents. The functions that the user keeps only in that folder aren't on the path of this MATLAB.
+Note: MATLAB opens its user folder when it starts, which is usually in Documents, and macOS then asks the user to let plat open Documents. The functions that the user keeps only in that folder aren't on the path of this MATLAB, and a `startup.m` that is only there doesn't run. A user folder that the user set in `MATLAB_USERWORKDIR` isn't used either.
 
 *Parent: HLFR-00076*
 
@@ -2664,7 +2664,7 @@ The question about the files of earlier executions must say how many files would
 ### LLFR-00866 Question about the files before the versions
 The app must ask the question about the files of earlier executions before it reads the current versions of what the cases reuse.
 
-Note: The versions may have to wait for the start of MATLAB. When only the answer "Create again" leaves files to clear, the question comes after it.
+Note: The versions may have to wait for the start of MATLAB. When there are more files to clear after the answer "Create again", the question comes again after it, with the new numbers (LLFR-00415).
 
 *Parent: HLFR-00136, HLFR-00137*
 

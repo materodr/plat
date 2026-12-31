@@ -94,6 +94,8 @@ class ExecutionController:
             for its first click (LLFR-00676).
         old_files_answer_str: what the user answered about the old files
             since the click on play, or "" (LLFR-00866).
+        told_file_set: the paths of the files that the user was told would
+            be cleared.
         is_settling_b: True while the user is asked about the old files,
             before the execution runs (HLFR-00136).
         run_i: the number of the current run. What an earlier run still
@@ -121,6 +123,7 @@ class ExecutionController:
         self.when_refused = None
         self.is_settling_b = False
         self.old_files_answer_str = ""
+        self.told_file_set = set()
         self.execution_listener_list = []
         self.busy_reason = str
         self.folder_index_dict = {}
@@ -301,6 +304,7 @@ class ExecutionController:
         if not continues_b:
             self.accepted_dict = {}
             self.old_files_answer_str = ""
+            self.told_file_set = set()
         if self.session().reuses_matrices_b:
             # LLFR-00350: what was reused may not match any more.
             self.take_saved(run_list)
@@ -509,13 +513,17 @@ class ExecutionController:
         return clear_list, len(reused_set)
 
     def ask_old_files(self, clear_list: list, reused_count_i: int) -> bool:
-        """Ask about the old files, once for each click (HLFR-00136).
+        """Ask about the old files that the user can lose (HLFR-00136).
+
+        A second question comes only when there are more files to clear
+        than the user was told (LLFR-00415).
 
         Inputs:
             clear_list, reused_count_i: see old_files.
         Outputs: False when the user cancels.
         """
-        if not clear_list or self.old_files_answer_str:
+        if (self.old_files_answer_str == KEEP_ANSWER_STR
+                or set(clear_list) <= self.told_file_set):
             return True
         # LLFR-00867: the progress window of the check goes away.
         self.show()
@@ -525,6 +533,7 @@ class ExecutionController:
         if answer_str not in (CLEAR_ANSWER_STR, KEEP_ANSWER_STR):
             return False
         self.old_files_answer_str = answer_str
+        self.told_file_set = set(clear_list)
         return True
 
     def settle_old_files(self, run_list: list,

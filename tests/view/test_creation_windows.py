@@ -247,6 +247,40 @@ class IndexWindowTest(CreationWindowTest):
             self.assertEqual(event_list, ["attach", "dialog", "detach"])
 
     @covers("LLFR-00869")
+    def test_the_window_is_let_go_during_another_dialog(self) -> None:
+        """Only its own dialogs keep it attached.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtWidgets import QApplication, QDialog
+        own_dialog = QDialog(self.window)
+        for dialog, is_let_go_b in (
+                (own_dialog, False), (QDialog(own_dialog), False),
+                (QDialog(self.window.parentWidget()), True)):
+            with mock.patch.object(QApplication, "activeModalWidget",
+                                   return_value=dialog), \
+                    mock.patch("view.file_dialogs.detach_window") as detach:
+                self.window.come_to_front()
+            self.assertEqual(detach.called, is_let_go_b)
+
+    @covers("LLFR-00869")
+    def test_a_window_that_macos_does_not_attach(self) -> None:
+        """The dialog opens without the attachment too.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from view import window_order
+        self.window.show()
+        with mock.patch.object(window_order, "send",
+                               side_effect=OSError) as send_mock, \
+                mock.patch.object(window_order.QGuiApplication,
+                                  "platformName", return_value="cocoa"):
+            window_order.attach_window(self.window)
+            send_mock.assert_called_once()
+
+    @covers("LLFR-00869")
     def test_the_messages_of_macos(self) -> None:
         """Only a window that isn't attached yet is attached.
 
