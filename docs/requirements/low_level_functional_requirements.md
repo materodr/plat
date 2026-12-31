@@ -27,7 +27,7 @@ While the mouse is over a border between two side panels or drags it, the app mu
 *Parent: HLFR-00001*
 
 ### LLFR-00190 No focused button at the start
-The main window, the index creation window, the envelope filter creation window, the summary table definition window and the custom analysis and criteria definition window must open without the keyboard focus on any of their buttons.
+The main window, the index creation window, the envelope filter window, the summary table definition window and the custom analysis and criteria definition window must open without the keyboard focus on any of their buttons.
 
 Note: The button with the focus has a blue border, which shows the last button that the user clicked or reached with the Tab key.
 
@@ -391,7 +391,7 @@ When the filter set has changes that are saved neither in a filter set file nor 
 *Parent: HLFR-00006, HLFR-00066*
 
 ### LLFR-00013 Unsaved envelope filter
-When the envelope filter has changes that aren't saved, the envelope filter creation window must ask for confirmation before it starts a new filter, opens a filter or closes.
+When the envelope filter has changes that aren't saved, the envelope filter window must ask for confirmation before it starts a new filter, opens a filter or closes.
 
 *Parent: HLFR-00006*
 
@@ -553,8 +553,8 @@ The warning list must name the variables that a skipped model lacks.
 
 ## Envelope filter creation
 
-### LLFR-00041 Envelope filter creation window
-When the user clicks "Envelope filter", the app must open a window with the title "Envelope filter creation".
+### LLFR-00041 Envelope filter window
+When the user clicks "Envelope filter", the app must open a window with the title "Envelope filter".
 
 *Parent: HLFR-00019*
 
@@ -564,37 +564,37 @@ When the user starts a new envelope filter, the window must empty both variable 
 *Parent: HLFR-00020*
 
 ### LLFR-00043 Open button of the filter
-The envelope filter creation window must have a button that opens a file dialog in which the user chooses a saved envelope filter file.
+The envelope filter window must have a button that opens a file dialog in which the user chooses a saved envelope filter file.
 
 *Parent: HLFR-00021*
 
 ### LLFR-00145 File buttons of the filter
-The envelope filter creation window must show its new, save and open buttons with the icons and the style of those of the top panel.
+The envelope filter window must show its new, save and open buttons with the icons and the style of those of the top panel.
 
 *Parent: HLFR-00020, HLFR-00021, HLFR-00039*
 
 ### LLFR-00044 Configurations of an opened filter
-The envelope filter creation window must read the configuration variables, their breakpoints and the configurations of an opened filter from its `configurations` matrix (LLFR-00090).
+The envelope filter window must read the configuration variables, their breakpoints and the configurations of an opened filter from its `configurations` matrix (LLFR-00090).
 
 *Parent: HLFR-00022*
 
 ### LLFR-00045 Opened filter without an index
-The envelope filter creation window must let the user edit the breakpoints and the limits of an opened filter while no index file is chosen.
+The envelope filter window must let the user edit the breakpoints and the limits of an opened filter while no index file is chosen.
 
 *Parent: HLFR-00023*
 
 ### LLFR-00046 Available variables
-The envelope filter creation window must list, as available variables, the variables of the chosen index that are in neither the configuration list nor the flight envelope list.
+The envelope filter window must list, as available variables, the variables of the chosen index that are in neither the configuration list nor the flight envelope list.
 
 *Parent: HLFR-00024*
 
 ### LLFR-00178 Icon of the index choice
-The button of the envelope filter creation window that chooses the index must show only the icon of a list, with its name in a tip.
+The button of the envelope filter window that chooses the index must show only the icon of a list, with its name in a tip.
 
 *Parent: HLFR-00024*
 
 ### LLFR-00142 Search of the variables
-The envelope filter creation window must have, directly below the available variables, a search box that filters them as LLFR-00104 to LLFR-00114 say for the models.
+The envelope filter window must have, directly below the available variables, a search box that filters them as LLFR-00104 to LLFR-00114 say for the models.
 
 *Parent: HLFR-00024*
 
@@ -609,7 +609,7 @@ When the chosen index lacks a variable of the envelope filter, the window must a
 *Parent: HLFR-00024, HLFR-00067*
 
 ### LLFR-00049 One list for each variable
-The envelope filter creation window must keep each variable in at most one of the configuration list and the flight envelope list.
+The envelope filter window must keep each variable in at most one of the configuration list and the flight envelope list.
 
 *Parent: HLFR-00025, HLFR-00028*
 
@@ -689,7 +689,7 @@ The configuration menu must include the combinations that no model of the index 
 *Parent: HLFR-00029*
 
 ### LLFR-00136 Too many configurations
-The envelope filter creation window must refuse, with a message that gives their number, breakpoints that would form more than 2,000 configurations.
+The envelope filter window must refuse, with a message that gives their number, breakpoints that would form more than 2,000 configurations.
 
 Note: For example, the autofill of a variable that has a different value in each model.
 
@@ -706,7 +706,7 @@ When the user removes a flight envelope variable, the window must delete only th
 *Parent: HLFR-00028, HLFR-00031*
 
 ### LLFR-00153 Variables dragged between lists
-When the user drops variables that were dragged from another list of the envelope filter creation window, the window must move them to the list on which they were dropped.
+When the user drops variables that were dragged from another list of the envelope filter window, the window must move them to the list on which they were dropped.
 
 Note: The three lists are those of the available, the configuration and the flight envelope variables. LLFR-00071 and LLFR-00072 also apply to a drop.
 
@@ -740,7 +740,7 @@ The limits table must leave an empty space between its header and its first text
 *Parent: HLFR-00031*
 
 ### LLFR-00598 Height of the rows of the limits table
-When the width of the limits table changes, the envelope filter creation window must fit the height of each of its rows to the name of its variable.
+When the width of the limits table changes, the envelope filter window must fit the height of each of its rows to the name of its variable.
 
 *Parent: HLFR-00031*
 
@@ -832,7 +832,7 @@ When the user leaves a limit box that holds a number with more than three decima
 *Parent: HLFR-00037*
 
 ### LLFR-00079 Rounding text
-The envelope filter creation window must show, next to the limits table, a text that says that values are rounded to three decimals.
+The envelope filter window must show, next to the limits table, a text that says that values are rounded to three decimals.
 
 *Parent: HLFR-00038*
 
@@ -915,22 +915,185 @@ When the name that the user chooses for an envelope filter file doesn't start wi
 *Parent: HLFR-00044*
 
 ### LLFR-00511 Filter without a file
-While its envelope filter has no file, the envelope filter creation window must show the text "New filter" in place of the name.
+While its envelope filter has no file, the envelope filter window must show the text "New filter" in place of the name.
 
 *Parent: HLFR-00157*
 
 ### LLFR-00504 Filter that is already open
-When the envelope filter that the user clicks is already open in the envelope filter creation window, the app must bring that window to the front with its changes.
+When the envelope filter that the user clicks is already open in the envelope filter window, the app must bring that window to the front with its changes.
 
 *Parent: HLFR-00156*
 
 ### LLFR-00505 Another filter in the window
-When the user clicks an envelope filter while the envelope filter creation window has unsaved changes to another one, the app must ask for confirmation before it opens the filter.
+When the user clicks an envelope filter while the envelope filter window has unsaved changes to another one, the app must ask for confirmation before it opens the filter.
 
 *Parent: HLFR-00156, HLFR-00006*
 
 ### LLFR-00094 DELETED
 DELETED
+
+## Envelope images
+
+### LLFR-00822 Titles of the envelope tabs
+The tabs of the envelope filter window must have the titles "Filter creation" and "Envelope images", in this order.
+
+*Parent: HLFR-00257*
+
+### LLFR-00823 Cells of the images
+A click on a cell of the envelope images, or the Enter key on it, must open the choice of its image, the choice of its variable or the preview.
+
+Note: Each image has a cell for its name, one for its x variable and one for its y variable. The preview is the last cell of a line that has an image. An image or variable that is still missing shows the text "Choose…".
+
+*Parent: HLFR-00258, HLFR-00259, HLFR-00260, HLFR-00261*
+
+### LLFR-00851 Widths of the columns of the images
+The envelope images tab must let the user change the width of each column by dragging the border of its title.
+
+Note: The owner asked for this on 2026-12-30.
+
+*Parent: HLFR-00260*
+
+### LLFR-00855 Columns that always fit
+When the width of a column of the envelope images or of their table changes, the app must change the widths of the other columns so that all of them together fill the table exactly.
+
+Note: The columns at the right of the dragged border change first. They lose first the width that their texts don't need, and at least the title of each column stays whole. The owner asked for this on 2026-12-30.
+
+*Parent: HLFR-00260*
+
+### LLFR-00853 Lines between the titles of the images
+The header of the envelope images must show a vertical line at each border between two columns.
+
+Note: The line shows where the user can drag to change a width (LLFR-00851). The owner asked for this on 2026-12-30.
+
+*Parent: HLFR-00260*
+
+### LLFR-00852 Widths of the columns at the start
+Until the user changes a width, the columns of the envelope images must fill the width of their table.
+
+*Parent: HLFR-00260*
+
+### LLFR-00824 Image replaced
+When the user chooses another file for an image, the app must keep the variables of that image.
+
+*Parent: HLFR-00258, HLFR-00259*
+
+### LLFR-00825 Image removed
+A click with the right mouse button on an image must open a menu with an option that removes it, with its variables.
+
+*Parent: HLFR-00258*
+
+### LLFR-00826 Variables without an index
+When the user clicks a variable of an image while no index file is chosen, the app must ask for an index in a message.
+
+Note: The envelope images tab has the button of the index too.
+
+*Parent: HLFR-00259, HLFR-00067*
+
+### LLFR-00827 Images of a removed configuration
+When a configuration is removed from the filter, the app must remove its images.
+
+Note: A change of the configuration variables removes all the configurations, so the app asks first, also when there are only images. The other configurations keep theirs.
+
+*Parent: HLFR-00258*
+
+### LLFR-00828 Files offered as an image
+The dialog that opens an envelope image must offer only the `.fig` files.
+
+Note: They are figures of MATLAB, saved with `savefig`.
+
+*Parent: HLFR-00258*
+
+### LLFR-00829 Figures read without MATLAB
+The app must read the `.fig` files with its own libraries, without MATLAB.
+
+Note: Both formats are read: the one of the current versions of MATLAB and the one before it. The format isn't documented, so a later version of MATLAB may change it. The owner decided this on 2026-12-30.
+
+*Parent: HLFR-00258*
+
+### LLFR-00830 Figures that are accepted
+The app must accept as an envelope image only a figure with one flat plot that has numbers on one x-axis and one y-axis.
+
+Note: The scale of the image comes from its axes, also when they are logarithmic or reversed.
+
+*Parent: HLFR-00258, HLFR-00262*
+
+### LLFR-00840 Image that can't be used
+When the file chosen as an envelope image can't be used, the app must refuse it with a message that says why.
+
+*Parent: HLFR-00258, HLFR-00067*
+
+### LLFR-00831 Look of an image
+The preview must show the lines, areas, contours, points, texts, legend and axes of a figure as MATLAB shows them.
+
+Note: Small differences remain, such as the place of the numbers on the contours.
+
+*Parent: HLFR-00261*
+
+### LLFR-00832 Objects that aren't drawn
+The preview must name below an image the kinds of objects of its figure that plat can't draw.
+
+Note: For example, bars, error bars and arrows drawn over the figure.
+
+*Parent: HLFR-00261, HLFR-00067*
+
+### LLFR-00833 Images without points
+The envelope filter file must hold each image as the user chose it, without the points of the preview.
+
+Note: It is the whole content of the `.fig` file, which has the scale. The owner asked for this on 2026-12-30.
+
+*Parent: HLFR-00262*
+
+### LLFR-00834 Matrices of the images
+The envelope filter file must hold the images in the cell matrices `envelope_images`, with one image in each row, and `envelope_figures`, with the content of the files.
+
+Note: The columns of the first are the configuration, the number of the image, 1 or 2, the name of the file, the two variables and the row of the figure in the second. A figure that several images use is there once.
+
+*Parent: HLFR-00262*
+
+### LLFR-00835 Filter file without images
+The app must open an envelope filter file without the matrices of LLFR-00834 as a filter that has no images.
+
+Note: For example, a file saved before this version.
+
+*Parent: HLFR-00262, HLFR-00021*
+
+### LLFR-00848 Filter file with a third image
+When an envelope filter file has a third image for a configuration, the app must open the file without that image.
+
+Note: Only files saved while this feature was built can have one. The owner decided on 2026-12-30 that there are two.
+
+*Parent: HLFR-00258, HLFR-00262*
+
+### LLFR-00836 Preview that isn't possible
+When the preview needs an index or a variable that is missing, the app must say in a message what is missing.
+
+*Parent: HLFR-00261, HLFR-00067*
+
+### LLFR-00837 Linear models of the preview
+The preview must show only the linear models whose configuration in the index (LLFR-00118) is that of the line.
+
+Note: The limits of the filter don't matter. The owner decided this on 2026-12-30.
+
+*Parent: HLFR-00261*
+
+### LLFR-00838 Linear models outside the axes
+The preview must say below each image how many linear models are outside its axes, when there are any.
+
+Note: They have no point.
+
+*Parent: HLFR-00261*
+
+### LLFR-00854 Look of the points
+The points of the linear models on an envelope image must be green circles with a black border.
+
+Note: It is the same in the preview and in the documents. The owner asked for this on 2026-12-30.
+
+*Parent: HLFR-00261, HLFR-00263*
+
+### LLFR-00839 Images side by side
+The preview must show the images of the configuration side by side in one window, each with the name of its file.
+
+*Parent: HLFR-00261*
 
 ## Summary table definition
 
@@ -1417,7 +1580,7 @@ The filtering panel must let the user choose the model folder, the index and the
 *Parent: HLFR-00046, HLFR-00048, HLFR-00055*
 
 ### LLFR-00116 Invalid envelope filter file
-When the file that the user chooses as an envelope filter, in the filtering panel or in the envelope filter creation window, doesn't have the format of HLFR-00042, HLFR-00043 and LLFR-00090, the app must refuse it with a message that says why.
+When the file that the user chooses as an envelope filter, in the filtering panel or in the envelope filter window, doesn't have the format of HLFR-00042, HLFR-00043 and LLFR-00090, the app must refuse it with a message that says why.
 
 *Parent: HLFR-00055, HLFR-00021, HLFR-00067*
 
@@ -2450,7 +2613,7 @@ While the execution can't start (LLFR-00296), the play button must look unavaila
 *Parent: HLFR-00104*
 
 ### LLFR-00408 Files that can be cleared
-The app must count as files of earlier executions only the SISO matrices, the partial KPI matrices, the analysis data and the PNG files of the analyses that are in the subfolders of the output folder with the names that an execution gives.
+The app must count as files of earlier executions only the SISO matrices, the partial KPI matrices, the analysis data and the PNG files of the analyses and of the envelope images that are in the subfolders of the output folder with the names that an execution gives.
 
 Note: These names have the name of the subfolder after the prefix of a `.mat` file, and a date at the end. Only a SISO matrix can have no date (LLFR-00318).
 
@@ -3628,7 +3791,7 @@ Note: Before version 0.037, the user could only choose one of the two.
 ### LLFR-00817 Generation without a format
 While no format is ticked, the generation must create only the summary tables.
 
-Note: The PNG files are then not needed.
+Note: The PNG files of the analyses are then not needed. Those of the envelope images are used (HLFR-00265).
 
 *Parent: HLFR-00141, HLFR-00148*
 
@@ -3853,7 +4016,7 @@ The documents must be `.pdf` or `.docx` files, and the summary tables `.xlsx` fi
 *Parent: HLFR-00148, HLFR-00152*
 
 ### LLFR-00457 Pages of a document
-A document must show each plot on a page of its own.
+A document must show each plot of an analysis on a page of its own.
 
 *Parent: HLFR-00149*
 
@@ -3928,6 +4091,58 @@ Note: It has only its titles without the option of the PNG files. In a file save
 
 *Parent: HLFR-00217*
 
+### LLFR-00841 Envelope image that can't be drawn in a case
+While the option of the PNG files is ticked, a case must fail when one of its envelope images can't be drawn with its points.
+
+Note: For example, when a variable of its axes isn't chosen or isn't in the index. The owner decided this on 2026-12-30.
+
+*Parent: HLFR-00264, HLFR-00105*
+
+### LLFR-00842 Names of the envelope image files
+The name of the PNG file of an envelope image must be `Envelope_image_` followed by its number, by the name of the manager when the case has several, and by the date of LLFR-00407.
+
+*Parent: HLFR-00264, HLFR-00134*
+
+### LLFR-00843 Envelope images in the results
+The file of a partial KPI matrix must also hold a cell matrix named `envelope_image_files`, with the name of the PNG file of each envelope image and the text of LLFR-00846.
+
+Note: It has only its titles without images or without the option of the PNG files. The results saved before this matrix was added have no envelope images in their documents.
+
+*Parent: HLFR-00263, HLFR-00264*
+
+### LLFR-00844 Missing envelope image file
+The app must treat a missing or damaged PNG file of an envelope image as a missing PNG file of an analysis.
+
+Note: The document isn't created, and the app asks the user to run the execution again (HLFR-00219).
+
+*Parent: HLFR-00217, HLFR-00219*
+
+### LLFR-00845 Size of the envelope images
+An envelope image in a document must have the place and the size of a plot of an analysis.
+
+*Parent: HLFR-00263, HLFR-00231*
+
+### LLFR-00856 Shape of the envelope images
+The PNG file of an envelope image must have the shape of LLFR-00744.
+
+Note: The preview of the envelope filter window keeps the shape of the figure. The results saved before this rule have images with other shapes (LLFR-00745).
+
+*Parent: HLFR-00264, HLFR-00231*
+
+### LLFR-00846 Title of an envelope image
+The title above an envelope image in a document must have its number, how many linear models it shows, how many are outside its axes, when there are any, and the kinds of objects of LLFR-00832.
+
+Note: For example, `Envelope image 1: 48 of 48 linear models shown`. The navigation panel has the same title.
+
+*Parent: HLFR-00263*
+
+### LLFR-00847 Title of the case with its first image
+The title of the section of a case with envelope images must be on the page of the first one.
+
+Note: The plots of the analyses start on the page after the last image (LLFR-00457).
+
+*Parent: HLFR-00263*
+
 ### LLFR-00687 PNG files of another execution
 The app must count as missing the PNG files that are not from the execution of the partial KPI matrix.
 
@@ -3951,7 +4166,7 @@ Note: It neither runs an analysis nor creates a missing file.
 DELETED
 
 ### LLFR-00459 Levels of the navigation
-The navigation panel must list the introduction, the cases with the plots of each one below it, and the sections of HLFR-00253.
+The navigation panel must list the introduction, the cases with the envelope images and the plots of each one below it, and the sections of HLFR-00253.
 
 *Parent: HLFR-00150*
 
@@ -4088,16 +4303,16 @@ Note: The results saved before this version of plat don't have it, so they have 
 *Parent: HLFR-00151*
 
 ### LLFR-00777 Look of the tables of the introduction
-The tables of the introduction of a document must have a blue header with white bold letters, rows that alternate between light blue and white, and thin blue lines on all the borders of its cells, except as in LLFR-00781.
+The tables of the introduction must have a blue header with white bold letters, rows that alternate between light blue and white, and thin blue lines on all the borders of its cells, except as in LLFR-00781.
 
 Note: This is the look of the blue table style of Excel that the owner chose on 2026-12-30, with the lines between the columns that they added on the same day.
 
-*Parent: HLFR-00151*
+*Parent: HLFR-00151, HLFR-00266*
 
 ### LLFR-00778 Titles of the columns of the introduction
 The header of the tables of LLFR-00777 must have the titles "Information" and "Value", except as in LLFR-00780.
 
-*Parent: HLFR-00151*
+*Parent: HLFR-00151, HLFR-00266*
 
 ### LLFR-00779 Header on each page
 When a table of LLFR-00777 goes on to another page, its header must be repeated there.
@@ -4105,28 +4320,28 @@ When a table of LLFR-00777 goes on to another page, its header must be repeated 
 *Parent: HLFR-00151*
 
 ### LLFR-00780 Tables of the criteria
-The introduction of a document must show the criteria in the tables "Greater is better" and "Lower is better", with the columns "KPI", "Satisfactory", "Acceptable", "Unacceptable", "NaN" and "Inf".
+The introduction must show the criteria in the tables "Greater is better" and "Lower is better", with the columns "KPI", "Satisfactory", "Acceptable", "Unacceptable", "NaN" and "Inf".
 
-Note: They look like those of the criteria definition tab, with the name of each analysis above its KPIs. A table without criteria is left out. The summary table file explains the criteria in texts. The owner asked for this on 2026-12-30.
+Note: They look like those of the criteria definition tab, with the name of each analysis above its KPIs. A table without criteria is left out. The owner asked for this on 2026-12-30.
 
-*Parent: HLFR-00200, HLFR-00189*
+*Parent: HLFR-00200, HLFR-00189, HLFR-00266*
 
 ### LLFR-00781 Colors of the tables of the criteria
 The cells of the tables of LLFR-00780 with the values, the NaN and the infinite value must have the light green, yellow or red background of their result.
 
 Note: An acceptable cell without values, because the two values of the KPI are equal, has no color.
 
-*Parent: HLFR-00200, HLFR-00194*
+*Parent: HLFR-00200, HLFR-00194, HLFR-00266*
 
 ### LLFR-00782 Skipped criteria in the tables
 The row of skipped criteria in the tables of LLFR-00780 must have, in place of its values, a text that says that they are skipped.
 
-*Parent: HLFR-00200, HLFR-00204*
+*Parent: HLFR-00200, HLFR-00204, HLFR-00266*
 
 ### LLFR-00786 Note below the tables of the criteria
 Below the last table of LLFR-00780, the introduction must show the note "* No criteria: blue curves on the plots, white background on the summary table."
 
-*Parent: HLFR-00200, HLFR-00232*
+*Parent: HLFR-00200, HLFR-00232, HLFR-00266*
 
 ### LLFR-00787 Header with its first row
 The header of a table of LLFR-00777 must be on the same page as the row below it.
@@ -4140,17 +4355,11 @@ Note: These include the NaN and the infinite value.
 
 *Parent: HLFR-00200*
 
-### LLFR-00635 Rules of the colors in the introduction
-The introduction of a summary table file must say how the colors of a curve, of a KPI and of the name of a linear model are chosen.
+### LLFR-00635 DELETED
+DELETED
 
-Note: This includes the unstable closed loops (HLFR-00201). In the documents, the colors of the tables of LLFR-00780 explain the criteria. The owner decided this on 2026-12-30.
-
-*Parent: HLFR-00200*
-
-### LLFR-00693 Colors of the plots in the introduction
-The introduction of a summary table file must say that the plots have the colors of the criteria that the execution used.
-
-*Parent: HLFR-00200*
+### LLFR-00693 DELETED
+DELETED
 
 ### LLFR-00636 Introduction without criteria
 Without a custom analysis and criteria file, the introduction must say that the summary tables have no colors.
@@ -4208,7 +4417,7 @@ A summary table must show an infinite value and a KPI that doesn't exist as the 
 ### LLFR-00630 Criteria of the summary tables
 The summary tables must have the colors of the criteria of the file chosen in the documentation panel.
 
-Note: The plots of the documents keep the colors of the execution (LLFR-00623, LLFR-00693).
+Note: The plots of the documents keep the colors of the execution (LLFR-00623).
 
 *Parent: HLFR-00197, HLFR-00198*
 
@@ -4228,6 +4437,59 @@ A summary table must leave without color the cells of the KPIs without criteria 
 The first tab of a summary table file must be that of the introduction, with the name "Introduction".
 
 *Parent: HLFR-00199*
+
+### LLFR-00857 Joined cells of the introduction
+The introduction of a summary table file must show a table with fewer columns than those of the criteria by joining cells.
+
+Note: All its tables then have the width and the lines of those of the documents.
+
+*Parent: HLFR-00266*
+
+### LLFR-00862 Place of the tab of the envelope images
+The tab `envelope_images` must come right after that of the introduction.
+
+*Parent: HLFR-00265*
+
+### LLFR-00858 Text below an image in the tab
+The tab `envelope_images` must show below each image how many linear models it shows, how many are outside its axes, when there are any, and the kinds of objects of LLFR-00832.
+
+*Parent: HLFR-00265*
+
+### LLFR-00859 Size of the images in the tab
+The tab `envelope_images` must show each image without deforming it, in a space 640 pixels wide and 416 pixels high.
+
+*Parent: HLFR-00265*
+
+### LLFR-00860 Cases without envelope images
+The tab `envelope_images` must leave out the cases without images.
+
+*Parent: HLFR-00265*
+
+### LLFR-00865 No envelope images
+When no case has envelope images, the tab `envelope_images` must show the text "No case has envelope images."
+
+*Parent: HLFR-00265*
+
+### LLFR-00861 Image missing from the tab
+When the PNG file of an envelope image is missing or damaged, the tab `envelope_images` must say so in the place of the image.
+
+Note: The summary table file is still created.
+
+*Parent: HLFR-00265, HLFR-00219*
+
+### LLFR-00863 Summary table file without grid lines
+Every tab of a summary table file must open in Excel without its grid lines.
+
+Note: The owner asked for this on 2026-12-30.
+
+*Parent: HLFR-00152*
+
+### LLFR-00864 Borders of a summary table
+Each written cell of the tab of a case must have a thin black border on its four sides.
+
+Note: The owner asked for this on 2026-12-30.
+
+*Parent: HLFR-00152*
 
 ### LLFR-00467 Variable missing from a subindex
 When the subindex of a case lacks a variable of the definition or of the sub-filter, the app must leave out the summary table file of its manager.
@@ -4508,8 +4770,20 @@ The focus must also return to the creation or definition window after a cancelle
 
 *Parent: HLFR-00209*
 
+### LLFR-00849 Creation windows in full screen
+While the main window is in full screen, a creation or definition window must open over it.
+
+Note: On macOS, a window with its own full screen button would open in another space, which macOS leaves when a dialog closes. The window then seems to be minimized.
+
+*Parent: HLFR-00209*
+
+### LLFR-00850 Window in front after a dialog
+After a dialog of a creation or definition window has disappeared, the app must show that window in front of the main window.
+
+*Parent: HLFR-00209*
+
 ### LLFR-00661 Dialog that closes without flickering
-When a dialog of a creation or definition window closes, the app must keep the order of its windows on the screen.
+While a dialog of a creation or definition window disappears, the app must keep the order of its windows on the screen.
 
 Note: macOS fades its dialogs out. A window raised in the meantime covers the dialog at once, which the user sees as a flicker.
 

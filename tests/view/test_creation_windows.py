@@ -9,7 +9,8 @@ from unittest import mock
 from tests.mat_samples import (
     write_model, write_sample_filter, write_sample_index)
 from tests.support import (
-    covers, get_qt_application, requires_qt, wait_until)
+    REPOSITORY_ROOT_STR, covers, get_qt_application, requires_qt,
+    wait_until)
 
 
 class CreationWindowTest(unittest.TestCase):
@@ -206,7 +207,27 @@ class IndexWindowTest(CreationWindowTest):
             self.assertTrue(self.window.isVisible())
         self.assertEqual(shown.call_count, 2)
 
-    @covers("LLFR-00655", "LLFR-00661")
+    @covers("LLFR-00849")
+    def test_the_windows_over_a_full_screen(self) -> None:
+        """Without a full screen button, macOS shows them over it.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import Qt
+        self.app.open_index_window()
+        self.app.open_envelope_window()
+        self.app.open_custom_window()
+        self.app.open_definition_window()
+        for window in (self.app.index_window, self.app.envelope_window,
+                       self.app.custom_window, self.app.definition_window):
+            flags = window.windowFlags()
+            self.assertTrue(flags & Qt.WindowType.CustomizeWindowHint)
+            self.assertTrue(flags & Qt.WindowType.WindowCloseButtonHint)
+            self.assertFalse(
+                flags & Qt.WindowType.WindowFullscreenButtonHint)
+
+    @covers("LLFR-00655", "LLFR-00661", "LLFR-00850")
     def test_the_focus_returns_after_each_dialog(self) -> None:
         """Every dialog and message gives it back to the window.
 
@@ -248,7 +269,12 @@ class IndexWindowTest(CreationWindowTest):
             window.show_problem("Problem", "why")
             window.activateWindow.assert_not_called()
             window.isActiveWindow.return_value = False
+            # The window is raised only after the dialog has faded out.
+            window.raise_.reset_mock()
+            window.show_problem("Problem", "why")
             window.raise_.assert_not_called()
+            self.assertTrue(wait_until(
+                lambda: window.raise_.called, 2000))
             window.close()
             window.activateWindow.reset_mock()
             window.show_problem("Problem", "why")
@@ -257,7 +283,7 @@ class IndexWindowTest(CreationWindowTest):
 
 @requires_qt
 class EnvelopeWindowTest(CreationWindowTest):
-    """Use the envelope filter creation window."""
+    """Use the envelope filter window."""
 
     def setUp(self) -> None:
         """Open the window with a filter of flap 0 and 10, and Alt.
@@ -308,6 +334,206 @@ class EnvelopeWindowTest(CreationWindowTest):
         Outputs: the LimitBox.
         """
         return self.window.limits_table.cellWidget(0, side_i + 1)
+
+    def cell_texts(self, row_i: int) -> list:
+        """Return the texts of a line of the images.
+
+        Inputs:
+            row_i: the row.
+        Outputs: the texts.
+        """
+        table = self.window.images_tab.images_table
+        return [table.item(row_i, column_i).text()
+                for column_i in range(table.columnCount())]
+
+    @covers("LLFR-00822", "LLFR-00823", "LLFR-00825", "LLFR-00826",
+            "LLFR-00828")
+    def test_the_tab_of_the_images(self) -> None:
+        """Each cell of a line opens its own choice.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        window, tab = self.window, self.window.images_tab
+        self.assertEqual([window.tab_bar.tabText(tab_i) for tab_i
+                          in range(window.tab_bar.count())],
+                         ["Filter creation", "Envelope images"])
+        window.tab_bar.setCurrentIndex(1)
+        self.assertTrue(tab.empty_label.isVisible())
+        self.make_filter()
+        table = tab.images_table
+        self.assertTrue(table.isVisible())
+        self.assertEqual(self.cell_texts(1), [
+            "flap 10", *["Choose\u2026", "", ""] * 2, ""])
+        window.ask_open_path = mock.Mock(return_value=os.path.join(
+            REPOSITORY_ROOT_STR, "tests", "figures", "env_eas_alt.fig"))
+        table.cellClicked.emit(1, 1)
+        self.assertEqual(window.ask_open_path.call_args.args[1],
+                         "MATLAB figures (*.fig)")
+        self.assertEqual(self.cell_texts(1)[1:4],
+                         ["env_eas_alt.fig", "Choose\u2026", "Choose\u2026"])
+        for column_i, name_str in ((2, "flap"), (3, "Alt")):
+            tab.show_menu = mock.Mock()
+            table.cellClicked.emit(1, column_i)
+            action_list = tab.show_menu.call_args.args[0].actions()
+            self.assertEqual([action.text() for action in action_list],
+                             ["flap", "Alt"])
+            next(action for action in action_list
+                 if action.text() == name_str).trigger()
+        self.assertEqual(self.cell_texts(1)[1:4],
+                         ["env_eas_alt.fig", "flap", "Alt"])
+        window.show_preview = mock.Mock()
+        table.cellClicked.emit(1, 7)
+        window.show_preview.assert_called_once()
+        tab.show_menu = mock.Mock()
+        tab.open_menu(table.visualItemRect(table.item(1, 4)).center())
+        tab.show_menu.assert_not_called()
+        tab.open_menu(table.visualItemRect(table.item(1, 1)).center())
+        tab.show_menu.call_args.args[0].actions()[0].trigger()
+        self.assertEqual(self.cell_texts(1)[1], "Choose\u2026")
+
+    @covers("LLFR-00851", "LLFR-00852", "LLFR-00855")
+    def test_the_widths_of_the_columns(self) -> None:
+        """A drag changes one column, and all of them stay visible.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
+        from PyQt6.QtGui import QMouseEvent
+        self.window.tab_bar.setCurrentIndex(1)
+        self.make_filter()
+        self.application.processEvents()
+        table = self.window.images_tab.images_table
+        header = table.horizontalHeader()
+
+        def widths() -> list:
+            """Read the widths, which fill the table.
+
+            Inputs: none.
+            Outputs: the widths of the columns.
+            """
+            width_list = [table.columnWidth(column_i)
+                          for column_i in range(table.columnCount())]
+            self.assertEqual(sum(width_list), table.viewport().width())
+            return width_list
+
+        def send(type_i, x_i: int, button) -> None:
+            """Move the mouse over the header.
+
+            Inputs:
+                type_i: the kind of event.
+                x_i: the place.
+                button: the button that is pressed.
+            Outputs: none.
+            """
+            point = QPointF(x_i, 8)
+            self.application.sendEvent(header.viewport(), QMouseEvent(
+                type_i, point, QPointF(header.viewport().mapToGlobal(
+                    QPoint(x_i, 8))), Qt.MouseButton.LeftButton, button,
+                Qt.KeyboardModifier.NoModifier))
+
+        start_list = widths()
+        border_i = header.sectionViewportPosition(2) - 1
+        left = Qt.MouseButton.LeftButton
+        send(QEvent.Type.MouseButtonPress, border_i, left)
+        send(QEvent.Type.MouseMove, border_i + 90, left)
+        wide_list = widths()
+        self.assertEqual(wide_list[1], start_list[1] + 90)
+        self.assertEqual(wide_list[0], start_list[0])
+        # More than there is: the titles of the others stay whole.
+        send(QEvent.Type.MouseMove, border_i + 5000, left)
+        for column_i, width_i in enumerate(widths()):
+            self.assertGreaterEqual(width_i,
+                                    header.sectionSizeHint(column_i))
+        # Back to where the drag began.
+        send(QEvent.Type.MouseMove, border_i, left)
+        self.assertEqual(widths(), start_list)
+        send(QEvent.Type.MouseMove, border_i + 90, left)
+        send(QEvent.Type.MouseButtonRelease, border_i + 90,
+             Qt.MouseButton.NoButton)
+        self.window.controller.refresh()
+        self.assertEqual(widths(), wide_list)
+        for change_i in (150, -250):
+            self.window.resize(self.window.width() + change_i,
+                               self.window.height())
+            self.application.processEvents()
+            self.assertGreater(widths()[1], widths()[2])
+
+    @covers("LLFR-00855")
+    def test_which_columns_give_their_width(self) -> None:
+        """Those with room for more than their texts, from the right.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from view.column_widths import drag_widths
+        least_list, needed_list = [20] * 4, [80, 80, 50, 90]
+        for column_i, width_i, new_list in (
+                (1, 130, [100, 130, 70, 100]),
+                (1, 170, [100, 170, 47, 83]),
+                (1, 230, [100, 230, 28, 42]),
+                (1, 900, [20, 340, 20, 20]),
+                (1, 60, [100, 60, 120, 120]),
+                (3, 60, [113, 113, 114, 60])):
+            with self.subTest(width_i):
+                result_list = drag_widths([100] * 4, column_i, width_i,
+                                          least_list, needed_list)
+                self.assertEqual(sum(result_list), 400)
+                for value_i, expected_i in zip(result_list, new_list):
+                    self.assertAlmostEqual(value_i, expected_i, delta=8)
+
+    @covers("LLFR-00853")
+    def test_the_lines_of_the_header(self) -> None:
+        """Each border between two titles has a darker line.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        self.window.tab_bar.setCurrentIndex(1)
+        self.make_filter()
+        self.application.processEvents()
+        header = self.window.images_tab.images_table.horizontalHeader()
+        picture = header.grab().toImage()
+        scale_f = picture.width() / header.width()
+        for column_i in range(header.count() - 1):
+            border_f = scale_f * header.sectionViewportPosition(column_i + 1)
+            # Near the top there are no letters.
+            line_i, beside_i = (
+                picture.pixelColor(int(border_f + shift_f * scale_f),
+                                   int(3 * scale_f)).lightness()
+                for shift_f in (-0.5, -3))
+            self.assertLess(line_i, beside_i - 40)
+
+    @covers("LLFR-00839")
+    def test_the_preview_window(self) -> None:
+        """The images are side by side, with their names.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        from PyQt6.QtWidgets import QLabel
+        from model.envelope_image import EnvelopeImage, preview_image
+        from model.model_index import ModelIndex
+        from view.images_tab import PreviewDialog, ScaledPicture
+        with open(os.path.join(REPOSITORY_ROOT_STR, "tests", "figures",
+                               "env_eas_alt.fig"), "rb") as figure_file:
+            content_bytes = figure_file.read()
+        index = ModelIndex(["eas", "Alt"], {"plm_a.mat": [80.0, 1000.0]})
+        preview_list = [preview_image(
+            EnvelopeImage(name_str, content_bytes, ("eas", "Alt")), index,
+            list(index.value_dict.values()))
+            for name_str in ("one.fig", "two.fig")]
+        dialog = PreviewDialog("Preview", preview_list, self.window)
+        dialog.show()
+        self.application.processEvents()
+        left, right = dialog.findChildren(ScaledPicture)
+        self.assertLess(left.geometry().right(), right.geometry().left())
+        self.assertFalse(left.pixmap().isNull())
+        text_list = [label.text() for label in dialog.findChildren(QLabel)]
+        self.assertIn("one.fig", text_list)
+        self.assertIn("two.fig", text_list)
+        dialog.close()
 
     @covers("LLFR-00144", "LLFR-00145", "LLFR-00146", "LLFR-00178")
     def test_the_icons_and_the_space_of_the_table(self) -> None:
@@ -425,7 +651,7 @@ class EnvelopeWindowTest(CreationWindowTest):
         Outputs: none.
         """
         window = self.window
-        self.assertEqual(window.windowTitle(), "Envelope filter creation")
+        self.assertEqual(window.windowTitle(), "Envelope filter")
         self.assertEqual(window.available_list.count(), 2)
         self.make_filter()
         self.assertEqual(window.available_list.count(), 0)

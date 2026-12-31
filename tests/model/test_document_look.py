@@ -32,7 +32,6 @@ def sample_content(row_i: int = 2) -> DocumentContent:
         (DocumentSection("case", (("Index", "/x/Index_i.mat"),), (
             DocumentPlot("BL, Bode", plot_bytes(
                 lambda figure: figure.subplots())),), ("plm_a",)),),
-        (("Color of a KPI", "only in the summary table"),),
         (GAIN, skipped, OVERSHOOT))
 
 

@@ -46,6 +46,8 @@ class ResultFilesTest(unittest.TestCase):
                     "Siso_Matrix_top.mat", "a/Siso_Matrix_a.mat",
                     "a/BL_Bode_Dec-27-2026_13h05.png", "a/BL_Poles_map.png",
                     "a/.DS_Store", "b/photo.png",
+                    "b/Envelope_image_1_Dec-27-2026_13h05.png",
+                    "b/Envelope_image_x_Dec-27-2026_13h05.png",
                     "b/PartialKPIMatrix_b_2_Dec-27-2026_13h05.mat",
                     "b/AnalysisData_b_Dec-27-2026_13h05.mat", "b/Index_b.mat",
                     "c/BL_Nichols.png", "a/deep/Siso_Matrix_x.mat"):
@@ -58,6 +60,7 @@ class ResultFilesTest(unittest.TestCase):
                               for path_str in path_list], [
                 "a/BL_Bode_Dec-27-2026_13h05.png", "a/Siso_Matrix_a.mat",
                 "b/AnalysisData_b_Dec-27-2026_13h05.mat",
+                "b/Envelope_image_1_Dec-27-2026_13h05.png",
                 "b/PartialKPIMatrix_b_2_Dec-27-2026_13h05.mat"])
             for path_str in path_list:
                 os.unlink(path_str)

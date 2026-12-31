@@ -1,17 +1,18 @@
 """The base of the windows that create files from the variables of an index.
 
-They are the envelope filter creation and the summary table definition.
+They are the envelope filter and the summary table definition windows.
 """
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QCloseEvent
 from PyQt6.QtWidgets import (
     QAbstractItemView, QHBoxLayout, QLineEdit, QListWidget, QStackedLayout,
-    QVBoxLayout, QWidget)
+    QStackedWidget, QTabBar, QVBoxLayout, QWidget)
 
 from model.model_search import search_models
 from view import theme
-from view.file_dialogs import INDEX_FILTER_STR, FileDialogs
+from view.file_dialogs import (
+    CREATION_FLAGS, INDEX_FILTER_STR, FileDialogs)
 from view.icon_button import (
     IconButton, add_joined_buttons, small_icon_button)
 from view.side_panels import SidePanel
@@ -47,7 +48,7 @@ class CreationWindow(QWidget, FileDialogs):
             parent_widget, title_str, subject_str: see the class.
         Outputs: none.
         """
-        QWidget.__init__(self, parent_widget, Qt.WindowType.Window)
+        QWidget.__init__(self, parent_widget, CREATION_FLAGS)
         self.parent_widget = self
         self.subject_str = subject_str
         self.may_leave_b = False
@@ -78,6 +79,31 @@ class CreationWindow(QWidget, FileDialogs):
         window_layout.addLayout(body_layout, 1)
         # LLFR-00190: without this, Qt gives the focus to the first button.
         self.setFocus()
+
+    def create_tabs(self, page_list: list) -> QWidget:
+        """Place pages under tabs (LLFR-00599, LLFR-00822).
+
+        Inputs:
+            page_list: tuples (title of the tab, widget of the page).
+        Outputs: the widget with the tabs above their contents.
+        """
+        self.tab_bar = QTabBar()
+        self.tab_bar.setExpanding(False)
+        self.tab_bar.setDrawBase(False)
+        self.page_stack = QStackedWidget()
+        for title_str, page in page_list:
+            self.tab_bar.addTab(title_str)
+            self.page_stack.addWidget(page)
+        self.tab_bar.currentChanged.connect(
+            lambda place_i: self.act(self.page_stack.setCurrentIndex,
+                                     place_i))
+        tabs_widget = QWidget()
+        tabs_layout = QVBoxLayout(tabs_widget)
+        tabs_layout.setContentsMargins(0, 0, 0, 0)
+        tabs_layout.setSpacing(theme.PANEL_SPACING_I)
+        tabs_layout.addWidget(self.tab_bar)
+        tabs_layout.addWidget(self.page_stack, 1)
+        return tabs_widget
 
     def create_file_row(self, action_tuple: tuple) -> QHBoxLayout:
         """Create the buttons of the file (LLFR-00043, LLFR-00490).
@@ -119,6 +145,21 @@ class CreationWindow(QWidget, FileDialogs):
                                        name_list, target_str))
         return variable_list
 
+    def create_index_row(self) -> tuple:
+        """Create the button and the name of the index (LLFR-00178).
+
+        Inputs: none.
+        Outputs: a tuple (button, label, layout with both).
+        """
+        index_button = small_icon_button(
+            "index", "Index", "Choose the index that gives the variables",
+            lambda: self.act(self.controller.choose_index))
+        index_label = ElidedLabel()
+        index_layout = QHBoxLayout()
+        index_layout.addWidget(index_button)
+        index_layout.addWidget(index_label, 1)
+        return index_button, index_label, index_layout
+
     def create_variables_panel(self, button_list: list) -> QWidget:
         """Create the index and its variables (LLFR-00046, LLFR-00485).
 
@@ -128,13 +169,8 @@ class CreationWindow(QWidget, FileDialogs):
         """
         panel = SidePanel("window_panel", "Variables of the index")
         # LLFR-00178: the icon of a list, without the pencil.
-        self.index_button = small_icon_button(
-            "index", "Index", "Choose the index that gives the variables",
-            lambda: self.act(self.controller.choose_index))
-        self.index_label = ElidedLabel()
-        index_layout = QHBoxLayout()
-        index_layout.addWidget(self.index_button)
-        index_layout.addWidget(self.index_label, 1)
+        self.index_button, self.index_label, index_layout = (
+            self.create_index_row())
         self.available_list = self.create_variable_list("available")
         # LLFR-00142: the same search as that of the model lists.
         self.no_variable_label = titled_label("No matching variables", "hint")

@@ -14,6 +14,9 @@ INFINITE_F = math.inf
 EMPTY_LIMITS_TUPLE = (None, None)
 PASS_LIMITS_TUPLE = (-INFINITE_F, INFINITE_F)
 BLOCK_LIMITS_TUPLE = (INFINITE_F, -INFINITE_F)
+# HLFR-00258: the most images of a configuration.
+IMAGE_COUNT_I = 2
+EMPTY_IMAGES_TUPLE = (None,) * IMAGE_COUNT_I
 
 
 class EnvelopeFilter:
@@ -27,6 +30,8 @@ class EnvelopeFilter:
             envelope variable to its two limits: the "greater than or
             equal to" value and the "less than or equal to" value, each
             None while it is empty.
+        image_dict: from each configuration with images to its two
+            places, each an EnvelopeImage or None (HLFR-00258).
     """
 
     def __init__(self) -> None:
@@ -38,6 +43,7 @@ class EnvelopeFilter:
         self.breakpoint_dict = {}
         self.envelope_list = []
         self.limit_dict = {}
+        self.image_dict = {}
 
     def __eq__(self, other) -> bool:
         """Compare two filters (LLFR-00013).
@@ -45,13 +51,14 @@ class EnvelopeFilter:
         Inputs:
             other: another envelope filter.
         Outputs: True when both have the same variables, in the same
-            order, the same breakpoints and the same limits.
+            order, the same breakpoints, limits and images.
         """
         return (isinstance(other, EnvelopeFilter)
                 and list(self.breakpoint_dict.items())
                 == list(other.breakpoint_dict.items())
                 and self.envelope_list == other.envelope_list
-                and self.limit_dict == other.limit_dict)
+                and self.limit_dict == other.limit_dict
+                and self.image_dict == other.image_dict)
 
     def copy(self) -> "EnvelopeFilter":
         """Return a copy that can change on its own (LLFR-00013).
@@ -94,6 +101,37 @@ class EnvelopeFilter:
                 configuration_tuple,
                 dict.fromkeys(self.envelope_list, EMPTY_LIMITS_TUPLE))
             for configuration_tuple in self.configurations()}
+        # LLFR-00827: the images go only with their configuration.
+        self.image_dict = {
+            configuration_tuple: image_tuple
+            for configuration_tuple, image_tuple in self.image_dict.items()
+            if configuration_tuple in self.limit_dict}
+
+    def images_of(self, configuration_tuple: tuple) -> tuple:
+        """Return the images of a configuration (LLFR-00834).
+
+        Inputs:
+            configuration_tuple: the configuration.
+        Outputs: its two places, each an EnvelopeImage or None.
+        """
+        return self.image_dict.get(configuration_tuple, EMPTY_IMAGES_TUPLE)
+
+    def set_image(self, configuration_tuple: tuple, place_i: int,
+                  image) -> None:
+        """Change one image of a configuration (LLFR-00824).
+
+        Inputs:
+            configuration_tuple: the configuration.
+            place_i: the place of the image, from 0.
+            image: the EnvelopeImage, or None to remove it (LLFR-00825).
+        Outputs: none.
+        """
+        image_list = list(self.images_of(configuration_tuple))
+        image_list[place_i] = image
+        if any(image_list):
+            self.image_dict[configuration_tuple] = tuple(image_list)
+        else:
+            self.image_dict.pop(configuration_tuple, None)
 
     def has_limits(self) -> bool:
         """Tell whether the user already set a limit (LLFR-00071).
@@ -111,12 +149,14 @@ class EnvelopeFilter:
         Inputs:
             name_list: the new list. A variable that stays keeps its
                 breakpoints.
-        Outputs: none. All the limits become empty.
+        Outputs: none. All the limits become empty, and the images go
+            with their configurations (LLFR-00827).
         """
         self.breakpoint_dict = {
             name_str: self.breakpoint_dict.get(name_str, [])
             for name_str in name_list}
         self.limit_dict = {}
+        self.image_dict = {}
         self.form_configurations()
 
     def set_breakpoints(self, name_str: str, value_list: list) -> None:

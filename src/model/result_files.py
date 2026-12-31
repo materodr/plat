@@ -16,11 +16,13 @@ MONTH_TUPLE = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 DATE_PATTERN = re.compile(
     rf"_({'|'.join(MONTH_TUPLE)})-(\d\d)-(\d{{4}})_(\d\d)h(\d\d)$")
+# LLFR-00842: the start of the names of the envelope images.
+IMAGE_PREFIX_STR = "Envelope_image_"
 # LLFR-00408: how the names of the PNG files of the analyses go on after
-# the SISO system.
+# the SISO system, and those of the envelope images.
 PLOT_PATTERN = re.compile(
-    r"_(Step_input|Ramp_input|Bode|Nichols|Poles_map|Pole_zero_map)"
-    r"(_.*)?$")
+    r"(_(Step_input|Ramp_input|Bode|Nichols|Poles_map|Pole_zero_map)"
+    rf"|^{IMAGE_PREFIX_STR}\d)(_.*)?$")
 # Files that the operating systems leave in the folders that they show.
 SYSTEM_FILE_SET = {".DS_Store", "Thumbs.db", "desktop.ini"}
 
@@ -81,7 +83,8 @@ def is_result(folder_name_str: str, name_str: str) -> bool:
     Inputs:
         folder_name_str: the name of the subfolder of the file.
         name_str: the name of the file.
-    Outputs: True for a SISO matrix, the KPIs, the data and a plot.
+    Outputs: True for a SISO matrix, the KPIs, the data, a plot and
+        an envelope image.
     """
     start_str, extension_str = os.path.splitext(without_date(name_str))
     has_date_b = bool(date_of(name_str))

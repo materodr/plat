@@ -288,8 +288,7 @@ class PlotSizeTest(unittest.TestCase):
         return DocumentContent("title", (("a", "b"),), (DocumentSection(
             "case", (("a", "b"),), tuple(
                 DocumentPlot(f"plot {place_i}", content_bytes)
-                for place_i, content_bytes in enumerate(content_tuple))),),
-            (("a", "b"),))
+                for place_i, content_bytes in enumerate(content_tuple))),))
 
     @covers("HLFR-00231", "LLFR-00744", "LLFR-00745", "LLFR-00752")
     def test_the_width_of_the_plots(self) -> None:

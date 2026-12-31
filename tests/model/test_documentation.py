@@ -214,7 +214,7 @@ class DocumentationTest(unittest.TestCase):
             [f"Documentation_{end_str}.pdf" for end_str in end_list]
             + [f"SummaryTable_{end_str}.xlsx" for end_str in end_list]))
         self.assertEqual(self.table(run).sheetnames, [
-            "Introduction", "Index_1", "Index_2"])
+            "Introduction", "envelope_images", "Index_1", "Index_2"])
         self.assertEqual(self.names(self.generate(
             format_tuple=(WORD_FORMAT_STR,))), sorted(
                 f"Documentation_{end_str}.docx" for end_str in end_list))
@@ -469,6 +469,26 @@ class DocumentationTest(unittest.TestCase):
         self.assertEqual([excel_value(value) for value in (
             -math.inf, None, 2.5, "=a")], ["-Inf", "NaN", 2.5, "=a"])
 
+    @covers("LLFR-00863", "LLFR-00864")
+    def test_the_lines_of_the_tabs(self) -> None:
+        """No tab has grid lines, and the cells of a case have borders.
+
+        Inputs: none.
+        Outputs: none.
+        """
+        write_results(self.root_str)
+        workbook = self.table(self.generate(creates_tables_b=True))
+        self.assertEqual(len(workbook.sheetnames), 3)
+        for sheet in workbook:
+            self.assertFalse(sheet.sheet_view.showGridLines)
+        for row in workbook["Index_i"].rows:
+            for cell in row:
+                self.assertIsNotNone(cell.value)
+                for side_str in ("left", "right", "top", "bottom"):
+                    side = getattr(cell.border, side_str)
+                    self.assertEqual((side.style, side.color.rgb[2:]),
+                                     ("thin", "000000"))
+
     @covers("LLFR-00440", "LLFR-00467", "LLFR-00468")
     def test_the_sub_filter_and_the_missing_variables(self) -> None:
         """It leaves models out; without a variable there is no table.
@@ -589,7 +609,7 @@ class DocumentationTest(unittest.TestCase):
                          ["a_Index_2", "bad"])
         self.assertIn("wasn't found", run.left_out_list[0][1])
         self.assertEqual(self.table(run).sheetnames, [
-            "Introduction", "Index_1"])
+            "Introduction", "envelope_images", "Index_1"])
 
     @covers("LLFR-00476", "LLFR-00477")
     def test_a_case_with_damaged_contents(self) -> None:
@@ -632,7 +652,8 @@ class DocumentationTest(unittest.TestCase):
                     [name_str for name_str, _ in run.left_out_list],
                     ["a_Index_2"])
                 self.assertEqual(self.table(run).sheetnames,
-                                 ["Introduction", "Index_1"])
+                                 ["Introduction", "envelope_images",
+                                  "Index_1"])
                 with open(damaged_str, "wb") as damaged_file:
                     damaged_file.write(good_bytes)
 
@@ -798,15 +819,16 @@ class DocumentationTest(unittest.TestCase):
             in read_mat_file(kpi_str, name_list).items()})
         case = read_case(kpi_str)
         self.assertIsNone(case.plot_dict)
-        self.assertEqual(case_plots(case)[1], 0)
+        self.assertTrue(all(plot.content_bytes for plot in case_plots(case)))
         folder_str = os.path.dirname(kpi_str)
         # As a case of several managers names them.
         os.rename(os.path.join(folder_str, f"BL_Bode{DATE_STR}.png"),
                   os.path.join(folder_str, f"BL_Bode_a{DATE_STR}.png"))
-        self.assertEqual(case_plots(case)[1], 0)
+        self.assertTrue(all(plot.content_bytes for plot in case_plots(case)))
         os.rename(os.path.join(folder_str, f"BL_Bode_a{DATE_STR}.png"),
                   os.path.join(folder_str, f"BL_Bode{NEW_DATE_STR}.png"))
-        self.assertEqual(case_plots(case)[1], 1)
+        self.assertEqual(sum(
+            not plot.content_bytes for plot in case_plots(case)), 1)
 
     @covers("LLFR-00533", "LLFR-00453", "LLFR-00454")
     def test_files_that_exist_stay(self) -> None:

@@ -1,4 +1,4 @@
-"""Controller of the envelope filter creation window.
+"""Controller of the envelope filter window.
 
 It never imports Qt (COR-00010): the view is any object with the
 functions that EnvelopeController lists.
@@ -16,6 +16,7 @@ from model.envelope_filter import (
 from model.envelope_filter_file import (
     ENVELOPE_PREFIX_STR, read_envelope_filter, reason_not_to_save,
     write_envelope_filter)
+from model.envelope_image import models_of, preview_image, read_image
 from model.files import FileProblem, reason_of
 from model.model_index import read_index
 from model.numbers import number_from_text
@@ -30,7 +31,7 @@ class EnvelopeController:
     Inputs:
         view: an object with these functions, whose paths are "" when the
             user cancels:
-            ask_index(), ask_filter_to_edit() and
+            ask_index(), ask_filter_to_edit(), ask_image() and
             ask_filter_to_save(path_str) -> a path;
             ask_replacement(path_str) -> a bool;
             ask_unsaved_filter() -> an answer of session_controller;
@@ -39,6 +40,8 @@ class EnvelopeController:
                 chosen configuration, or None;
             show_problem(title_str, text_str) -> none;
             show_file_problem(path_str, reason_str) -> none;
+            show_preview(title_str, preview_list) -> none, with
+                ImagePreview objects;
             show_filter(controller) -> none.
         file_saved: a function called with the path of each saved filter.
 
@@ -263,9 +266,9 @@ class EnvelopeController:
                         f"envelope filter: {', '.join(name_list)}.\n\nRemove "
                         "them from the filter, or refuse the index?")
         clears_b = any(name_str in breakpoint_dict for name_str in name_list)
-        if clears_b and self.envelope_filter.has_limits():
+        if clears_b and self.has_contents():
             question_str += ("\n\nRemoving a configuration variable clears "
-                             "all the limits.")
+                             "all the limits and removes all the images.")
         if not self.view.confirm("The index lacks variables", question_str,
                                  "Remove from the filter"):
             return False
@@ -320,13 +323,23 @@ class EnvelopeController:
             return
         changed_filter = self.envelope_filter.copy()
         changed_filter.set_configuration_variables(name_list)
-        if (self.envelope_filter.has_limits() and not self.view.confirm(
+        if (self.has_contents() and not self.view.confirm(
                 "Clear the limits?",
                 "Changing the configuration variables clears the limits of "
-                "all the configurations.", "Change and clear")):
+                "all the configurations and removes their images.",
+                "Change and clear")):
             return
         self.envelope_filter = changed_filter
         self.refresh()
+
+    def has_contents(self) -> bool:
+        """Tell whether the configurations hold work (LLFR-00827).
+
+        Inputs: none.
+        Outputs: True when one of them has a limit or an image.
+        """
+        return (self.envelope_filter.has_limits()
+                or bool(self.envelope_filter.image_dict))
 
     def set_envelope_variables(self, name_list: list) -> None:
         """Change the flight envelope variables.
@@ -412,7 +425,7 @@ class EnvelopeController:
         if self.envelope_filter.limit_dict and not self.view.confirm(
                 "Remove the breakpoint?",
                 "The configurations that have it are deleted, with their "
-                "limits.", "Remove"):
+                "limits and images.", "Remove"):
             return
         self.change_breakpoints(name_str, kept_list)
 
@@ -433,7 +446,7 @@ class EnvelopeController:
                 f"The breakpoints of {name_str} are replaced with its "
                 f"{len(value_list)} different values in the index. The "
                 "configurations with other values are deleted, with their "
-                "limits.", "Replace"):
+                "limits and images.", "Replace"):
             return
         self.change_breakpoints(name_str, value_list)
 
@@ -567,3 +580,127 @@ class EnvelopeController:
             self.envelope_filter.copy_limits(other_list[position_i],
                                              self.configuration_tuple)
             self.refresh()
+
+    # The envelope images
+
+    def choose_image(self, configuration_tuple: tuple,
+                     place_i: int) -> None:
+        """Let the user choose an image (HLFR-00258, LLFR-00824).
+
+        Inputs:
+            configuration_tuple: the configuration.
+            place_i: the place of the image, from 0.
+        Outputs: none. An image that takes the place of another keeps its
+            variables. A file that plat can't draw changes nothing
+            (LLFR-00840).
+        """
+        path_str = self.view.ask_image()
+        if not path_str:
+            return
+        try:
+            image = read_image(path_str)
+        except (OSError, FileProblem) as error:
+            self.view.show_file_problem(path_str, reason_of(error))
+            return
+        old_image = self.envelope_filter.images_of(
+            configuration_tuple)[place_i]
+        if old_image is not None:
+            for side_i, name_str in enumerate(old_image.variable_tuple):
+                image = image.with_variable(side_i, name_str)
+        self.envelope_filter.set_image(configuration_tuple, place_i, image)
+        self.refresh()
+
+    def remove_image(self, configuration_tuple: tuple,
+                     place_i: int) -> None:
+        """Remove an image with its variables (LLFR-00825).
+
+        Inputs:
+            configuration_tuple, place_i: see choose_image.
+        Outputs: none.
+        """
+        self.envelope_filter.set_image(configuration_tuple, place_i, None)
+        self.refresh()
+
+    def can_choose_variable(self) -> bool:
+        """Ask for an index before a variable is chosen (LLFR-00826).
+
+        Inputs: none.
+        Outputs: False, after a message, while no index is chosen.
+        """
+        if self.index is None:
+            self.view.show_problem(
+                "Choose an index first",
+                "The variables of the axes are those of the index.")
+        return self.index is not None
+
+    def set_image_variable(self, configuration_tuple: tuple, place_i: int,
+                           side_i: int, name_str: str) -> None:
+        """Choose the variable of an axis of an image (LLFR-00823).
+
+        Inputs:
+            configuration_tuple, place_i: see choose_image.
+            side_i: 0 for the x-axis, 1 for the y-axis.
+            name_str: a variable of the index.
+        Outputs: none.
+        """
+        image = self.envelope_filter.images_of(configuration_tuple)[place_i]
+        self.envelope_filter.set_image(
+            configuration_tuple, place_i,
+            image.with_variable(side_i, name_str))
+        self.refresh()
+
+    def reason_not_to_preview(self, image_list: list) -> str:
+        """Say why images can't be previewed yet (LLFR-00836).
+
+        Inputs:
+            image_list: the EnvelopeImage objects of a configuration.
+        Outputs: a text for the user, or "" when they can.
+        """
+        if self.index is None:
+            return "Choose the index whose linear models are shown."
+        without_list = [image.name_str for image in image_list
+                        if not all(image.variable_tuple)]
+        if without_list:
+            return ("Choose the variables of the x-axis and of the y-axis "
+                    f"of: {', '.join(without_list)}.")
+        name_list = [*self.envelope_filter.breakpoint_dict, *(
+            name_str for image in image_list
+            for name_str in image.variable_tuple)]
+        missing_list = [name_str for name_str in dict.fromkeys(name_list)
+                        if name_str not in self.index.variable_list]
+        if missing_list:
+            return ("The chosen index doesn't have these variables: "
+                    f"{', '.join(missing_list)}.")
+        return ""
+
+    def preview_images(self, configuration_tuple: tuple) -> None:
+        """Show the images with the linear models (HLFR-00261).
+
+        Inputs:
+            configuration_tuple: the configuration, which has an image.
+        Outputs: none. The filter keeps the images without the points
+            (LLFR-00833).
+        """
+        image_list = [image for image in self.envelope_filter.images_of(
+            configuration_tuple) if image is not None]
+        reason_str = self.reason_not_to_preview(image_list)
+        if reason_str:
+            self.view.show_problem("The images can't be previewed yet",
+                                   reason_str)
+            return
+        # LLFR-00837: only the models of this configuration.
+        model_list = models_of(
+            self.index, list(self.envelope_filter.breakpoint_dict),
+            configuration_tuple)
+        preview_list = []
+        for image in image_list:
+            try:
+                preview_list.append(preview_image(image, self.index,
+                                                  model_list))
+            except FileProblem as error:
+                self.view.show_file_problem(image.name_str,
+                                            reason_of(error))
+                return
+        self.view.show_preview(
+            f"Preview of {self.envelope_filter.text_of(configuration_tuple)}",
+            preview_list)
